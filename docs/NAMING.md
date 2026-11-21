@@ -23,7 +23,7 @@ groupId 走 GitHub 验证路径，不需要自购域名；以后发布到 Maven 
 
 单 monorepo，不拆双仓库：
 
-``
+```
 yilian/
 ├─ AGENTS.md
 ├─ README.md
@@ -31,7 +31,7 @@ yilian/
 ├─ prototype/
 ├─ server/            # yilian-server
 └─ web/               # @yilian/web
-``
+```
 
 ## 后端
 
@@ -39,26 +39,26 @@ yilian/
 <groupId>io.github.codejinxz</groupId>
 <artifactId>yilian-server</artifactId>
 <name>yilian-server</name>
-``
+```
 
 ```java
 package io.github.codejinxz.yilian;
 
 @SpringBootApplication
 public class YilianApplication { ... }
-``
+```
 
 ```yaml
 yilian:
   bootstrap-admin:
     enabled: true
-``
+```
 
 ## 包结构
 
 按功能分包，单模块；实体放在各自模块内，根级不设 `entity`。
 
-``
+```
 io.github.codejinxz.yilian
 ├─ YilianApplication
 ├─ common/                     # 横切基础设施
@@ -105,7 +105,7 @@ io.github.codejinxz.yilian
 ├─ ai/                         # 供应商、Prompt、用量、预算（后续）
 ├─ admin/                      # 用户管理、审计、运维（后续）
 └─ analytics/                  # 统计、看板（后续）
-``
+```
 
 约束：
 
