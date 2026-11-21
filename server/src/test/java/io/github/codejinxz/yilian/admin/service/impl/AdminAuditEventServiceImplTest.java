@@ -42,12 +42,8 @@ class AdminAuditEventServiceImplTest {
     void recordEventAcceptsAllFrontendActions_ac4() {
         List<String> frontendActions =
                 List.of(
-                        // RESET_PASSWORD 已迁移到真端点，从演示白名单移除。
-                        "EXPORT_USER_DATA",
-                        "SESSION_REVOKE",
-                        "MODEL_CONFIG_UPDATE",
-                        "MODEL_TOGGLE",
-                        "PROMPT_UPDATE");
+                        // RESET_PASSWORD 与 EXPORT_USER_DATA 已迁移到真端点，从演示白名单移除。
+                        "SESSION_REVOKE", "MODEL_CONFIG_UPDATE", "MODEL_TOGGLE", "PROMPT_UPDATE");
         for (String action : frontendActions) {
             service.recordEvent(
                     1L, "admin", "ADMIN", new AdminAuditEventRequest(action, "USER", "7", "原因"));
@@ -119,17 +115,17 @@ class AdminAuditEventServiceImplTest {
                 1L,
                 "admin",
                 "ADMIN",
-                new AdminAuditEventRequest(" EXPORT_USER_DATA ", "USER", "7", "用户申请导出"));
+                new AdminAuditEventRequest(" SESSION_REVOKE ", "SESSION", "s-9", "异常会话下线"));
 
         ArgumentCaptor<AdminAuditEventRow> row = ArgumentCaptor.forClass(AdminAuditEventRow.class);
         verify(adminAuditEventDao).insert(row.capture());
-        assertThat(row.getValue().action()).isEqualTo("EXPORT_USER_DATA");
+        assertThat(row.getValue().action()).isEqualTo("SESSION_REVOKE");
         assertThat(row.getValue().actorId()).isEqualTo(1L);
         assertThat(row.getValue().actorName()).isEqualTo("admin");
         assertThat(row.getValue().actorRole()).isEqualTo("ADMIN");
-        assertThat(row.getValue().targetType()).isEqualTo("USER");
-        assertThat(row.getValue().targetId()).isEqualTo("7");
-        assertThat(row.getValue().reason()).isEqualTo("用户申请导出");
+        assertThat(row.getValue().targetType()).isEqualTo("SESSION");
+        assertThat(row.getValue().targetId()).isEqualTo("s-9");
+        assertThat(row.getValue().reason()).isEqualTo("异常会话下线");
         assertThat(row.getValue().traceId()).isNotBlank();
     }
 
@@ -144,6 +140,44 @@ class AdminAuditEventServiceImplTest {
         assertThat(row.getValue().targetType()).isEqualTo("ATTEMPT");
         assertThat(row.getValue().targetId()).isEqualTo("attempt-uuid");
         assertThat(row.getValue().reason()).isEqualTo("评分申诉");
+        assertThat(row.getValue().actorId()).isEqualTo(1L);
+    }
+
+    /**
+     * EXPORT_USER_DATA 从演示白名单移除：动作已由真端点 GET /api/admin/users/{id}/export
+     * 的审计先行落库写入，演示入口关闭以防同动作双入口污染只增不改的审计表。
+     */
+    @Test
+    void recordEventRejectsMigratedExportUserDataAction() {
+        assertThatThrownBy(
+                        () ->
+                                service.recordEvent(
+                                        1L,
+                                        "admin",
+                                        "ADMIN",
+                                        new AdminAuditEventRequest(
+                                                "EXPORT_USER_DATA", "USER", "7", "用户申请导出")))
+                .isInstanceOfSatisfying(
+                        BusinessException.class,
+                        exception -> {
+                            assertThat(exception.apiCode()).isEqualTo(ApiCode.VALIDATION_FAILED);
+                            assertThat(exception.getMessage()).contains("不支持的审计动作");
+                        });
+
+        verify(adminAuditEventDao, never()).insert(any());
+    }
+
+    /** 导出用户数据（API §8.20）的专用审计入口：动作/对象类型固定、targetId=userId、原因透传。 */
+    @Test
+    void recordExportUserDataWritesFixedActionRow() {
+        service.recordExportUserData(1L, "admin", "ADMIN", 7L, "用户申请导出");
+
+        ArgumentCaptor<AdminAuditEventRow> row = ArgumentCaptor.forClass(AdminAuditEventRow.class);
+        verify(adminAuditEventDao).insert(row.capture());
+        assertThat(row.getValue().action()).isEqualTo("ADMIN_EXPORT_USER_DATA");
+        assertThat(row.getValue().targetType()).isEqualTo("USER");
+        assertThat(row.getValue().targetId()).isEqualTo("7");
+        assertThat(row.getValue().reason()).isEqualTo("用户申请导出");
         assertThat(row.getValue().actorId()).isEqualTo(1L);
     }
 }

@@ -1,5 +1,7 @@
 import { z } from "zod";
-import { apiRequest } from "@/lib/api";
+import { ApiError, apiRequest, getAccessToken } from "@/lib/api";
+import { isMockEnabled } from "@/lib/mock-flag";
+import { type AccountExport, accountExportSchema } from "@/lib/schemas/account";
 import {
   type AdminAppeal,
   type AdminPasswordReset,
@@ -605,6 +607,93 @@ export async function appendAuditEvent(input: {
 }): Promise<{ id: string }> {
   const data = await jsonRequest<unknown>("/admin/audit-events", "POST", input);
   return parseData(z.object({ id: z.string() }), data);
+}
+
+/** 导出请求超时；整包 JSON 单人量级小，移动端弱网放宽到 30 秒（与本人导出同口径）。 */
+const ADMIN_EXPORT_TIMEOUT_MS = 30_000;
+
+/**
+ * 管理端单用户数据导出：GET /api/admin/users/{userId}/export（§8.20）。
+ *
+ * 响应体是导出 JSON 本身（带 Content-Disposition 附件）而非统一信封——与本人导出同为
+ * 信封例外，不走 {@link apiRequest} 的信封解包，单独 fetch；mock 分支复用 handlers 的同形应答。
+ * @param userId 目标用户 id
+ * @param reason 操作原因，随服务端审计落库（空白视为未填）
+ * @returns 已校验的导出对象（调用方负责转 Blob 下载落盘）
+ * @throws ApiError 目标用户不存在（40400）、未授权、超时或网络失败
+ */
+export async function exportAdminUserData(userId: string, reason: string): Promise<AccountExport> {
+  const query = reason.trim() ? `?reason=${encodeURIComponent(reason.trim())}` : "";
+  if (isMockEnabled()) {
+    const { handleMockRequest } = await import("@/mocks/handlers");
+    const data = await handleMockRequest(
+      `/admin/users/${encodeURIComponent(userId)}/export${query}`,
+    );
+    return parseAdminExport(data);
+  }
+  const controller = new AbortController();
+  const timeoutId = window.setTimeout(() => controller.abort(), ADMIN_EXPORT_TIMEOUT_MS);
+  const token = getAccessToken();
+  let response: Response;
+  try {
+    response = await fetch(`/api/admin/users/${encodeURIComponent(userId)}/export${query}`, {
+      credentials: "include",
+      headers: {
+        Accept: "application/json",
+        ...(token ? { Authorization: `Bearer ${token}` } : {}),
+      },
+      signal: controller.signal,
+    });
+  } catch (error) {
+    if (error instanceof DOMException && error.name === "AbortError") {
+      throw new ApiError(0, -1, "导出超时，请重试", "transport");
+    }
+    throw new ApiError(0, -1, "网络连接失败，请检查网络后重试", "transport");
+  } finally {
+    window.clearTimeout(timeoutId);
+  }
+  if (!response.ok) {
+    throw await toAdminExportError(response);
+  }
+  let body: unknown;
+  try {
+    body = await response.json();
+  } catch {
+    throw new ApiError(response.status, -1, "服务响应异常，请稍后重试", "response");
+  }
+  return parseAdminExport(body);
+}
+
+/**
+ * 解析并校验导出 JSON；结构不合法按服务端响应异常处理，避免把坏文件落盘。
+ * @param body 导出 JSON
+ * @returns 已校验的导出对象
+ * @throws ApiError 结构不符合 accountExportSchema
+ */
+function parseAdminExport(body: unknown): AccountExport {
+  const parsed = accountExportSchema.safeParse(body);
+  if (!parsed.success) {
+    throw new ApiError(0, -1, "服务响应异常，请稍后重试", "response");
+  }
+  return parsed.data;
+}
+
+/**
+ * 把导出失败响应转换为 ApiError；尽力读取统一失败信封的中文 message。
+ * @param response 失败响应
+ * @returns 带 HTTP 状态与业务码的异常
+ */
+async function toAdminExportError(response: Response): Promise<ApiError> {
+  try {
+    const envelope = (await response.json()) as { code?: number; message?: string };
+    return new ApiError(
+      response.status,
+      envelope.code ?? response.status,
+      envelope.message ?? "导出失败，请稍后重试",
+    );
+  } catch {
+    return new ApiError(response.status, response.status, "导出失败，请稍后重试");
+  }
 }
 
 /**

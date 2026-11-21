@@ -28,6 +28,12 @@ public interface AdminAuditEventService {
     /** 查看答题原文审计的 targetType 固定值。 */
     String TARGET_TYPE_ATTEMPT = "ATTEMPT";
 
+    /** 管理端单用户数据导出的审计动作（API §8.20；固定值，不进演示白名单）。 */
+    String ACTION_EXPORT_USER_DATA = "ADMIN_EXPORT_USER_DATA";
+
+    /** 管理端单用户数据导出审计的 targetType 固定值。 */
+    String TARGET_TYPE_USER = "USER";
+
     /**
      * 记录一次「查看答题原文」审计（API §8.7）：动作与对象类型固定，供原文端点拿到审计行 id。
      *
@@ -42,4 +48,19 @@ public interface AdminAuditEventService {
      */
     long recordViewAttemptRaw(
             Long actorId, String actorName, String actorRole, String attemptId, String reason);
+
+    /**
+     * 记录一次「导出用户数据」审计（API §8.20）：动作与对象类型固定，targetId 为目标用户 id。
+     *
+     * <p>独立于 {@link #recordEvent} 的白名单入口，与原文查看审计同理由——导出是服务端专属用例， 若开放白名单，演示入口就能伪造导出痕迹。
+     *
+     * @param actorId 操作管理员 id
+     * @param actorName 操作管理员用户名
+     * @param actorRole 操作管理员角色
+     * @param userId 被导出的目标用户 id（targetId）
+     * @param reason 导出原因，可空
+     * @return 新审计行 id
+     */
+    long recordExportUserData(
+            Long actorId, String actorName, String actorRole, long userId, String reason);
 }

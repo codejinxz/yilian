@@ -2548,6 +2548,35 @@ export async function handleMockRequest(path: string, init: RequestInit = {}): P
     };
   }
 
+  // 管理端单用户数据导出（API §8.20 同形应答）：裸导出 JSON，不包统一信封。
+  const userExportMatch = pathname.match(/^\/admin\/users\/([^/]+)\/export$/);
+  if (userExportMatch && method === "GET") {
+    const admin = requireAdmin(db);
+    const reason = (params.get("reason") ?? "").trim() || null;
+    const target = db.users.find(
+      (user) => user.id === decodeURIComponent(userExportMatch[1] ?? ""),
+    );
+    if (!target) {
+      fail(404, 40400, "请求的资源不存在");
+    }
+    db.auditLogs.unshift({
+      id: nextMockId(),
+      module: "admin",
+      actorId: admin.id,
+      actorName: admin.username,
+      actorRole: admin.role,
+      clientIp: "127.0.0.1",
+      action: "ADMIN_EXPORT_USER_DATA",
+      targetType: "USER",
+      targetId: target.id,
+      reason,
+      outcome: "SUCCESS",
+      durationMs: 9,
+      createdAt: new Date().toISOString(),
+    });
+    persistMockDb();
+    return buildAccountExport(db, target);
+  }
   // ---- 管理端九页签演示：概览聚合 ----
   if (pathname === "/admin/overview" && method === "GET") {
     requireAdmin(db);
@@ -2980,7 +3009,7 @@ export async function handleMockRequest(path: string, init: RequestInit = {}): P
     return toAdminUser(target);
   }
 
-  // ---- 管理端九页签演示：演示动作的通用审计入口（重置密码/导出数据/模型配置/运维吊销等） ----
+  // ---- 管理端九页签演示：演示动作的通用审计入口（模型配置/运维吊销等，导出与重置密码已迁真端点） ----
   if (pathname === "/admin/audit-events" && method === "POST") {
     const admin = requireAdmin(db);
     const input = asObject(body);

@@ -4,9 +4,9 @@ import { ErrorState, LoadingBlock } from "@/components/feedback";
 import { Pagination } from "@/components/pagination";
 import {
   type AdminUser,
-  appendAuditEvent,
   createInvite,
   deleteAdminUser,
+  exportAdminUserData,
   getAdminUsers,
   getAuditLogs,
   getInvites,
@@ -452,11 +452,22 @@ function UserDrawer({
     },
     onError: (error) => toast(error instanceof Error ? error.message : "操作失败"),
   });
-  const demoAuditMutation = useMutation({
-    mutationFn: (input: { action: string; targetId: string; reason: string }) =>
-      appendAuditEvent(input),
-    onSuccess: () => onSettled(),
-    onError: (error) => toast(error instanceof Error ? error.message : "操作失败"),
+  // 导出接真端点：服务端审计先行落库，前端只负责把整包 JSON 转附件下载。
+  const exportMutation = useMutation({
+    mutationFn: (input: { userId: string; reason: string }) =>
+      exportAdminUserData(input.userId, input.reason),
+    onSuccess: (data, variables) => {
+      onSettled();
+      const blob = new Blob([JSON.stringify(data, null, 2)], { type: "application/json" });
+      const url = URL.createObjectURL(blob);
+      const anchor = document.createElement("a");
+      anchor.href = url;
+      anchor.download = `yilian-export-user-${variables.userId}-${new Date().toISOString().slice(0, 10)}.json`;
+      anchor.click();
+      URL.revokeObjectURL(url);
+      toast(`已下载 ${variables.userId} 的数据导出包（${data.attempts.length} 条答题）`);
+    },
+    onError: (error) => toast(error instanceof Error ? error.message : "导出失败"),
   });
   // 重置密码接真端点——服务端生成一次性临时口令，明文只在本次 toast 显示。
   const resetPasswordMutation = useMutation({
@@ -648,20 +659,13 @@ function UserDrawer({
         <button
           type="button"
           className="linkish"
-          disabled={demoAuditMutation.isPending}
+          disabled={exportMutation.isPending}
           onClick={() =>
             requestReason({
               title: "导出数据",
               description: "导出该用户的账号与答题记录；导出动作与原因会写入审计日志。",
               options: ["用户申请", "运维备份", "其他"],
-              onConfirm: (reason) => {
-                demoAuditMutation.mutate({
-                  action: "EXPORT_USER_DATA",
-                  targetId: user.id,
-                  reason,
-                });
-                toast("已生成数据导出包（演示）");
-              },
+              onConfirm: (reason) => exportMutation.mutate({ userId: user.id, reason }),
             })
           }
         >

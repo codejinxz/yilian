@@ -37,8 +37,8 @@ public class AdminAuditEventServiceImpl implements AdminAuditEventService {
             Set.of(
                     // RESET_PASSWORD 已迁移到真端点 POST /api/admin/users/{id}/reset-password
                     // （@OperationLog 落审计），从演示白名单移除，防同动作双入口。
-                    // UsersPage：用户抽屉的演示动作（无专属端点，先留审计痕迹）
-                    "EXPORT_USER_DATA",
+                    // EXPORT_USER_DATA 已迁移到真端点 GET /api/admin/users/{id}/export
+                    // （审计先行落库），从演示白名单移除，防同动作双入口。
                     // OpsPage：运维页会话吊销演示
                     "SESSION_REVOKE",
                     // ModelsPage：模型目录与 Prompt 模板演示动作
@@ -58,7 +58,7 @@ public class AdminAuditEventServiceImpl implements AdminAuditEventService {
     }
 
     @Override
-    @Transactional
+    @Transactional(rollbackFor = Exception.class)
     public long recordEvent(
             Long actorId, String actorName, String actorRole, AdminAuditEventRequest request) {
         String action = normalize(request == null ? null : request.action());
@@ -87,7 +87,7 @@ public class AdminAuditEventServiceImpl implements AdminAuditEventService {
     }
 
     @Override
-    @Transactional
+    @Transactional(rollbackFor = Exception.class)
     public long recordViewAttemptRaw(
             Long actorId, String actorName, String actorRole, String attemptId, String reason) {
         HttpServletRequest httpRequest = currentRequest();
@@ -105,6 +105,28 @@ public class AdminAuditEventServiceImpl implements AdminAuditEventService {
                         AdminAuditEventService.ACTION_VIEW_ATTEMPT_RAW,
                         auditText(AdminAuditEventService.TARGET_TYPE_ATTEMPT, 32),
                         auditText(attemptId, 64),
+                        auditText(reason, MAX_TEXT_LENGTH)));
+    }
+
+    @Override
+    @Transactional(rollbackFor = Exception.class)
+    public long recordExportUserData(
+            Long actorId, String actorName, String actorRole, long userId, String reason) {
+        HttpServletRequest httpRequest = currentRequest();
+        return adminAuditEventDao.insert(
+                new AdminAuditEventRow(
+                        StringUtils.defaultIfBlank(MDC.get("traceId"), IdUtils.newCompactId()),
+                        actorId,
+                        StringUtils.truncate(StringUtils.defaultIfBlank(actorName, "unknown"), 64),
+                        StringUtils.truncate(StringUtils.defaultIfBlank(actorRole, "SYSTEM"), 16),
+                        StringUtils.truncate(WebUtils.clientIp(httpRequest), 45),
+                        httpRequest == null ? null : httpRequest.getMethod(),
+                        httpRequest == null
+                                ? null
+                                : StringUtils.truncate(httpRequest.getRequestURI(), 512),
+                        AdminAuditEventService.ACTION_EXPORT_USER_DATA,
+                        auditText(AdminAuditEventService.TARGET_TYPE_USER, 32),
+                        auditText(Long.toString(userId), 64),
                         auditText(reason, MAX_TEXT_LENGTH)));
     }
 

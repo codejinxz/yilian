@@ -88,7 +88,8 @@ public class MeController {
      *
      * <p>响应是<strong>文件下载语义</strong>：{@code Content-Disposition: attachment} + 固定文件名 {@code
      * yilian-export-<UTC日期>.json}，响应体为导出 JSON 本身而非统一 ApiResponse 信封——
-     * 下载落盘的文件应当是可直接归档的纯数据，不携带信封噪声（本端点是信封约定的唯一显式例外， 失败路径仍由全局异常处理返回统一信封）。只含本人数据；不含密码哈希与 TOTP 材料。
+     * 下载落盘的文件应当是可直接归档的纯数据，不携带信封噪声（本端点与管理员单用户导出同为信封约定的 显式例外，失败路径仍由全局异常处理返回统一信封）。只含本人数据；不含密码哈希与 TOTP
+     * 材料。
      *
      * @param principal 当前用户
      * @return 导出 JSON 附件

@@ -266,6 +266,7 @@
 | `/api/admin/users/{id}/role` | PATCH | `ADMIN` | 角色 |
 | `/api/admin/users/{id}/reset-2fa` | POST | `ADMIN` | 重置两步验证（必填原因 + 审计，§8.2d） |
 | `/api/admin/users/{id}/attempts` | GET | `ADMIN` | 用户练习记录汇总（指标/热区/最近作答，§8.19） |
+| `/api/admin/users/{id}/export` | GET | `ADMIN` | 单用户数据整包导出（响应体为导出 JSON 本身，§8.20） |
 | `/api/admin/audit-logs` | GET | `ADMIN` | 操作日志 |
 | `/api/admin/error-logs` | GET | `ADMIN` | 异常日志 |
 | `/api/admin/error-logs/{id}` | GET | `ADMIN` | 异常详情 |
@@ -330,6 +331,7 @@
 | admin | `/api/admin/users/{id}/role` | PATCH | ADMIN | M2 | implemented |
 | admin | `/api/admin/users/{id}/reset-2fa` | POST | ADMIN | M2 | implemented（032，§8.2d） |
 | admin | `/api/admin/users/{id}/attempts` | GET | ADMIN | M2 | implemented（050，§8.19） |
+| admin | `/api/admin/users/{id}/export` | GET | ADMIN | M2 | implemented（053，§8.20） |
 | admin | `/api/admin/overview` | GET | ADMIN | M2 | implemented |
 | admin | `/api/admin/invites` | GET/POST | ADMIN | M2 | implemented |
 | admin | `/api/admin/audit-logs` | GET | ADMIN | M2 | implemented |
@@ -672,9 +674,9 @@ refresh 会话（口径镜像 §8.2b 重置密码；允许管理员对自己执�
 
 ### 4.11 `GET /api/me/export`（implemented，036）
 
-本人服务端账号数据导出（AGENTS §2.6 允许单用户、禁批量；不做管理员单用户导出端点——那是 P1-05，不在 036 范围）。
+本人服务端账号数据导出（AGENTS §2.6 允许单用户、禁批量；管理端单用户导出见 §8.20）。
 
-**响应是本契约统一信封的唯一显式例外**：HTTP 200 时响应体为**导出 JSON 本身**（可归档的纯数据，不携带
+**响应是统一信封的显式例外（另一处为 §8.20 管理员单用户导出）**：HTTP 200 时响应体为**导出 JSON 本身**（可归档的纯数据，不携带
 `ApiResponse` 信封），并带 `Content-Disposition: attachment; filename="yilian-export-<UTC日期>.json"`
 与 `Content-Type: application/json`。失败路径（401 等）仍返回统一信封。
 
@@ -1969,15 +1971,15 @@ D7 参数（契约全量，2026-11-03 M2.1 服务端补齐；与前端本地引�
 
 ### 8.12 `POST /api/admin/audit-events`（implemented，012）
 
-用途：演示动作的通用审计入口——导出数据、模型配置、运维吊销等尚无专属写端点的动作，用它在操作日志留下可见、有理由的记录。重置密码已迁移到真端点 `POST /api/admin/users/{id}/reset-password`（§8.2b，018），不在本入口白名单内。
+用途：演示动作的通用审计入口——模型配置、运维吊销等尚无专属写端点的动作，用它在操作日志留下可见、有理由的记录。重置密码（§8.2b）与用户数据导出（§8.20）已迁移到真端点，不在本入口白名单内。
 
 请求：
 
 ```json
-{ "action": "EXPORT_USER_DATA", "targetType": "USER", "targetId": "7", "reason": "用户申请导出" }
+{ "action": "SESSION_REVOKE", "targetType": "SESSION", "targetId": "s-1", "reason": "异常会话下线" }
 ```
 
-- `action` 必填且必须在白名单内（防任意串污染只增不改的审计表）：`EXPORT_USER_DATA`、`SESSION_REVOKE`、`MODEL_CONFIG_UPDATE`、`MODEL_TOGGLE`、`PROMPT_UPDATE`（覆盖前端 `appendAuditEvent` 的全部调用点）；越界或缺失回 `40000`。未来动作上线专属端点后从白名单移除。
+- `action` 必填且必须在白名单内（防任意串污染只增不改的审计表）：`SESSION_REVOKE`、`MODEL_CONFIG_UPDATE`、`MODEL_TOGGLE`、`PROMPT_UPDATE`（覆盖前端 `appendAuditEvent` 的全部调用点）；越界或缺失回 `40000`。未来动作上线专属端点后从白名单移除。
 - `targetType`/`targetId`/`reason` 可空（`EXPORT_USER_DATA` 前端不传 targetType）。
 - 写入行：module=`admin`、outcome=`SUCCESS`、actor=当前管理员，traceId/clientIp/request_* 与 `@OperationLog` 切面同源；`created_at` 由数据库默认值生成。
 - 本端点刻意不标 `@OperationLog`：它的产出就是一条审计行（action 随请求体动态变化），再标一次会产生重复行。
@@ -2243,6 +2245,17 @@ Prompt 版本治理（DATA-MODEL §5.19 写半边）：prompt_versions 注册表
 
 前端消费（050）：UsersPage 用户抽屉——MiniMetrics 四格、HeatGrid 30 格、最近练习行（mode/kind/score/相对日期）与逐条「查看作答」入口（必填原因→POST raw→渲染，§8.7）。
 
+### 8.20 `GET /api/admin/users/{userId}/export`（implemented，053）
+
+用途：管理端单用户数据整包导出（AGENTS §2.6 允许单用户、禁批量）。装配复用 §4.11 的导出视图：`schemaVersion`/`exportedAtUtc`/`account`（身份投影+设置）+ `attempts`/`attemptGradings`/`appeals`/`reviewCards` 四切片，与本人导出完全同构；凭据投影（密码哈希/TOTP 材料/恢复码）不进文件，不含题库内容与他人数据。
+
+**响应体为导出 JSON 本身**（统一信封的第二处显式例外，口径同 §4.11）：HTTP 200 携带 `Content-Disposition: attachment; filename="yilian-export-user-<userId>-<UTC日期>.json"` 与 `Content-Type: application/json`。可选查询参数 `reason`（操作原因，可空）随审计落库。目标用户不存在回 `40400`；已删用户不拦（§8.19 只读同口径——30 天冷静期数据原样保留供管理员争议期处置，身份块如实反映匿名化后的投影）。
+
+审计：不标 `@OperationLog`（审计先行落库，§8.7 同口径），服务事务内落 `admin_audit_log`（action=`ADMIN_EXPORT_USER_DATA`、targetType=`USER`、targetId=userId）。装配失败随事务回滚，不留「导出未成却留痕」的审计行。
+
+错误：`40100`、`40300`、`40400`、`50000`。
+
+前端消费：UsersPage 用户抽屉「导出数据」走真实接口下载（必填原因弹窗保留）；原演示通道（audit-events 白名单动作 `EXPORT_USER_DATA`）随之移除，与 RESET_PASSWORD 迁移纪律一致（§8.12）。
 ## 9. 字段回溯对照
 
 > 规则：每个字段必须能落到 `DATA-MODEL.md` 的表列；找不到的标“派生”，并写来源。嵌套对象按 `parent.child` 列。
@@ -2398,6 +2411,7 @@ Prompt 版本治理（DATA-MODEL §5.19 写半边）：prompt_versions 注册表
 | Admin/Practice | `POST /api/admin/fsrs/optimize`、`GET /api/admin/fsrs/parameters`、`POST /api/admin/fsrs/parameters/{id}/enable`（014/M2.1） | FSRS 参数版本管理：SGD 优化读指定用户 review_logs 产 GLOBAL CANDIDATE（样本 <50 40000 拒绝、metrics 携训练摘要）、版本列表、启用状态机（仅 CANDIDATE；旧 ACTIVE bulk UPDATE 即时退役防 uk 撞键；审计 FSRS_OPTIMIZE/FSRS_ENABLE）；启用后调度消费新权重（§6.1 四分支参数换源，原型种子逐值不变） | `AdminFsrsControllerTest`（切片：匿名 401/非管理员 403、40000/40001/41500、信封与视图形状、审计注解口径）；`FsrsAdminIntegrationTest`（真实 MySQL：真实日志训练产 CANDIDATE、样本不足不落行、启用状态机/40000/40400、启用后失败排程 stability=w[0]/difficulty=w[4] 且 weights_version_id 绑新版本）；`AdminFsrsControllerTest` 补 optimize 限流注解契约（ACCOUNT 5/60s）；优化器数学另由 `FsrsOptimizerTest`（FSRS-6 闭式/BCE 手算对拍、合成数据收敛）覆盖 |
 | Admin/Practice | `POST /api/admin/attempts/{attemptId}/raw`（049，§8.7） | 查看答题原文：reason 必填（缺 40000）、attempt 不存在 40403、审计先行落库拿 auditId（action=VIEW_ATTEMPT_RAW、targetType=ATTEMPT、reason 落库），返回 attemptId/userId/sentenceId/answer 原文 JSON/最新 grading/auditId；不返回密码/token、不批量 | `AdminAttemptRawControllerTest`（切片：匿名 401、非管理员 403、信封与字段形状、缺原因 40000、缺请求体 40001、40403）；审计行形状与重复查看各落一条：`AdminAttemptRawServiceImplTest`+`AdminAuditEventServiceImplTest` |
 | Admin/Practice | `GET /api/admin/users/{userId}/attempts`（050，§8.19） | 用户抽屉练习记录汇总：metrics 四项（totalAttempts 全量计数、avgScore 最新判分行均分四舍五入、activeDays30/streakDays 按目标用户时区日界，streak 60 天窗口今天未练从昨天起算）+ heat 固定 30 桶升序 + items 倒序 8 条（zh/ref 经 attempts.sentence_version_id JOIN 作答时快照，score 取最新判分行）；用户不存在 40400；纯读不标审计 | `AdminUserAttemptControllerTest`（切片：匿名 401/非管理员 403、信封与逐字段形状、40400、空数据形状）；聚合口径另由 `AdminUserAttemptServiceImplTest`（热区/活跃/streak 本地日界、60 天窗口边界、最近作答透传与 limit=8）锁定 |
+| Admin | `GET /api/admin/users/{userId}/export`（053，§8.20） | 管理端单用户数据整包导出：复用 §4.11 导出视图（账号块+attempts/全部判分行/appeals/reviewCards），**响应体为导出 JSON 本身**（信封例外的第二处，Content-Disposition 附件 `yilian-export-user-<userId>-<UTC日期>.json`）+ 凭据投影不进文件 + 单用户路径无批量形态 + 可选 reason 查询参数随审计落库（action=ADMIN_EXPORT_USER_DATA、targetType=USER，审计先行、失败回滚）；用户不存在 40400、已删不拦（§8.19 同口径） | `AdminUserExportControllerTest`（切片：匿名 401、非管理员 403、裸 JSON 形状与附件头、四切片完整、凭据字段不出现、40400）；审计落行与目标存在性由 `AdminUserExportServiceImplTest` 锁定 |
 | 运维 | `/actuator/health` | 非业务 | `AuthFlowIntegrationTest`（healthIsPublicAndUp） |
 
 ### 10.2 过渡实现（不纳入冻结契约）
@@ -2465,6 +2479,7 @@ Prompt 版本治理（DATA-MODEL §5.19 写半边）：prompt_versions 注册表
 
 | 2026-11-21 | v2.6 | 049 管理端查看答题原文端点落地（GAP P1-03）：§8.7 planned→implemented（POST /api/admin/attempts/{attemptId}/raw：reason 必填缺 40000、attempt 不存在 40403、审计先行落库拿 auditId（action=VIEW_ATTEMPT_RAW、targetType=ATTEMPT），返回 attemptId/userId/sentenceId/answer 原文 JSON/最新 grading/auditId；不返回密码/token、不批量、无 MyBatis/JPA 新映射）；§3 总表、§10.1 矩阵、§10.3 mock 行同步；前端客户端/原因交互此前已按契约就位，本批零前端代码改动 | 实现工程师 |
 | 2026-11-21 | v2.7 | 050 管理端用户练习记录列表端点落地（049 冒烟发现的缺口）：新增 §8.19 `GET /api/admin/users/{userId}/attempts`（ADMIN，纯读不标审计；metrics 四项按目标用户时区日界——totalAttempts 全量计数、avgScore 最新判分行均分四舍五入、heat 固定 30 桶升序、activeDays30=非零桶数、streak 60 天窗口今天未练从昨天起算；items 倒序 8 条，zh/ref 经 attempts.sentence_version_id JOIN 作答时快照，score 取最新判分行，REVEAL 为 null；用户不存在 40400）；§2/§3 索引与 §10.1 矩阵同步；前端 UsersPage 抽屉此前已按 schema 与查看原文入口就位，本批零前端代码改动 | 实现工程师 |
+| 2026-11-21 | v2.8 | 053 管理员单用户数据导出端点落地（GAP P1-05）：新增 §8.20 `GET /api/admin/users/{userId}/export`（ADMIN；复用 §4.11 导出装配——账号块+attempts/判分/appeals/reviewCards 整包 JSON，响应体为导出 JSON 本身=信封例外第二处，Content-Disposition 附件 `yilian-export-user-<userId>-<UTC日期>.json`；凭据投影不进文件；可选 reason 随审计落 admin_audit_log（action=ADMIN_EXPORT_USER_DATA、targetType=USER，审计先行、失败回滚）；单用户无批量形态；用户不存在 40400、已删不拦 §8.19 同口径）；§4.11「唯一例外」改双例外口径；§2/§3/§10.1 同步；§8.12 演示白名单移除 EXPORT_USER_DATA（RESET_PASSWORD 同纪律），UsersPage「导出数据」演示 toast 切真实接口下载 | 实现工程师 |
 
 ---
 
