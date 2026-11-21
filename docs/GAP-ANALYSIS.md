@@ -1,6 +1,7 @@
 # 待办与优先级
 
 ## 当前状态
+- **052 批(W2-3)完成:轮巡 049-051 消缺(R3-01 BLOCKER 前端 raw 链路 vitest 覆盖+R3-02..07 文档与卫生)+事务回滚规范三项落地(2026-11-21;计划 [docs/plans/052-patrol3-remediation-tx-norm.md](plans/052-patrol3-remediation-tx-norm.md);fix(web,server,docs))**:存量裸 @Transactional 实扫 49 处/17 文件生成文件级 suppressions 豁免渐进替换(与负责人核查口径 83 有差异,按实扫清单落地),新增裸注解由 Checkstyle BareTransactional 规则拦截(临时探针阳性验证拦截生效);受检异常回滚测试把约定变可验证(rollbackFor 生效断言零落库+对照组缺省规则确认会落库,2 例);NAMING 增「事务注解约定」节;实现披露:SuppressionFilter 需 pom 加 propertyExpansion 注入 config_loc。门禁实测:后端 mvnw test 1043/0(基线 1041+2,含 Checkstyle 新规则实跑)+fmt:check 544 文件 0 不合规;前端 vitest 260/260(257+3)+build 通过+biome 0 错误 44 存量 warning+check:comments 132 文件 0 违规。
 - **051 批(W1-8)完成:README 重构+里程碑迁移+截图更新(2026-11-21,负责人三项新要求之二;计划 [docs/plans/051-readme-restructure.md](plans/051-readme-restructure.md);纯 docs,监督者执行披露=派工两连败后僵尸清理恢复派工前由 subagent Dirac 完成)**:①README 按负责人大纲重构(186→205 行):4 枚徽章+特性按学习者 10 条/开发者 4 条分栏+界面预览 8 张新图(图注标 042-049 新 UI)+Quick Start 三场景(黄金集 SOP 压缩保留在跑测试场景)+架构技术栈表+文档索引 16 行+已知限制压缩+常见问题 5 条逐字保留;②里程碑表 010-049 共 41 行迁出 docs/MILESTONES.md,README 只留进度句+最近三批;③docs/images 8 张 1280×800 真实登录态截图替换(01-today 进度条达成态/02-practice 下拉短名/03-review 七桶日历/04-stats 比例/05-settings/06-admin-overview/07-admin-users 邀请码片/08-admin-audit),删 3 张过期图;实现对照更正:README 实为 186 行(非交接口径 240)。自查:控制字符 0/8 图引用全存在/链接目录感知复检过/MILESTONES 含 047-049。
 - **050 批(W2-2)完成:管理端用户练习记录列表端点(GET /api/admin/users/{userId}/attempts)+049 原文入口接线(2026-11-21,049 冒烟发现缺口;计划 [docs/plans/050-admin-user-attempts-endpoint.md](plans/050-admin-user-attempts-endpoint.md);feat(server)+前端接线验证,零迁移)**:落地 practice 域 AdminUserAttemptController/Service/Impl+AdminUserAttemptQueryDao(MyBatis:countByUser、avgLatestScore=最新判分行均分四舍五入、findRecentItems=倒序 8 条 JOIN sentence_versions 作答时快照取 zh/ref);metrics/heat 经 AttemptDao.findByUserBetween 60 天窗口内存聚合(对齐练习端 streakDays 口径,目标用户 IANA 时区日界,heat 30 桶升序、activeDays30=非零桶数、streak 今天未练从昨天起算);用户不存在 40400(经 system UserAccountService,已删用户按只读语义可查);响应逐字段对齐前端 userAttemptSummarySchema,前端零代码改动(UsersPage 抽屉 schema/必填原因→POST raw 入口已就位,仅验证接线);接口级测试 AdminUserAttemptControllerTest 5 例+AdminUserAttemptServiceImplTest 5 例,mvnw test 1041/0(基线 1031 只增不减,YILIAN_TEST_DB_NAME=yilian_test_050),fmt:check 通过(543 文件 0 不合规);前端 vitest 257/257 起持平+build/biome:check(0 错误 44 存量 warning)/check:comments(132 文件 0 违规)通过;API.md §2/§3/§8.19/§10.1。AC-3 真实模式 E2E 浏览器冒烟收口(监督者亲测,经重启后属主 PID=131456 实例):用户抽屉 metrics(96/9%/2 天/8 天)+8 条最近练习(作答时快照中文)+「查看作答」→原因选项(评分申诉/内容纠错/其他)→确认→POST+审计落行 id=1725(reason=评分申诉,UTC 时间戳)全链路打通;8080 重启属主 PID=131456。
 - **事务回滚规范立项(2026-11-21,负责人核查后指示)**:全仓 83 处 @Transactional 均无显式 rollbackFor——负责人核查结论=当前非缺陷(BusinessException extends RuntimeException 落默认回滚范围、事务方法零受检异常声明、4 处 catch(Exception) 均重抛非受检异常),但属防御性隐患(后续在事务方法引入受检异常会静默提交)。立项三项:①新增写事务统一 @Transactional(rollbackFor=Exception.class),存量按模块渐进替换不大爆炸;②Checkstyle 加规则禁止新增裸 @Transactional(readOnly=true 除外);③补受检异常回滚行为测试把约定变可验证约束。执行=与 Q-01..07 测试卫生项合并就近批。
@@ -177,14 +178,14 @@
 
 | 项 | 一句话 | 级别 |
 |---|---|---|
-| R3-01 | **BLOCKER**:049/050 E2E 链路(抽屉 items→原因→POST raw→渲染)前端 vitest 零覆盖(生产 UsersPage 有 getRawAttempt/查看作答,测试文件 grep 0 命中),唯一支撑为 gitignored 冒烟——「AC 无对应绿测试」升级 | BLOCKER→052 消缺 |
-| R3-02 | README/MILESTONES 未同步 050 行(051 收口未回头补) | P3→052 |
-| R3-03 | README/MILESTONES 行首 UTF-8 BOM(EF BB BF,在控制字符 [\x00-\x1F] 扫描范围之外——扫描口径修正教训) | P3→052 |
-| R3-04 | API.md 头部版本停 v2.6 与文末 v2.7 自述规则未兑现 | P3→052 |
-| R3-05 | API.md §10.1 矩阵 049/050 两行粘同一物理行(910 字符含 ||),GFM 表结构受损 | P3→052 |
-| R3-06 | 050 三条 MyBatis SQL 无自动化测试执行(仅审读+人工冒烟);偏差登记未进质量登记表 | P3→052 |
-| R3-07 | AdminUserAttemptQueryMapper.xml 末尾缺换行 | P3→052 |
-| R3-08 | 事务回滚规范立项三项(负责人指示:rollbackFor 约定+Checkstyle 规则+回滚测试) | →052 |
+| R3-01 | **BLOCKER**:049/050 E2E 链路(抽屉 items→原因→POST raw→渲染)前端 vitest 零覆盖(生产 UsersPage 有 getRawAttempt/查看作答,测试文件 grep 0 命中),唯一支撑为 gitignored 冒烟——「AC 无对应绿测试」升级 | BLOCKER→052 已消缺(抽屉 raw 链路 vitest 落地) |
+| R3-02 | README/MILESTONES 未同步 050 行(051 收口未回头补) | P3→052 已消缺(README/MILESTONES 补 050 行) |
+| R3-03 | README/MILESTONES 行首 UTF-8 BOM(EF BB BF,在控制字符 [\x00-\x1F] 扫描范围之外——扫描口径修正教训) | P3→052 已消缺(四文件去 BOM) |
+| R3-04 | API.md 头部版本停 v2.6 与文末 v2.7 自述规则未兑现 | P3→052 已消缺(头部对齐 v2.7) |
+| R3-05 | API.md §10.1 矩阵 049/050 两行粘同一物理行(910 字符含 ||),GFM 表结构受损 | P3→052 已消缺(拆为两独立行) |
+| R3-06 | 050 三条 MyBatis SQL 无自动化测试执行(仅审读+人工冒烟);偏差登记未进质量登记表;052 收口口径:三条 SQL(countByUser/avgLatestScore/findRecentItems)维持仅审读+人工冒烟,无 SQL 级自动化,端点行为由 AdminUserAttemptControllerTest 5 例间接锁定,作为已知质量登记口径随批披露 | P3→052 已登记 |
+| R3-07 | AdminUserAttemptQueryMapper.xml 末尾缺换行 | P3→052 已消缺(补尾换行) |
+| R3-08 | 事务回滚规范立项三项(负责人指示:rollbackFor 约定+Checkstyle 规则+回滚测试) | →052 已落地(checkstyle 规则+suppressions 豁免+受检异常回滚测试+NAMING 约定) |
 | R3-09 | AC 跨批双义(Q-04 同类延续) | P3 |
 ## P0：上线前必须补
 

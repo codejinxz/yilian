@@ -295,6 +295,7 @@
         </dependencies>
         <configuration>
           <configLocation>${project.basedir}/config/checkstyle/checkstyle.xml</configLocation>
+          <propertyExpansion>config_loc=${project.basedir}/config/checkstyle</propertyExpansion>
           <includeTestSourceDirectory>true</includeTestSourceDirectory>
           <consoleOutput>true</consoleOutput>
           <failsOnError>true</failsOnError>

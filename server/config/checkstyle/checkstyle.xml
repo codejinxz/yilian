@@ -29,6 +29,12 @@
   <property name="charset" value="UTF-8"/>
   <property name="severity" value="error"/>
   <property name="fileExtensions" value="java"/>
+  <!-- 存量裸 @Transactional 豁免清单：文件级豁免只命中 BareTransactional 规则，
+       渐进替换完成后逐条删除对应条目；清单缺失即构建失败（optional=false）。 -->
+  <module name="SuppressionFilter">
+    <property name="file" value="${config_loc}/suppressions.xml" />
+    <property name="optional" value="false"/>
+  </module>
 
   <!-- 缩进统一用空格，禁止 tab。 -->
   <module name="FileTabCharacter">
@@ -48,6 +54,13 @@
 
   <!-- ===== 注释纪律 ===== -->
   <module name="TreeWalker">
+    <!-- 事务注解纪律：写事务必须显式声明 rollbackFor（docs/NAMING.md「事务注解约定」），
+         防止事务方法引入受检异常后按缺省回滚规则静默提交；存量豁免在 suppressions.xml 渐进收敛。 -->
+    <module name="RegexpSinglelineJava">
+      <property name="id" value="BareTransactional"/>
+      <property name="format" value="^\s*@Transactional\s*$"/>
+      <property name="message" value="禁止新增无属性的裸 @Transactional：写事务必须显式声明 rollbackFor（约定见 docs/NAMING.md「事务注解约定」），存量代码经 suppressions.xml 豁免渐进替换"/>
+    </module>
     <!-- 原始行级词面模式（已核实不出现在字符串字面量中）。 -->
     <!-- 阶段词「本批」：域内词「本批次」= 导入批次，用负向先行排除。 -->
     <module name="RegexpSinglelineJava">

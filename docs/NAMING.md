@@ -23,7 +23,7 @@ groupId 走 GitHub 验证路径，不需要自购域名；以后发布到 Maven 
 
 单 monorepo，不拆双仓库：
 
-```
+``
 yilian/
 ├─ AGENTS.md
 ├─ README.md
@@ -31,34 +31,34 @@ yilian/
 ├─ prototype/
 ├─ server/            # yilian-server
 └─ web/               # @yilian/web
-```
+``
 
 ## 后端
 
-```xml
+``xml
 <groupId>io.github.codejinxz</groupId>
 <artifactId>yilian-server</artifactId>
 <name>yilian-server</name>
-```
+``
 
-```java
+``java
 package io.github.codejinxz.yilian;
 
 @SpringBootApplication
 public class YilianApplication { ... }
-```
+``
 
-```yaml
+``yaml
 yilian:
   bootstrap-admin:
     enabled: true
-```
+``
 
 ## 包结构
 
 按功能分包，单模块；实体放在各自模块内，根级不设 `entity`。
 
-```
+``
 io.github.codejinxz.yilian
 ├─ YilianApplication
 ├─ common/                     # 横切基础设施
@@ -105,7 +105,7 @@ io.github.codejinxz.yilian
 ├─ ai/                         # 供应商、Prompt、用量、预算（后续）
 ├─ admin/                      # 用户管理、审计、运维（后续）
 └─ analytics/                  # 统计、看板（后续）
-```
+``
 
 约束：
 
@@ -122,6 +122,13 @@ io.github.codejinxz.yilian
 - 所有 `/api` 接口统一返回 `ApiResponse<T>`，HTTP 状态码保留表示成功/失败类别。
 - 失败统一用 `ApiCode` 枚举业务码，不设默认 400 兜底。
 - 工厂方法：成功用 `success(...)`，只有提示文案用 `successMessage(...)`，失败用 `fail(...)`；不再使用 `ok`/`message`。
+
+## 事务注解约定
+
+- 写事务统一 `@Transactional(rollbackFor = Exception.class)`：显式声明回滚范围，防止事务方法日后引入受检异常时按缺省规则（只回滚非受检异常）静默提交。
+- 只读事务用 `@Transactional(readOnly = true)`；任何用法都不允许出现无属性的裸 `@Transactional` 行。
+- 新增裸注解由 Checkstyle 规则（`server/config/checkstyle/checkstyle.xml`，id=BareTransactional）拦截；存量代码经 `server/config/checkstyle/suppressions.xml` 文件级豁免渐进替换，替换完成后逐条删除对应豁免行。
+- 受检异常回滚行为由集成测试锁定：事务内抛 `IOException` 断言零持久化；对照组（带属性但缺 rollbackFor）确认缺省规则会持久化，作为约定必要性的反例样本。
 
 ## 技术版本
 

@@ -1,0 +1,25 @@
+<?xml version="1.0"?>
+<!DOCTYPE suppressions PUBLIC
+    "-//Checkstyle//DTD SuppressionFilter Configuration 1.2//EN"
+    "https://checkstyle.org/dtds/suppressions_1_2.dtd">
+
+<!-- 存量裸 @Transactional 文件级豁免清单：每个文件一行，替换完成后删除对应条目。 -->
+<suppressions>
+    <suppress id="BareTransactional" files=".*[\\/]io[\\/]github[\\/]codejinxz[\\/]yilian[\\/]admin[\\/]service[\\/]impl[\\/]AdminAuditEventServiceImpl\.java"/>
+    <suppress id="BareTransactional" files=".*[\\/]io[\\/]github[\\/]codejinxz[\\/]yilian[\\/]content[\\/]service[\\/]impl[\\/]ContentAdminServiceImpl\.java"/>
+    <suppress id="BareTransactional" files=".*[\\/]io[\\/]github[\\/]codejinxz[\\/]yilian[\\/]content[\\/]service[\\/]impl[\\/]ContentImportServiceImpl\.java"/>
+    <suppress id="BareTransactional" files=".*[\\/]io[\\/]github[\\/]codejinxz[\\/]yilian[\\/]practice[\\/]dao[\\/]jpa[\\/]JpaAppealDao\.java"/>
+    <suppress id="BareTransactional" files=".*[\\/]io[\\/]github[\\/]codejinxz[\\/]yilian[\\/]practice[\\/]dao[\\/]jpa[\\/]JpaLlmProviderKeyDao\.java"/>
+    <suppress id="BareTransactional" files=".*[\\/]io[\\/]github[\\/]codejinxz[\\/]yilian[\\/]practice[\\/]llm[\\/]LlmProviderKeys\.java"/>
+    <suppress id="BareTransactional" files=".*[\\/]io[\\/]github[\\/]codejinxz[\\/]yilian[\\/]practice[\\/]service[\\/]impl[\\/]AdminAttemptRawServiceImpl\.java"/>
+    <suppress id="BareTransactional" files=".*[\\/]io[\\/]github[\\/]codejinxz[\\/]yilian[\\/]practice[\\/]service[\\/]impl[\\/]FsrsAdminServiceImpl\.java"/>
+    <suppress id="BareTransactional" files=".*[\\/]io[\\/]github[\\/]codejinxz[\\/]yilian[\\/]practice[\\/]service[\\/]impl[\\/]LlmProviderAdminServiceImpl\.java"/>
+    <suppress id="BareTransactional" files=".*[\\/]io[\\/]github[\\/]codejinxz[\\/]yilian[\\/]practice[\\/]service[\\/]impl[\\/]PracticeServiceImpl\.java"/>
+    <suppress id="BareTransactional" files=".*[\\/]io[\\/]github[\\/]codejinxz[\\/]yilian[\\/]practice[\\/]service[\\/]impl[\\/]PromptAdminServiceImpl\.java"/>
+    <suppress id="BareTransactional" files=".*[\\/]io[\\/]github[\\/]codejinxz[\\/]yilian[\\/]practice[\\/]service[\\/]impl[\\/]TutorServiceImpl\.java"/>
+    <suppress id="BareTransactional" files=".*[\\/]io[\\/]github[\\/]codejinxz[\\/]yilian[\\/]system[\\/]service[\\/]impl[\\/]AppSettingServiceImpl\.java"/>
+    <suppress id="BareTransactional" files=".*[\\/]io[\\/]github[\\/]codejinxz[\\/]yilian[\\/]system[\\/]service[\\/]impl[\\/]BootstrapAdminServiceImpl\.java"/>
+    <suppress id="BareTransactional" files=".*[\\/]io[\\/]github[\\/]codejinxz[\\/]yilian[\\/]system[\\/]service[\\/]impl[\\/]TotpAccountServiceImpl\.java"/>
+    <suppress id="BareTransactional" files=".*[\\/]io[\\/]github[\\/]codejinxz[\\/]yilian[\\/]system[\\/]service[\\/]impl[\\/]UserAccountServiceImpl\.java"/>
+    <suppress id="BareTransactional" files=".*[\\/]io[\\/]github[\\/]codejinxz[\\/]yilian[\\/]upload[\\/]service[\\/]impl[\\/]ImportBatchServiceImpl\.java"/>
+</suppressions>

@@ -1,4 +1,4 @@
-﻿# 译练（Yilian）
+# 译练（Yilian）
 
 > 面向中文母语者的**中译英刻意练习** PWA：一屏一句，语块填空或整句翻译，即时批改，错题复习。
 
@@ -141,15 +141,16 @@ server/src/main/java/io/github/codejinxz/yilian/  （yilian-server，Spring Boot
 
 ## 里程碑
 
-截至 2026-11-21，010–049 批全部收口；进行中批次见 [docs/GAP-ANALYSIS.md](docs/GAP-ANALYSIS.md)「当前状态」。最近三批：
+截至 2026-11-21，010–050 批全部收口；进行中批次见 [docs/GAP-ANALYSIS.md](docs/GAP-ANALYSIS.md)「当前状态」。最近批次：
 
 | 计划 | 内容 | 状态 |
 |---|---|---|
 | 047 | P1-07 UI 打磨 · 用户侧五项（G10/D13/D15/S5/S8，纯前端） | ✅ 已收口（2026-11-21） |
 | 048 | P1-07 UI 打磨 · 全局/管理侧五项（G9/D9/D11/S6/D3，纯前端） | ✅ 已收口（2026-11-21） |
 | 049 | P1-03 管理端查看答题原文端点（API §8.7）+ 审计载体 | ✅ 已收口（2026-11-21） |
+| 050 | 管理端用户练习记录列表端点（GET /api/admin/users/{userId}/attempts）+ 049 原文入口接线 | ✅ 已收口（2026-11-21） |
 
-完整里程碑表（010–049 全行）见 [docs/MILESTONES.md](docs/MILESTONES.md)。
+完整里程碑表（010–050 全行）见 [docs/MILESTONES.md](docs/MILESTONES.md)。
 
 ## 文档
 
@@ -161,7 +162,7 @@ server/src/main/java/io/github/codejinxz/yilian/  （yilian-server，Spring Boot
 | [docs/DATA-MODEL.md](docs/DATA-MODEL.md) | 数据模型与迁移约定 |
 | [docs/RESEARCH.md](docs/RESEARCH.md) | 设计决策（教学法/架构取舍） |
 | [docs/GAP-ANALYSIS.md](docs/GAP-ANALYSIS.md) | 待办与优先级、当前状态 |
-| [docs/MILESTONES.md](docs/MILESTONES.md) | 里程碑表（010–049 全行） |
+| [docs/MILESTONES.md](docs/MILESTONES.md) | 里程碑表（010–050 全行） |
 
 | [docs/BOOTSTRAP.md](docs/BOOTSTRAP.md) | 新机从零启动手册（含测试口令三层口径） |
 | [docs/BACKUP-RESTORE.md](docs/BACKUP-RESTORE.md) | 备份与恢复 runbook（快照/恢复/PITR/迁移前快照 SOP/季度演练） |
