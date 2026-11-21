@@ -35,20 +35,20 @@ yilian/
 
 ## 后端
 
-``xml
+```xml
 <groupId>io.github.codejinxz</groupId>
 <artifactId>yilian-server</artifactId>
 <name>yilian-server</name>
 ``
 
-``java
+```java
 package io.github.codejinxz.yilian;
 
 @SpringBootApplication
 public class YilianApplication { ... }
 ``
 
-``yaml
+```yaml
 yilian:
   bootstrap-admin:
     enabled: true

@@ -5,7 +5,6 @@
 
 <!-- 存量裸 @Transactional 文件级豁免清单：每个文件一行，替换完成后删除对应条目。 -->
 <suppressions>
-    <suppress id="BareTransactional" files=".*[\\/]io[\\/]github[\\/]codejinxz[\\/]yilian[\\/]admin[\\/]service[\\/]impl[\\/]AdminAuditEventServiceImpl\.java"/>
     <suppress id="BareTransactional" files=".*[\\/]io[\\/]github[\\/]codejinxz[\\/]yilian[\\/]content[\\/]service[\\/]impl[\\/]ContentAdminServiceImpl\.java"/>
     <suppress id="BareTransactional" files=".*[\\/]io[\\/]github[\\/]codejinxz[\\/]yilian[\\/]content[\\/]service[\\/]impl[\\/]ContentImportServiceImpl\.java"/>
     <suppress id="BareTransactional" files=".*[\\/]io[\\/]github[\\/]codejinxz[\\/]yilian[\\/]practice[\\/]dao[\\/]jpa[\\/]JpaAppealDao\.java"/>
