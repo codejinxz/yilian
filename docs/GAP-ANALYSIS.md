@@ -170,6 +170,22 @@
 | Q-05 | banks-page/users-invites 两个新测试文件带 UTF-8 BOM(22 个既有测试无 BOM,卫生问题) | P3 |
 | Q-06 | 047 换句清角标/048 重开清角标两分支仅冒烟覆盖,无自动化用例 | P3 |
 | Q-07 | AC-7 冒烟证据在 gitignored docs/analysis,审查包内不可复核(设计使然,登记备忘) | 备注 |
+
+## 049-051 双 skill 轮巡余量(2026-11-21,1 BLOCKER+9 NON-BLOCKER)
+
+> test-engineer 半场子代理完成(机证:定向 26 例实跑+vitest 257 实测+逐类断言核对);code-reviewer 半场派工不稳,监督者亲审。BLOCKER 已立 052 批消缺;其余随批就近。
+
+| 项 | 一句话 | 级别 |
+|---|---|---|
+| R3-01 | **BLOCKER**:049/050 E2E 链路(抽屉 items→原因→POST raw→渲染)前端 vitest 零覆盖(生产 UsersPage 有 getRawAttempt/查看作答,测试文件 grep 0 命中),唯一支撑为 gitignored 冒烟——「AC 无对应绿测试」升级 | BLOCKER→052 消缺 |
+| R3-02 | README/MILESTONES 未同步 050 行(051 收口未回头补) | P3→052 |
+| R3-03 | README/MILESTONES 行首 UTF-8 BOM(EF BB BF,在控制字符 [\x00-\x1F] 扫描范围之外——扫描口径修正教训) | P3→052 |
+| R3-04 | API.md 头部版本停 v2.6 与文末 v2.7 自述规则未兑现 | P3→052 |
+| R3-05 | API.md §10.1 矩阵 049/050 两行粘同一物理行(910 字符含 ||),GFM 表结构受损 | P3→052 |
+| R3-06 | 050 三条 MyBatis SQL 无自动化测试执行(仅审读+人工冒烟);偏差登记未进质量登记表 | P3→052 |
+| R3-07 | AdminUserAttemptQueryMapper.xml 末尾缺换行 | P3→052 |
+| R3-08 | 事务回滚规范立项三项(负责人指示:rollbackFor 约定+Checkstyle 规则+回滚测试) | →052 |
+| R3-09 | AC 跨批双义(Q-04 同类延续) | P3 |
 ## P0：上线前必须补
 
 ### 账号与安全
