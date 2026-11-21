@@ -189,6 +189,22 @@
 | R3-07 | AdminUserAttemptQueryMapper.xml 末尾缺换行 | P3→052 已消缺(补尾换行) |
 | R3-08 | 事务回滚规范立项三项(负责人指示:rollbackFor 约定+Checkstyle 规则+回滚测试) | →052 已落地(checkstyle 规则+suppressions 豁免+受检异常回滚测试+NAMING 约定) |
 | R3-09 | AC 跨批双义(Q-04 同类延续) | P3 |
+
+## 052-054 双 skill 轮巡余量(2026-11-21,BLOCKER 0,10 条 NON-BLOCKER)
+
+> test-engineer 半场子代理完成(6 册 4527 行禁漏册+只读机证:裸 @Transactional 实扫 47 处/16 文件全命中豁免、API 版本行扫描、vitest 静态计数 266 吻合);code-reviewer 半场派工不稳,监督者亲审(逐 hunk 已做)。最优先三件已由监督者机械步当场修复(5072c03/cca0ac1),其余登记随批就近。
+
+| 项 | 一句话 | 级别/去向 |
+|---|---|---|
+| R4-01 | docs/NAMING.md 围栏写成双反引号 ×10(052 引入的文档结构损伤) | ✅ 已修(5072c03+cca0ac1) |
+| R4-02 | API.md 头部版本 v2.7 与文末 v2.9 脱节(R3-04 同型复发) | ✅ 已修(5072c03) |
+| R4-03 | suppressions.xml 留 AdminAuditEventServiceImpl 过期豁免(该文件已全量 rollbackFor) | ✅ 已修(5072c03) |
+| R4-04 | AdminOpsSessionView 的 IP 字段恒为 null(会话属性未记录来源 IP,§8.21 已如实登记)——「预留恒空」是否可接受留负责人确认 | 已披露,留确认 |
+| R4-05 | AdminUserExportControllerTest「凭据字段不出现」断言对 mock 视图恒真(真实保护=AccountExportView 类型无凭据字段),属弱断言 | P3→测试卫生批 |
+| R4-06 | 运行层数字(1067/0 等)在审查环境未复跑(MySQL 环境变量依赖),静态口径不矛盾 | 备注(监督者已复跑佐证) |
+| R4-07 | AdminOpsServiceImpl.sessionDigest 防御分支 credential.length()<=8 时回传完整凭据(与摘要目标相反;UUID 恒 36 字符,理论边角) | P3→055+ 批修 |
+| R4-08 | mocks/db.ts 双 JSDoc 堆叠与失文档(121/122、831-835/864,052 插入 MockOpsSession 未移走原文档) | P3→055+ 批修 |
+| R4-09 | 存量裸 @Transactional 实扫 47 处/16 文件全命中豁免(052 口径 49 处与轮巡实扫 47 处的差异=扫描时点),渐进替换时逐条删除豁免 | 备注(渐进替换在案) |
 ## P0：上线前必须补
 
 ### 账号与安全
