@@ -1,0 +1,47 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="io.github.codejinxz.yilian.practice.dao.mybatis.AdminUserAttemptQueryMapper">
+
+    <!--
+      管理端用户练习记录汇总（只读）：零物理外键下按逻辑关联 JOIN。
+      zh/ref 定位在 attempts.sentence_version_id（作答时快照）而非题目当前版本：题目被编辑后
+      抽屉仍显示用户当时看到的原文；LEFT JOIN 保证版本行缺失时作答行不丢。
+      最新判分按 attempt 内最大 sequence 取行（与练习端 findLatestByAttemptId 口径一致），
+      REVEAL 与未判分的提交 score 为 null。
+    -->
+    <select id="countByUser" resultType="long">
+        SELECT COUNT(*)
+        FROM attempts
+        WHERE user_id = #{userId}
+    </select>
+
+    <select id="avgLatestScore" resultType="java.lang.Integer">
+        SELECT ROUND(AVG(g.score))
+        FROM attempts a
+        JOIN attempt_gradings g
+            ON g.attempt_id = a.id
+            AND g.sequence = (SELECT MAX(g2.sequence) FROM attempt_gradings g2 WHERE g2.attempt_id = a.id)
+        WHERE a.user_id = #{userId}
+            AND g.score IS NOT NULL
+    </select>
+
+    <select id="findRecentItems" resultType="io.github.codejinxz.yilian.practice.service.vo.AdminUserAttemptSummaryView$Item">
+        SELECT
+            a.id          AS attemptId,
+            a.sentence_id AS sentenceId,
+            sv.zh         AS zh,
+            sv.ref        AS ref,
+            a.mode,
+            a.kind,
+            g.score       AS score,
+            a.created_at  AS createdAt
+        FROM attempts a
+        LEFT JOIN attempt_gradings g
+            ON g.attempt_id = a.id
+            AND g.sequence = (SELECT MAX(g2.sequence) FROM attempt_gradings g2 WHERE g2.attempt_id = a.id)
+        LEFT JOIN sentence_versions sv ON sv.id = a.sentence_version_id
+        WHERE a.user_id = #{userId}
+        ORDER BY a.created_at DESC, a.id DESC
+        LIMIT #{limit}
+    </select>
+</mapper>

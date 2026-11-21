@@ -265,6 +265,7 @@
 | `/api/admin/users/{id}/status` | PATCH | `ADMIN` | 启停 |
 | `/api/admin/users/{id}/role` | PATCH | `ADMIN` | 角色 |
 | `/api/admin/users/{id}/reset-2fa` | POST | `ADMIN` | 重置两步验证（必填原因 + 审计，§8.2d） |
+| `/api/admin/users/{id}/attempts` | GET | `ADMIN` | 用户练习记录汇总（指标/热区/最近作答，§8.19） |
 | `/api/admin/audit-logs` | GET | `ADMIN` | 操作日志 |
 | `/api/admin/error-logs` | GET | `ADMIN` | 异常日志 |
 | `/api/admin/error-logs/{id}` | GET | `ADMIN` | 异常详情 |
@@ -328,6 +329,7 @@
 | admin | `/api/admin/users/{id}/status` | PATCH | ADMIN | M2 | implemented |
 | admin | `/api/admin/users/{id}/role` | PATCH | ADMIN | M2 | implemented |
 | admin | `/api/admin/users/{id}/reset-2fa` | POST | ADMIN | M2 | implemented（032，§8.2d） |
+| admin | `/api/admin/users/{id}/attempts` | GET | ADMIN | M2 | implemented（050，§8.19） |
 | admin | `/api/admin/overview` | GET | ADMIN | M2 | implemented |
 | admin | `/api/admin/invites` | GET/POST | ADMIN | M2 | implemented |
 | admin | `/api/admin/audit-logs` | GET | ADMIN | M2 | implemented |
@@ -2208,6 +2210,39 @@ Prompt 版本治理（DATA-MODEL §5.19 写半边）：prompt_versions 注册表
 
 前端消费（034）：ModelsPage「Prompt 模板」区块（M3 占位真实化）：版本列表（场景中文名+键名/版本/登记日期/label 徽标/内容首行摘要）、登记新版本抽屉（场景选择+内容编辑+字数计数+≤20000 校验）、激活确认弹窗（仅 CANDIDATE 行可用，描述讲清旧版本降级可回滚）；版本查询独立（失败只降级为区块内提示），登记/激活成功后失效回读。
 
+### 8.19 `GET /api/admin/users/{userId}/attempts`（implemented，050）
+
+用途：管理端用户抽屉的练习记录汇总——四项指标、近 30 天热区与最近作答；纯读（不标审计）。049 原文入口的可达性依赖本端点（抽屉先拉列表，再逐条 POST raw）。
+
+响应 `data`：
+
+```json
+{
+  "metrics": { "totalAttempts": 12, "avgScore": 82, "activeDays30": 5, "streakDays": 3 },
+  "heat": [0, 1, 0, "...", 2],
+  "items": [
+    {
+      "attemptId": "3f0e...",
+      "sentenceId": "01J...",
+      "zh": "他昨晚没有出现在会议上。",
+      "ref": "He was absent from the meeting last night.",
+      "mode": "FREE",
+      "kind": "FIRST",
+      "score": 85,
+      "createdAt": "2026-11-20T02:00:00Z"
+    }
+  ]
+}
+```
+
+规则：`metrics.totalAttempts`=该用户 `attempts` 总行数；`avgScore`=各提交**最新判分行**得分的平均（四舍五入取整），无得分判分（如全部 REVEAL）为 `null`；`activeDays30`/`heat`/`streakDays` 日界用目标用户的 IANA 时区（与练习端 today 同源）——`heat` 固定 30 桶、升序排列（末位=用户本地今天），`activeDays30`=非零桶数，`streakDays` 今天未练从昨天起算（60 天窗口内回数）。`items` 按 `createdAt` 倒序最多 8 条；`zh`/`ref` 经 `attempts.sentence_version_id` JOIN **作答时**的内容快照（题目被编辑后仍显示用户当时看到的原文）；`ref` 可为 `null`（快照无参考译文），`score` 为 `null`（REVEAL 或未判分）。目标用户不存在回 `40400`；已删用户的记录按只读语义仍可查看。
+
+错误：`40100`、`40300`、`40400`、`50000`。
+
+字段回溯：`attempts.*`、`attempt_gradings.*`（最新序号行）、`sentence_versions.zh/ref`（按提交版本定位）；`users.timezone`（指标日界）。
+
+前端消费（050）：UsersPage 用户抽屉——MiniMetrics 四格、HeatGrid 30 格、最近练习行（mode/kind/score/相对日期）与逐条「查看作答」入口（必填原因→POST raw→渲染，§8.7）。
+
 ## 9. 字段回溯对照
 
 > 规则：每个字段必须能落到 `DATA-MODEL.md` 的表列；找不到的标“派生”，并写来源。嵌套对象按 `parent.child` 列。
@@ -2361,7 +2396,7 @@ Prompt 版本治理（DATA-MODEL §5.19 写半边）：prompt_versions 注册表
 | Admin | `GET/POST /api/admin/banks`、`GET/PATCH/DELETE /api/admin/banks/{bankId}`、`GET /api/admin/banks/{bankId}/sentences`、`GET /api/admin/sentences`、`POST /api/admin/sentences/bulk-status`、`POST /api/admin/sentences/bulk-move`、`PATCH /api/admin/sentences/{sentenceId}/status`、`PATCH /api/admin/sentences/{sentenceId}`（011-b） | 题库检索/新建/详情/部分更新/软删（状态流转 RECYCLED，恢复清 `deleted_at`）、题库内与跨题库题目检索（跨题库缺省隐藏回收站）、批量状态/移动（单事务；不存在的 id 与无变化 id 跳过、计数如实返回；每题递增银行修订号；移动预检指纹冲突 40000）、单题状态流转（幂等不推进）、行内编辑（zh/level/tags/note 走新版本行并回填指纹/content_hash，bankId/status 走元字段；编辑先于移动，预检用新指纹） | `AdminBankControllerTest`、`AdminSentenceControllerTest`（切片：匿名 401/非管理员 403、信封与 PageResponse/SentenceView 形状、reason/ids/zh 校验 40000、缺体 40001、40401/40402、审计上下文断言）；批量与列表/编辑语义另由 `ContentAdminServiceImplTest`（每题递增版本、悲观锁按题库 id 升序、跳过语义、恢复清软删、版本字段新版本行、非法枚举 40000/分页 40004）覆盖 |
 | Admin | `GET /api/admin/audit-logs`、`GET /api/admin/error-logs`、`GET /api/admin/error-logs/{id}`、`POST /api/admin/generation/import`、`POST /api/admin/audit-events`（012） | 操作日志/异常日志检索（分区表强制时间兜底：from/to 缺省近 30 天；size 上限 100 越界归 100；keyword LIKE 转义纯 contains；异常列表剥离 stackTrace、详情含堆栈缺失 40400）、出题导入（复用 content 导入接缝，指纹去重 40904 整批回滚，行校验与文件导入同口径、拼接比对按前端 normLoose 宽松归一，不建 upload 批次）、审计事件（动作白名单防污染，返回字符串 id） | `AdminAuditLogControllerTest`、`AdminErrorLogControllerTest`、`AdminGenerationControllerTest`、`AdminAuditEventControllerTest`（切片：匿名 401/非管理员 403、信封与 PageResponse/批次视图形状、stackTrace 剥离与详情、审计上下文/字符串 id 断言）；服务层分支另由 `AdminLogServiceImplTest`（时间兜底/转义/size 归一/40000/40400）、`AdminGenerationServiceImplTest`（行校验 fail-fast/接缝透传/40904 上抛）、`AdminAuditEventServiceImplTest`（白名单/行形状）覆盖；题库「空串清空说明」契约由 `ContentAdminServiceImplTest` 补测（012 AC-5） |
 | Admin/Practice | `POST /api/admin/fsrs/optimize`、`GET /api/admin/fsrs/parameters`、`POST /api/admin/fsrs/parameters/{id}/enable`（014/M2.1） | FSRS 参数版本管理：SGD 优化读指定用户 review_logs 产 GLOBAL CANDIDATE（样本 <50 40000 拒绝、metrics 携训练摘要）、版本列表、启用状态机（仅 CANDIDATE；旧 ACTIVE bulk UPDATE 即时退役防 uk 撞键；审计 FSRS_OPTIMIZE/FSRS_ENABLE）；启用后调度消费新权重（§6.1 四分支参数换源，原型种子逐值不变） | `AdminFsrsControllerTest`（切片：匿名 401/非管理员 403、40000/40001/41500、信封与视图形状、审计注解口径）；`FsrsAdminIntegrationTest`（真实 MySQL：真实日志训练产 CANDIDATE、样本不足不落行、启用状态机/40000/40400、启用后失败排程 stability=w[0]/difficulty=w[4] 且 weights_version_id 绑新版本）；`AdminFsrsControllerTest` 补 optimize 限流注解契约（ACCOUNT 5/60s）；优化器数学另由 `FsrsOptimizerTest`（FSRS-6 闭式/BCE 手算对拍、合成数据收敛）覆盖 |
-| Admin/Practice | `POST /api/admin/attempts/{attemptId}/raw`（049，§8.7） | 查看答题原文：reason 必填（缺 40000）、attempt 不存在 40403、审计先行落库拿 auditId（action=VIEW_ATTEMPT_RAW、targetType=ATTEMPT、reason 落库），返回 attemptId/userId/sentenceId/answer 原文 JSON/最新 grading/auditId；不返回密码/token、不批量 | `AdminAttemptRawControllerTest`（切片：匿名 401、非管理员 403、信封与字段形状、缺原因 40000、缺请求体 40001、40403）；审计行形状与重复查看各落一条：`AdminAttemptRawServiceImplTest`+`AdminAuditEventServiceImplTest` |
+| Admin/Practice | `POST /api/admin/attempts/{attemptId}/raw`（049，§8.7） | 查看答题原文：reason 必填（缺 40000）、attempt 不存在 40403、审计先行落库拿 auditId（action=VIEW_ATTEMPT_RAW、targetType=ATTEMPT、reason 落库），返回 attemptId/userId/sentenceId/answer 原文 JSON/最新 grading/auditId；不返回密码/token、不批量 | `AdminAttemptRawControllerTest`（切片：匿名 401、非管理员 403、信封与字段形状、缺原因 40000、缺请求体 40001、40403）；审计行形状与重复查看各落一条：`AdminAttemptRawServiceImplTest`+`AdminAuditEventServiceImplTest` || Admin/Practice | `GET /api/admin/users/{userId}/attempts`（050，§8.19） | 用户抽屉练习记录汇总：metrics 四项（totalAttempts 全量计数、avgScore 最新判分行均分四舍五入、activeDays30/streakDays 按目标用户时区日界，streak 60 天窗口今天未练从昨天起算）+ heat 固定 30 桶升序 + items 倒序 8 条（zh/ref 经 attempts.sentence_version_id JOIN 作答时快照，score 取最新判分行）；用户不存在 40400；纯读不标审计 | `AdminUserAttemptControllerTest`（切片：匿名 401/非管理员 403、信封与逐字段形状、40400、空数据形状）；聚合口径另由 `AdminUserAttemptServiceImplTest`（热区/活跃/streak 本地日界、60 天窗口边界、最近作答透传与 limit=8）锁定 |
 | 运维 | `/actuator/health` | 非业务 | `AuthFlowIntegrationTest`（healthIsPublicAndUp） |
 
 ### 10.2 过渡实现（不纳入冻结契约）
@@ -2428,6 +2463,7 @@ Prompt 版本治理（DATA-MODEL §5.19 写半边）：prompt_versions 注册表
 | 2026-11-19 | v2.5 | §3 端点总表补漏：fsrs/llm/prompts 三组 implemented 行回填（端点清单与 §8.13/§8.14/§8.15/§8.17/§8.18 对齐），analytics 两行 planned→implemented（§7.1/§7.2 已随存量落地）；§4.12 删号口径补记管理员删除同清 2FA 材料（§8.2c 行为随批次更新，与自助删号一致） | 实现工程师 |
 
 | 2026-11-21 | v2.6 | 049 管理端查看答题原文端点落地（GAP P1-03）：§8.7 planned→implemented（POST /api/admin/attempts/{attemptId}/raw：reason 必填缺 40000、attempt 不存在 40403、审计先行落库拿 auditId（action=VIEW_ATTEMPT_RAW、targetType=ATTEMPT），返回 attemptId/userId/sentenceId/answer 原文 JSON/最新 grading/auditId；不返回密码/token、不批量、无 MyBatis/JPA 新映射）；§3 总表、§10.1 矩阵、§10.3 mock 行同步；前端客户端/原因交互此前已按契约就位，本批零前端代码改动 | 实现工程师 |
+| 2026-11-21 | v2.7 | 050 管理端用户练习记录列表端点落地（049 冒烟发现的缺口）：新增 §8.19 `GET /api/admin/users/{userId}/attempts`（ADMIN，纯读不标审计；metrics 四项按目标用户时区日界——totalAttempts 全量计数、avgScore 最新判分行均分四舍五入、heat 固定 30 桶升序、activeDays30=非零桶数、streak 60 天窗口今天未练从昨天起算；items 倒序 8 条，zh/ref 经 attempts.sentence_version_id JOIN 作答时快照，score 取最新判分行，REVEAL 为 null；用户不存在 40400）；§2/§3 索引与 §10.1 矩阵同步；前端 UsersPage 抽屉此前已按 schema 与查看原文入口就位，本批零前端代码改动 | 实现工程师 |
 
 ---
 
