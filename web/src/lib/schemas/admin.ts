@@ -169,3 +169,44 @@ export type AdminAppeal = z.infer<typeof adminAppealSchema>;
 
 /** 管理端申诉分页。 */
 export const adminAppealPageSchema = pageResponseSchema(adminAppealSchema);
+
+/** 运维页会话行（API §8.21）：sessionId 为行主键，Cookie 凭据只出 8 位摘要。 */
+export const opsSessionSchema = z.object({
+  sessionId: z.string().min(1),
+  sessionDigest: z.string().min(1),
+  username: z.string().nullable(),
+  ip: z.string().nullable(),
+  createdAt: isoDateTimeSchema,
+  lastAccessedAt: isoDateTimeSchema,
+});
+
+/** 运维页会话行类型。 */
+export type OpsSession = z.infer<typeof opsSessionSchema>;
+
+/** 运维页会话分页。 */
+export const opsSessionPageSchema = pageResponseSchema(opsSessionSchema);
+
+/** 运维页限流计数投影行（API §8.23）。 */
+export const opsRateLimitSchema = z.object({
+  dimension: z.enum(["ip", "account"]),
+  scene: z.string().min(1),
+  target: z.string().min(1),
+  count: z.number().int().nonnegative(),
+  windowSeconds: z.number().int().nonnegative().nullable(),
+});
+
+/** 运维页限流投影行类型。 */
+export type OpsRateLimit = z.infer<typeof opsRateLimitSchema>;
+
+/** 运维页限流投影整体：items + 降级标记与提示（Redis 不可用降级为空列表）。 */
+export const opsRateLimitsSchema = z.object({
+  items: z.array(opsRateLimitSchema),
+  degraded: z.boolean(),
+  hint: z.string().nullable(),
+});
+
+/** 运维页限流投影整体类型。 */
+export type OpsRateLimits = z.infer<typeof opsRateLimitsSchema>;
+
+/** 手动吊销会话回执（API §8.22）。 */
+export const sessionRevokeSchema = z.object({ revoked: z.literal(true) });

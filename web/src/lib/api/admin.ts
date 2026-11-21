@@ -18,6 +18,10 @@ import {
   errorLogPageSchema,
   type InviteSummary,
   inviteSummarySchema,
+  type OpsRateLimits,
+  type OpsSession,
+  opsRateLimitsSchema,
+  opsSessionPageSchema,
   rawAttemptSchema,
 } from "@/lib/schemas/admin";
 import { type PageResponse, pageResponseSchema } from "@/lib/schemas/common";
@@ -147,6 +151,42 @@ export async function getAuditLogs(
   return parseData(auditLogPageSchema, data);
 }
 
+/**
+ * 运维页会话分页（API §8.21）：refresh 会话只读投影，sessionId 为行主键、凭据只出摘要。
+ * @param params 分页参数
+ * @param signal 取消信号
+ * @returns 分页会话视图
+ */
+export async function getOpsSessions(
+  params: { page?: number; size?: number } = {},
+  signal?: AbortSignal,
+): Promise<PageResponse<OpsSession>> {
+  const data = await apiRequest<unknown>(`/admin/ops/sessions${toQueryString(params)}`, { signal });
+  return parseData(opsSessionPageSchema, data);
+}
+
+/**
+ * 手动吊销单个 refresh 会话（API §8.22）：服务端审计先行落库（OPS_REVOKE_SESSION）。
+ * @param sessionId 会话行主键（列表的 sessionId）
+ * @param reason 吊销原因，随审计落库
+ * @returns 吊销回执
+ * @throws ApiError 会话不存在（40400）、未授权或网络失败
+ */
+export async function revokeOpsSession(sessionId: string, reason: string): Promise<void> {
+  await jsonRequest<unknown>(`/admin/ops/sessions/${encodeURIComponent(sessionId)}`, "DELETE", {
+    reason,
+  });
+}
+
+/**
+ * 运维页限流计数投影（API §8.23）：Redis 不可用时 degraded=true + hint，主链路不阻塞。
+ * @param signal 取消信号
+ * @returns 限流投影视图
+ */
+export async function getOpsRateLimits(signal?: AbortSignal): Promise<OpsRateLimits> {
+  const data = await apiRequest<unknown>("/admin/ops/rate-limits", { signal });
+  return parseData(opsRateLimitsSchema, data);
+}
 /**
  * 异常日志列表；列表不含堆栈。
  * @param params 分页、时间、模块与关键字

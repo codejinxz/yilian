@@ -3029,6 +3029,60 @@ export async function handleMockRequest(path: string, init: RequestInit = {}): P
     return { id: db.auditLogs[0]?.id ?? "" };
   }
 
+  // ---- 运维页（API §8.21–§8.23 契约形状）：会话列表/手动吊销/限流投影 ----
+  if (pathname === "/admin/ops/sessions" && method === "GET") {
+    requireAdmin(db);
+    const { page, size } = pagination(params);
+    const sorted = [...db.opsSessions].sort(
+      (a, b) => new Date(b.lastAccessedAt).getTime() - new Date(a.lastAccessedAt).getTime(),
+    );
+    return paginate(sorted, page, size);
+  }
+
+  const opsRevokeMatch = pathname.match(/^\/admin\/ops\/sessions\/([^/]+)$/);
+  if (opsRevokeMatch && method === "DELETE") {
+    const admin = requireAdmin(db);
+    const sessionIdRaw = opsRevokeMatch[1];
+    if (!sessionIdRaw) {
+      fail(404, 40400, "请求的资源不存在");
+    }
+    const sessionId = decodeURIComponent(sessionIdRaw);
+    const index = db.opsSessions.findIndex((item) => item.sessionId === sessionId);
+    if (index < 0) {
+      fail(404, 40400, "请求的资源不存在");
+    }
+    db.opsSessions.splice(index, 1);
+    const input = asObject(body);
+    appendAudit(
+      db,
+      admin,
+      "OPS_REVOKE_SESSION",
+      "SESSION",
+      sessionId,
+      input.reason ? String(input.reason) : null,
+    );
+    persistMockDb();
+    return { revoked: true };
+  }
+
+  if (pathname === "/admin/ops/rate-limits" && method === "GET") {
+    requireAdmin(db);
+    return {
+      items: [
+        { dimension: "ip", scene: "login", target: "203.0.113.7", count: 5, windowSeconds: 59 },
+        { dimension: "account", scene: "login", target: "learner", count: 2, windowSeconds: 899 },
+        {
+          dimension: "ip",
+          scene: "invite-apply",
+          target: "198.51.100.9",
+          count: 1,
+          windowSeconds: 34,
+        },
+      ],
+      degraded: false,
+      hint: null,
+    };
+  }
   // ---- 管理端 LLM 配置与本月用量（API §8.14/§8.17 契约形状） ----
   if (pathname === "/admin/llm/config" && method === "GET") {
     requireAdmin(db);

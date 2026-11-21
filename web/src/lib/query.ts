@@ -58,6 +58,10 @@ export const queryKeys = {
     llmUsage: ["admin", "llm-usage"] as const,
     /** Prompt 版本治理：登记/激活后按 key 失效。 */
     prompts: ["admin", "prompts"] as const,
+    /** 运维页会话分页：吊销后按 key 失效。 */
+    opsSessions: (params: Record<string, unknown>) => ["admin", "ops-sessions", params] as const,
+    /** 运维页限流投影：旁路读，短缓存。 */
+    opsRateLimits: ["admin", "ops-rate-limits"] as const,
   },
 };
 

@@ -28,6 +28,12 @@ public interface AdminAuditEventService {
     /** 查看答题原文审计的 targetType 固定值。 */
     String TARGET_TYPE_ATTEMPT = "ATTEMPT";
 
+    /** 运维页手动吊销会话的审计动作（API §8.22；固定值，不进演示白名单）。 */
+    String ACTION_OPS_REVOKE_SESSION = "OPS_REVOKE_SESSION";
+
+    /** 手动吊销会话审计的 targetType 固定值。 */
+    String TARGET_TYPE_SESSION = "SESSION";
+
     /** 管理端单用户数据导出的审计动作（API §8.20；固定值，不进演示白名单）。 */
     String ACTION_EXPORT_USER_DATA = "ADMIN_EXPORT_USER_DATA";
 
@@ -63,4 +69,19 @@ public interface AdminAuditEventService {
      */
     long recordExportUserData(
             Long actorId, String actorName, String actorRole, long userId, String reason);
+
+    /**
+     * 记录一次「手动吊销会话」审计（API §8.22）：动作与对象类型固定，targetId 为会话行主键。
+     *
+     * <p>独立于 {@link #recordEvent} 的白名单入口——吊销是服务端专属用例，若开放白名单， 演示入口就能伪造吊销痕迹（与原文查看/导出审计同理由）。
+     *
+     * @param actorId 操作管理员 id
+     * @param actorName 操作管理员用户名
+     * @param actorRole 操作管理员角色
+     * @param sessionId 被吊销的会话行主键（targetId）
+     * @param reason 吊销原因，可空
+     * @return 新审计行 id
+     */
+    long recordRevokeSession(
+            Long actorId, String actorName, String actorRole, String sessionId, String reason);
 }

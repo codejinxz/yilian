@@ -6,13 +6,17 @@ import io.github.codejinxz.yilian.common.util.StringUtils;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.core.env.Environment;
+import org.springframework.data.redis.core.Cursor;
+import org.springframework.data.redis.core.ScanOptions;
 import org.springframework.data.redis.core.StringRedisTemplate;
 import org.springframework.data.redis.core.script.DefaultRedisScript;
 import org.springframework.data.redis.core.script.RedisScript;
 import org.springframework.stereotype.Service;
 
 import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.List;
+import java.util.concurrent.TimeUnit;
 
 /**
  * 基于 Redis ZSET 的滑动窗口限流器。
@@ -173,6 +177,62 @@ public class RateLimitService {
         }
         log.error("rate limit script returned unexpected result, fail-open scene={}", sceneSegment);
         return RateLimitDecision.permit();
+    }
+
+    /** 键空间扫描上限：观测是旁路读，封顶防止异常键量拖长请求。 */
+    private static final int PROJECTION_MAX_SCAN = 2000;
+
+    /**
+     * 投影当前 Redis 限流键的计数与窗口（运维页只读观测，API §8.23）。
+     *
+     * <p>用 SCAN（不用 KEYS）避免大键空间阻塞 Redis；每键取 ZCARD 与 TTL，窗口以 TTL−1 近似 （写入时 PEXPIRE=窗口+1s 兜底），阈值不存储在
+     * Redis、不返回。Redis 不可用时返回降级投影， 主链路不受影响；键与计数随时可重建。
+     *
+     * @param maxItems 投影条目上限（超出截断）
+     * @return 投影结果
+     */
+    public RateLimitProjection projection(int maxItems) {
+        List<RateLimitSnapshot> items = new ArrayList<>();
+        try (Cursor<String> cursor =
+                redisTemplate.scan(
+                        ScanOptions.scanOptions().match(keyPrefix + "*").count(200).build())) {
+            int scanned = 0;
+            while (cursor.hasNext() && scanned < PROJECTION_MAX_SCAN && items.size() < maxItems) {
+                scanned++;
+                RateLimitSnapshot snapshot = snapshotOf(cursor.next());
+                if (snapshot != null) {
+                    items.add(snapshot);
+                }
+            }
+        } catch (RuntimeException redisFailure) {
+            log.error("rate limit projection failed, degraded", redisFailure);
+            return RateLimitProjection.degradedProjection();
+        }
+        items.sort(Comparator.comparingLong(RateLimitSnapshot::count).reversed());
+        return new RateLimitProjection(items, false);
+    }
+
+    /**
+     * 单键投影；键格式不符合约定、已过期或无 TTL 时返回 null 跳过。
+     *
+     * @param key Redis 键全名
+     * @return 快照，键不可投影为 null
+     */
+    private RateLimitSnapshot snapshotOf(String key) {
+        if (!key.startsWith(keyPrefix)) {
+            return null;
+        }
+        String[] segments = key.substring(keyPrefix.length()).split(":", 3);
+        if (segments.length < 3) {
+            return null;
+        }
+        Long count = redisTemplate.opsForZSet().zCard(key);
+        Long ttl = redisTemplate.getExpire(key, TimeUnit.SECONDS);
+        if (count == null || ttl == null || ttl < 0) {
+            return null;
+        }
+        return new RateLimitSnapshot(
+                segments[0], segments[1], segments[2], count, Math.max(ttl - 1, 0L));
     }
 
     private static String resolveEnvironment(Environment environment) {

@@ -271,6 +271,9 @@
 | `/api/admin/error-logs` | GET | `ADMIN` | 异常日志 |
 | `/api/admin/error-logs/{id}` | GET | `ADMIN` | 异常详情 |
 | `/api/admin/attempts/{attemptId}/raw` | POST | `ADMIN` | 查看原文（必填原因 + 审计） |
+| `/api/admin/ops/sessions` | GET | `ADMIN` | 运维会话列表（§8.21） |
+| `/api/admin/ops/sessions/{sessionId}` | DELETE | `ADMIN` | 手动吊销会话（审计先行，§8.22） |
+| `/api/admin/ops/rate-limits` | GET | `ADMIN` | Redis 限流投影（降级返回空列表，§8.23） |
 | `/api/admin/banks` | GET/POST | `ADMIN` | 题库管理 |
 | `/api/admin/banks/{bankId}` | GET/PATCH/DELETE | `ADMIN` | 题库管理 |
 | `/api/admin/banks/{bankId}/sentences` | GET | `ADMIN` | 管理端题目列表 |
@@ -340,6 +343,7 @@
 | admin | `/api/admin/audit-events` | POST | ADMIN | M2 | implemented |
 | admin | `/api/admin/appeals`、`/api/admin/appeals/{id}/decision` | GET/POST | ADMIN | M2 | implemented（025，§8.16） |
 | admin | `/api/admin/attempts/{attemptId}/raw` | POST | ADMIN | M2 | implemented（049，§8.7） |
+| admin | `/api/admin/ops/sessions`、`/api/admin/ops/sessions/{sessionId}`、`/api/admin/ops/rate-limits` | GET/DELETE | ADMIN | M2 | implemented（054，§8.21–§8.23） |
 | admin | `/api/admin/banks` | GET/POST | ADMIN | M1 | implemented |
 | admin | `/api/admin/banks/{bankId}` | GET/PATCH/DELETE | ADMIN | M1 | implemented |
 | admin | `/api/admin/banks/{bankId}/sentences` | GET | ADMIN | M1 | implemented |
@@ -1971,15 +1975,15 @@ D7 参数（契约全量，2026-11-03 M2.1 服务端补齐；与前端本地引�
 
 ### 8.12 `POST /api/admin/audit-events`（implemented，012）
 
-用途：演示动作的通用审计入口——模型配置、运维吊销等尚无专属写端点的动作，用它在操作日志留下可见、有理由的记录。重置密码（§8.2b）与用户数据导出（§8.20）已迁移到真端点，不在本入口白名单内。
+用途：演示动作的通用审计入口——模型配置等尚无专属写端点的动作，用它在操作日志留下可见、有理由的记录。重置密码（§8.2b）、用户数据导出（§8.20）与会话吊销（§8.22）已迁移到真端点，不在本入口白名单内。
 
 请求：
 
 ```json
-{ "action": "SESSION_REVOKE", "targetType": "SESSION", "targetId": "s-1", "reason": "异常会话下线" }
+{ "action": "MODEL_CONFIG_UPDATE", "targetType": "MODEL", "targetId": "prov-1", "reason": "调整答疑开关" }
 ```
 
-- `action` 必填且必须在白名单内（防任意串污染只增不改的审计表）：`SESSION_REVOKE`、`MODEL_CONFIG_UPDATE`、`MODEL_TOGGLE`、`PROMPT_UPDATE`（覆盖前端 `appendAuditEvent` 的全部调用点）；越界或缺失回 `40000`。未来动作上线专属端点后从白名单移除。
+- `action` 必填且必须在白名单内（防任意串污染只增不改的审计表）：`MODEL_CONFIG_UPDATE`、`MODEL_TOGGLE`、`PROMPT_UPDATE`（覆盖前端 `appendAuditEvent` 的既有调用点；054 后会话吊销迁真端点，前端暂无调用方，端点保留给后续演示动作）；越界或缺失回 `40000`。未来动作上线专属端点后从白名单移除。
 - `targetType`/`targetId`/`reason` 可空（`EXPORT_USER_DATA` 前端不传 targetType）。
 - 写入行：module=`admin`、outcome=`SUCCESS`、actor=当前管理员，traceId/clientIp/request_* 与 `@OperationLog` 切面同源；`created_at` 由数据库默认值生成。
 - 本端点刻意不标 `@OperationLog`：它的产出就是一条审计行（action 随请求体动态变化），再标一次会产生重复行。
@@ -2256,6 +2260,90 @@ Prompt 版本治理（DATA-MODEL §5.19 写半边）：prompt_versions 注册表
 错误：`40100`、`40300`、`40400`、`50000`。
 
 前端消费：UsersPage 用户抽屉「导出数据」走真实接口下载（必填原因弹窗保留）；原演示通道（audit-events 白名单动作 `EXPORT_USER_DATA`）随之移除，与 RESET_PASSWORD 迁移纪律一致（§8.12）。
+
+### 8.21 `GET /api/admin/ops/sessions`（implemented，054）
+
+用途：运维页会话列表——refresh 会话（Spring Session JDBC）分页只读视图；配合 §8.22 手动吊销。
+
+请求：`page`、`size`（默认 1/20；越界 `40004` 同 §1.5）。
+
+响应 `PageResponse<AdminOpsSessionView>`：
+
+```json
+{
+  "items": [
+    {
+      "sessionId": "0d1e2f3a-4b5c-6d7e-8f90-a1b2c3d4e5f6",
+      "sessionDigest": "9f8e7d6c…",
+      "username": "learner",
+      "ip": null,
+      "createdAt": "2026-11-20T12:00:00Z",
+      "lastAccessedAt": "2026-11-21T03:20:00Z"
+    }
+  ],
+  "page": 1,
+  "size": 20,
+  "total": 1,
+  "totalPages": 1,
+  "hasNext": false
+}
+```
+
+规则：只列未过期会话（`EXPIRY_TIME > now`），按最后访问倒序。`sessionId`=`spring_session.PRIMARY_ID`（吊销路径参数）——**不是** Cookie 凭据 `SESSION_ID`：完整会话 id 等于 refresh 凭据本身，不出接口、不进审计（列表只给 `sessionDigest`=`SESSION_ID` 前 8 位加「…」，审计落库同用摘要，守住「token 不进日志表」红线）。`username`=principal_name 经 `users.username` join 归一，未映射回退 principal 原值；`ip` 为预留字段——当前会话属性未记录来源 IP，恒为 `null`（「如可得」的如实实现）。
+
+错误：`40004`、`40100`、`40300`、`50000`。
+
+字段回溯：`spring_session.PRIMARY_ID/CREATION_TIME/LAST_ACCESS_TIME/PRINCIPAL_NAME`、`users.username`。
+
+### 8.22 `DELETE /api/admin/ops/sessions/{sessionId}`（implemented，054）
+
+用途：手动吊销单个 refresh 会话（设备丢失/异常登录处置）；删除会话行是 Spring Session 的原生吊销语义，答题记录与审计只增不改的约定不受影响。
+
+请求：路径 `sessionId`（§8.21 的 PRIMARY_ID）；CSRF 同 §1.4；body 可选：
+```json
+{ "reason": "设备丢失" }
+```
+
+`reason` 可空（前端原因弹窗收集，随审计落库）。
+
+行为：`DELETE FROM spring_session WHERE PRIMARY_ID = ?`（`spring_session_attributes` 外键级联删除）；该会话的 refresh Cookie 立即失效——下一次 `POST /api/auth/refresh` 回 401；access token 不做黑名单，最多存活到自然过期（§1.4）。会话不存在回 `40400`。
+
+审计：**审计先行**（§8.7/§8.20 同口径，不标 `@OperationLog`）——服务事务内先落 `admin_audit_log`（action=`OPS_REVOKE_SESSION`、targetType=`SESSION`、targetId=sessionId），吊销失败随事务回滚，不留「已吊销却无痕」的反向痕迹；演示通道 audit-events 的 `SESSION_REVOKE` 动作随之从白名单移除（§8.12 防同动作双入口纪律）。
+
+响应 `data`：`{ "revoked": true }`；错误：`40100`、`40300`、`40301`、`40400`、`50000`。
+
+字段回溯：`spring_session.*`（行删除）、`admin_audit_log.*`。
+
+前端消费（054）：OpsPage 会话列表逐行「吊销」——原因弹窗（设备丢失/异常登录/其他）+确认。
+
+### 8.23 `GET /api/admin/ops/rate-limits`（implemented，054）
+
+用途：运维页限流观测——Redis 限流计数只读投影（键归类/计数/窗口）；纯读，不标审计。
+
+响应 `data`：
+
+```json
+{
+  "items": [
+    {
+      "dimension": "ip",
+      "scene": "login",
+      "target": "203.0.113.7",
+      "count": 5,
+      "windowSeconds": 59
+    }
+  ],
+  "degraded": false,
+  "hint": null
+}
+```
+
+规则：`SCAN`（不用 KEYS）遍历 `yilian:{env}:ratelimit:*`（键结构 `yilian:{env}:ratelimit:{dimension}:{scene}:{target}`，见限流器实现），逐键取 `ZCARD`=窗口内请求数、`TTL`=过期秒数，`windowSeconds` 为 TTL−1 的近似值（写入时 PEXPIRE=窗口+1s 兜底）；限流阈值不在 Redis 存储、不返回。最多投影 100 条（超出截断，观测用途不做分页）。`target` 是客户端 IP 或账号标识，仅 ADMIN 可见。
+
+降级：Redis 不可用时 HTTP 200 + `items=[]`、`degraded=true`、`hint` 为中文提示，主链路不阻塞（缓存纪律：Redis 故障不拖垮读路径，数据可随时重建）。
+
+错误：`40100`、`40300`、`50000`。
+
 ## 9. 字段回溯对照
 
 > 规则：每个字段必须能落到 `DATA-MODEL.md` 的表列；找不到的标“派生”，并写来源。嵌套对象按 `parent.child` 列。
@@ -2370,6 +2458,8 @@ Prompt 版本治理（DATA-MODEL §5.19 写半边）：prompt_versions 注册表
 | `RawAttemptView.answer` | `attempts.answer` | 受控 |
 | `RawAttemptView.grading` | `attempt_gradings.*` | — |
 | `RawAttemptView.auditId` | `admin_audit_log.id` | — |
+| `AdminOpsSessionView.*` | `spring_session.*`、`users.username` | `sessionId`=PRIMARY_ID；`sessionDigest` 为 SESSION_ID 摘要（凭据不出接口与审计） |
+| `OpsRateLimitView.*` | Redis ratelimit 键投影 | 非 SQL 来源（SCAN + ZCARD + TTL） |
 | `Accuracy.*` | 派生 | attempts + gradings |
 | `ErrorTags.*` | 派生 | `result.annotations[].tag` |
 
@@ -2412,6 +2502,7 @@ Prompt 版本治理（DATA-MODEL §5.19 写半边）：prompt_versions 注册表
 | Admin/Practice | `POST /api/admin/attempts/{attemptId}/raw`（049，§8.7） | 查看答题原文：reason 必填（缺 40000）、attempt 不存在 40403、审计先行落库拿 auditId（action=VIEW_ATTEMPT_RAW、targetType=ATTEMPT、reason 落库），返回 attemptId/userId/sentenceId/answer 原文 JSON/最新 grading/auditId；不返回密码/token、不批量 | `AdminAttemptRawControllerTest`（切片：匿名 401、非管理员 403、信封与字段形状、缺原因 40000、缺请求体 40001、40403）；审计行形状与重复查看各落一条：`AdminAttemptRawServiceImplTest`+`AdminAuditEventServiceImplTest` |
 | Admin/Practice | `GET /api/admin/users/{userId}/attempts`（050，§8.19） | 用户抽屉练习记录汇总：metrics 四项（totalAttempts 全量计数、avgScore 最新判分行均分四舍五入、activeDays30/streakDays 按目标用户时区日界，streak 60 天窗口今天未练从昨天起算）+ heat 固定 30 桶升序 + items 倒序 8 条（zh/ref 经 attempts.sentence_version_id JOIN 作答时快照，score 取最新判分行）；用户不存在 40400；纯读不标审计 | `AdminUserAttemptControllerTest`（切片：匿名 401/非管理员 403、信封与逐字段形状、40400、空数据形状）；聚合口径另由 `AdminUserAttemptServiceImplTest`（热区/活跃/streak 本地日界、60 天窗口边界、最近作答透传与 limit=8）锁定 |
 | Admin | `GET /api/admin/users/{userId}/export`（053，§8.20） | 管理端单用户数据整包导出：复用 §4.11 导出视图（账号块+attempts/全部判分行/appeals/reviewCards），**响应体为导出 JSON 本身**（信封例外的第二处，Content-Disposition 附件 `yilian-export-user-<userId>-<UTC日期>.json`）+ 凭据投影不进文件 + 单用户路径无批量形态 + 可选 reason 查询参数随审计落库（action=ADMIN_EXPORT_USER_DATA、targetType=USER，审计先行、失败回滚）；用户不存在 40400、已删不拦（§8.19 同口径） | `AdminUserExportControllerTest`（切片：匿名 401、非管理员 403、裸 JSON 形状与附件头、四切片完整、凭据字段不出现、40400）；审计落行与目标存在性由 `AdminUserExportServiceImplTest` 锁定 |
+| Admin | `GET /api/admin/ops/sessions`、`DELETE /api/admin/ops/sessions/{sessionId}`、`GET /api/admin/ops/rate-limits`（054，§8.21–§8.23） | 运维页真实化：会话分页视图（spring_session JDBC 只读投影，sessionId=PRIMARY_ID、SESSION_ID 只出前 8 位摘要防凭据外泄、未过期行按最后访问倒序、ip 预留 null）+ 手动吊销（审计先行 OPS_REVOKE_SESSION/targetType=SESSION、失败随事务回滚、删行=Spring Session 原生吊销语义、原会话 refresh 立即 401、不存在 40400）+ Redis 限流计数投影（SCAN 遍历 ratelimit 键取 ZCARD/TTL，windowSeconds=TTL−1 近似，最多 100 条，Redis 不可用降级空列表+hint 不阻塞主链路） | `AdminOpsControllerTest`（切片：匿名 401/非管理员 403、信封与分页形状、40400、降级形状）；吊销闭环与审计落行：`AdminOpsSessionRevokeIntegrationTest`（真实 MySQL+Spring Session JDBC：建会话→吊销→原会话 refresh 401→审计落行） |
 | 运维 | `/actuator/health` | 非业务 | `AuthFlowIntegrationTest`（healthIsPublicAndUp） |
 
 ### 10.2 过渡实现（不纳入冻结契约）
@@ -2424,13 +2515,13 @@ Prompt 版本治理（DATA-MODEL §5.19 写半边）：prompt_versions 注册表
 
 | 组 | 覆盖端点 |
 |---|---|
-| Admin（§8） | 模型/运维演示页签与出题页「用当前模型生成」演示样本（011-a 后概览/用户管理/邀请码、011-b 后题库管理与题目列表/批量/单题状态/行内编辑、012 后审计/异常检索与出题导入/audit-events、049 后查看原文 attempts/{id}/raw 为真实接口；mock 的审计行已随真实契约去掉 targetLabel，出题导入 audit-events 动作走服务端白名单） |
+| Admin（§8） | 模型演示页签与出题页「用当前模型生成」演示样本（011-a 后概览/用户管理/邀请码、011-b 后题库管理与题目列表/批量/单题状态/行内编辑、012 后审计/异常检索与出题导入/audit-events、049 后查看原文 attempts/{id}/raw 为真实接口；mock 的审计行已随真实契约去掉 targetLabel，出题导入 audit-events 动作走服务端白名单；054 后运维页签 ops/sessions、ops/sessions/{id}、ops/rate-limits 走真实接口+mock 同步，OpsPage 演示态标注移除） |
 
 说明：练习数据链路在真实模式下按登录态分流——**游客**由前端本地引擎承担（IndexedDB，RESEARCH 2026-10-24 增补），`lib/api.ts` 的 `LOCAL_ROUTE_GROUPS`（`mode:"guest"`）只对未登录访客本地应答、游客全链路零网络写请求；**登录用户**的 practice/analytics 请求直达服务端（波次四切换，冷启动竞态由 auth-state 探针 + Query 失效兜底）。mock 模式（`VITE_USE_MOCK=true`）仍优先于一切。
 
 ### 10.4 未开发（契约在案）
 
-- Admin 剩余写接口（§8 模型配置；§8.7 查看原文已随 049 落地，审计/异常检索与出题导入/audit-events 已随 012 落地，用户管理与概览/邀请码已随 011-a 落地，题库管理与题目检索/批量/单题状态/行内编辑已随 011-b 落地）。模型/运维页签保留演示态（012 观察项，随模型域切片真实化）。
+- Admin 剩余写接口（§8 模型配置；§8.7 查看原文已随 049 落地，审计/异常检索与出题导入/audit-events 已随 012 落地，用户管理与概览/邀请码已随 011-a 落地，题库管理与题目检索/批量/单题状态/行内编辑已随 011-b 落地）。模型页签保留演示态（运维页签已随 054 真实化）（012 观察项，随模型域切片真实化）。
 - 深度批改（M3）。
 - 017 观察项（V11 收口）：`llm_usage` 用量表已随 V11 建表并落库（DATA-MODEL §5.18，结构化日志+落库双写，内部表无端点）；`llm_providers`/`prompt_versions` 全量模型配置域（M3，当前经 provider 目录（§8.15，app_settings 单键）+ YILIAN_LLM_KEY_* 环境变量过渡）。
 
@@ -2480,6 +2571,7 @@ Prompt 版本治理（DATA-MODEL §5.19 写半边）：prompt_versions 注册表
 | 2026-11-21 | v2.6 | 049 管理端查看答题原文端点落地（GAP P1-03）：§8.7 planned→implemented（POST /api/admin/attempts/{attemptId}/raw：reason 必填缺 40000、attempt 不存在 40403、审计先行落库拿 auditId（action=VIEW_ATTEMPT_RAW、targetType=ATTEMPT），返回 attemptId/userId/sentenceId/answer 原文 JSON/最新 grading/auditId；不返回密码/token、不批量、无 MyBatis/JPA 新映射）；§3 总表、§10.1 矩阵、§10.3 mock 行同步；前端客户端/原因交互此前已按契约就位，本批零前端代码改动 | 实现工程师 |
 | 2026-11-21 | v2.7 | 050 管理端用户练习记录列表端点落地（049 冒烟发现的缺口）：新增 §8.19 `GET /api/admin/users/{userId}/attempts`（ADMIN，纯读不标审计；metrics 四项按目标用户时区日界——totalAttempts 全量计数、avgScore 最新判分行均分四舍五入、heat 固定 30 桶升序、activeDays30=非零桶数、streak 60 天窗口今天未练从昨天起算；items 倒序 8 条，zh/ref 经 attempts.sentence_version_id JOIN 作答时快照，score 取最新判分行，REVEAL 为 null；用户不存在 40400）；§2/§3 索引与 §10.1 矩阵同步；前端 UsersPage 抽屉此前已按 schema 与查看原文入口就位，本批零前端代码改动 | 实现工程师 |
 | 2026-11-21 | v2.8 | 053 管理员单用户数据导出端点落地（GAP P1-05）：新增 §8.20 `GET /api/admin/users/{userId}/export`（ADMIN；复用 §4.11 导出装配——账号块+attempts/判分/appeals/reviewCards 整包 JSON，响应体为导出 JSON 本身=信封例外第二处，Content-Disposition 附件 `yilian-export-user-<userId>-<UTC日期>.json`；凭据投影不进文件；可选 reason 随审计落 admin_audit_log（action=ADMIN_EXPORT_USER_DATA、targetType=USER，审计先行、失败回滚）；单用户无批量形态；用户不存在 40400、已删不拦 §8.19 同口径）；§4.11「唯一例外」改双例外口径；§2/§3/§10.1 同步；§8.12 演示白名单移除 EXPORT_USER_DATA（RESET_PASSWORD 同纪律），UsersPage「导出数据」演示 toast 切真实接口下载 | 实现工程师 |
+| 2026-11-21 | v2.9 | 054 运维页真实化（GAP P1-04）：新增 §8.21 `GET /api/admin/ops/sessions`（ADMIN 分页会话视图：spring_session JDBC 只读投影，sessionId=PRIMARY_ID 非 Cookie 凭据、SESSION_ID 只出前 8 位摘要——凭据不出接口、审计不落 token 红线；未过期行按最后访问倒序；ip 预留 null 如实标注）、§8.22 `DELETE /api/admin/ops/sessions/{sessionId}`（审计先行 OPS_REVOKE_SESSION/targetType=SESSION、失败随事务回滚；删行级联 attributes=Spring Session 原生吊销语义，原会话 refresh 立即 401；不存在 40400；audit-events 演示动作 SESSION_REVOKE 从白名单移除防双入口）、§8.23 `GET /api/admin/ops/rate-limits`（SCAN 遍历 ratelimit 键投影 dimension/scene/target/count/windowSeconds=TTL−1 近似，最多 100 条；Redis 不可用降级空列表+hint，主链路不阻塞）；§2/§3/§8.12/§9.4/§10.1/§10.3/§10.4 同步；前端 OpsPage 会话列表+吊销（原因弹窗+确认）与限流区块接真实端点，mock 同步，页面级演示态标注移除（备份/判分版本两区保留内联演示标注） | 实现工程师 |
 
 ---
 

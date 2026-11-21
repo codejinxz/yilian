@@ -39,12 +39,10 @@ public class AdminAuditEventServiceImpl implements AdminAuditEventService {
                     // （@OperationLog 落审计），从演示白名单移除，防同动作双入口。
                     // EXPORT_USER_DATA 已迁移到真端点 GET /api/admin/users/{id}/export
                     // （审计先行落库），从演示白名单移除，防同动作双入口。
-                    // OpsPage：运维页会话吊销演示
-                    "SESSION_REVOKE",
+                    // SESSION_REVOKE 已迁移到真端点 DELETE /api/admin/ops/sessions/{sessionId}
+                    // （审计先行落库），从演示白名单移除，防同动作双入口。
                     // ModelsPage：模型目录与 Prompt 模板演示动作
-                    "MODEL_CONFIG_UPDATE",
-                    "MODEL_TOGGLE",
-                    "PROMPT_UPDATE");
+                    "MODEL_CONFIG_UPDATE", "MODEL_TOGGLE", "PROMPT_UPDATE");
 
     private static final int MAX_TEXT_LENGTH = 500;
 
@@ -127,6 +125,28 @@ public class AdminAuditEventServiceImpl implements AdminAuditEventService {
                         AdminAuditEventService.ACTION_EXPORT_USER_DATA,
                         auditText(AdminAuditEventService.TARGET_TYPE_USER, 32),
                         auditText(Long.toString(userId), 64),
+                        auditText(reason, MAX_TEXT_LENGTH)));
+    }
+
+    @Override
+    @Transactional(rollbackFor = Exception.class)
+    public long recordRevokeSession(
+            Long actorId, String actorName, String actorRole, String sessionId, String reason) {
+        HttpServletRequest httpRequest = currentRequest();
+        return adminAuditEventDao.insert(
+                new AdminAuditEventRow(
+                        StringUtils.defaultIfBlank(MDC.get("traceId"), IdUtils.newCompactId()),
+                        actorId,
+                        StringUtils.truncate(StringUtils.defaultIfBlank(actorName, "unknown"), 64),
+                        StringUtils.truncate(StringUtils.defaultIfBlank(actorRole, "SYSTEM"), 16),
+                        StringUtils.truncate(WebUtils.clientIp(httpRequest), 45),
+                        httpRequest == null ? null : httpRequest.getMethod(),
+                        httpRequest == null
+                                ? null
+                                : StringUtils.truncate(httpRequest.getRequestURI(), 512),
+                        AdminAuditEventService.ACTION_OPS_REVOKE_SESSION,
+                        auditText(AdminAuditEventService.TARGET_TYPE_SESSION, 32),
+                        auditText(sessionId, 64),
                         auditText(reason, MAX_TEXT_LENGTH)));
     }
 

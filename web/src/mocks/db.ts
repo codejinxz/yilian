@@ -119,6 +119,21 @@ export interface MockUploadBatch {
 }
 
 /** mock Prompt 版本行（API §8.18）：append-only 快照 + label 启用态，与真实表同形。 */
+/** 运维页会话演示行：与真实 AdminOpsSessionView 同形（API §8.21）。 */
+export interface MockOpsSession {
+  /** 会话行主键（PRIMARY_ID 风格），吊销路径参数。 */
+  sessionId: string;
+  /** 凭据摘要（SESSION_ID 前 8 位加省略号）。 */
+  sessionDigest: string;
+  /** 登录名。 */
+  username: string;
+  /** 来源 IP，预留 null。 */
+  ip: string | null;
+  /** 创建时间 ISO。 */
+  createdAt: string;
+  /** 最后访问时间 ISO。 */
+  lastAccessedAt: string;
+}
 export interface MockPromptVersion {
   id: number;
   name: "ask" | "review" | "appeal";
@@ -149,6 +164,8 @@ export interface MockDb {
   llmConfig: LlmConfig;
   /** Prompt 版本注册表演示态（API §8.18）：ask/review/appeal 各一条 ACTIVE v1；历史存储补默认值。 */
   prompts: MockPromptVersion[];
+  /** 运维页会话演示数据（API §8.21）：refresh 会话只读投影；历史存储补默认值。 */
+  opsSessions: MockOpsSession[];
   seq: number;
   inviteUsedBy: string | null;
 }
@@ -815,6 +832,35 @@ function seedAttempt(
  * 构造默认邀请码种子；注册端点与用户页邀请码区共用同一份数据。
  * @returns 邀请码列表
  */
+/** 运维页会话演示种子（API §8.21）：按最后访问倒序的三行示例。 */
+function seedOpsSessions(): MockOpsSession[] {
+  return [
+    {
+      sessionId: "3f9d6a1e-8b2c-4d5e-9f01-a2b3c4d5e6f7",
+      sessionDigest: "7c1d2e3f…",
+      username: "learner",
+      ip: null,
+      createdAt: isoAt(0, -2),
+      lastAccessedAt: isoAt(0, -0.4),
+    },
+    {
+      sessionId: "8a4b2c9d-1e3f-4a5b-8c6d-7e8f9a0b1c2d",
+      sessionDigest: "4e5f6a7b…",
+      username: "reviewer",
+      ip: null,
+      createdAt: isoAt(-3, -5),
+      lastAccessedAt: isoAt(-1, -2),
+    },
+    {
+      sessionId: "c2d3e4f5-6a7b-4c8d-9e0f-1a2b3c4d5e6f",
+      sessionDigest: "9b8a7c6d…",
+      username: "admin",
+      ip: null,
+      createdAt: isoAt(-9, -8),
+      lastAccessedAt: isoAt(-6, -1),
+    },
+  ];
+}
 export function seedInvites(): MockInvite[] {
   return [
     {
@@ -1246,6 +1292,7 @@ export function createSeedDb(): MockDb {
     imports: seedImports(),
     uploads: seedUploads(),
     invites: seedInvites(),
+    opsSessions: seedOpsSessions(),
     seq: 1000,
     inviteUsedBy: null,
   };
@@ -1288,6 +1335,10 @@ export function getMockDb(): MockDb {
           // 历史存储没有 prompts 字段：补 V13 种子默认值，模型页 Prompt 区块不因升级破相。
           if (!Array.isArray(parsed.prompts)) {
             parsed.prompts = seedPrompts();
+          }
+          // 历史存储没有 opsSessions 字段：补运维会话种子，运维页真实化后演示不空屏。
+          if (!Array.isArray(parsed.opsSessions)) {
+            parsed.opsSessions = seedOpsSessions();
           }
           // 历史存储没有 2FA 字段：按「未启用」补齐，登录路径与升级前一致。
           for (const user of parsed.users) {

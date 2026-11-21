@@ -1,6 +1,9 @@
-import { useMutation } from "@tanstack/react-query";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
-import { appendAuditEvent } from "@/lib/api/admin";
+import { ErrorState, LoadingBlock } from "@/components/feedback";
+import { Pagination } from "@/components/pagination";
+import { getOpsRateLimits, getOpsSessions, revokeOpsSession } from "@/lib/api/admin";
+import { queryKeys } from "@/lib/query";
 import {
   AdminSection,
   DistRow,
@@ -22,33 +25,14 @@ interface ReasonRequest {
   onConfirm: (reason: string) => void;
 }
 
-/** 会话演示数据；吊销只更新本页状态并写演示审计。 */
-interface SessionDemo {
-  id: string;
-  device: string;
-  ip: string;
-  last: string;
-  current: boolean;
-}
+/** 吊销原因预设；与运维处置口径一致（自定义走「其他」）。 */
+const REVOKE_REASONS = ["设备丢失", "异常登录"];
 
-const INITIAL_SESSIONS: SessionDemo[] = [
-  { id: "sess1", device: "MacBook · Chrome", ip: "192.168.1.5", last: "今天 14:20", current: true },
-  { id: "sess2", device: "iPhone · Safari", ip: "192.168.1.8", last: "昨天 21:40", current: false },
-  { id: "sess3", device: "Windows · Edge", ip: "10.0.0.23", last: "3 天前 09:12", current: false },
-];
-
-/** 备份演示数据。 */
+/** 备份演示数据；备份/恢复演练端点未开放，区块保留内联演示示例标注。 */
 const BACKUPS = [
   { at: "今天 02:00", size: "18.4 MB", status: "成功" },
   { at: "昨天 02:00", size: "18.1 MB", status: "成功" },
   { at: "10-21 02:00", size: "17.9 MB", status: "成功" },
-];
-
-/** 限流规则演示数据。 */
-const RATE_RULES: Array<{ label: string; note: string }> = [
-  { label: "登录", note: "IP 5 / 分钟 · 账号 5 / 15 分钟" },
-  { label: "邀请码", note: "IP 3 / 分钟 · 码 10 / 小时" },
-  { label: "深度批改", note: "用户 10 / 分钟 · 全局并发 2" },
 ];
 
 /** 判分版本演示数据；与「改判写新记录」的 append-only 约定配套。 */
@@ -60,83 +44,138 @@ const GRADING_VERSIONS = [
 ];
 
 /**
- * 运维页签：会话吊销、限流规则、备份恢复演练与判分版本重放。
- * 本页为演示态：数据为固定示例，不读写服务端；吊销与演练会写演示审计并以 toast 反馈。
+ * 运维页签：会话列表与手动吊销、Redis 限流投影、备份恢复演练与判分版本重放。
+ * 会话与限流走真实端点（API §8.21–§8.23）；备份与判分版本尚无专属端点，保留内联演示示例。
  */
 export function OpsPage() {
   const { show: toast, node: toastNode } = useToastMessage();
-  const [sessions, setSessions] = useState(INITIAL_SESSIONS);
+  const queryClient = useQueryClient();
+  const [page, setPage] = useState(1);
+  const [size, setSize] = useState(10);
   const [drillMessage, setDrillMessage] = useState("");
   const [reasonRequest, setReasonRequest] = useState<ReasonRequest | null>(null);
 
-  // 演示审计：真实后端没有该端点时静默忽略，不打扰演示。
-  const auditMutation = useMutation({ mutationFn: appendAuditEvent });
+  const sessionsQuery = useQuery({
+    queryKey: queryKeys.admin.opsSessions({ page, size }),
+    queryFn: ({ signal }) => getOpsSessions({ page, size }, signal),
+  });
+
+  const rateLimitsQuery = useQuery({
+    queryKey: queryKeys.admin.opsRateLimits,
+    queryFn: ({ signal }) => getOpsRateLimits(signal),
+    staleTime: 15_000,
+  });
+
+  const revokeMutation = useMutation({
+    mutationFn: ({ sessionId, reason }: { sessionId: string; reason: string }) =>
+      revokeOpsSession(sessionId, reason),
+    onSuccess: (_data, variables) => {
+      void queryClient.invalidateQueries({ queryKey: ["admin", "ops-sessions"] });
+      toast(`已吊销会话 ${variables.sessionId.slice(0, 8)}`);
+    },
+    onError: (error) => {
+      toast(error instanceof Error ? error.message : "吊销失败，请重试");
+    },
+  });
 
   return (
     <div>
-      <p className="font-mono text-[11px] tracking-[0.06em] text-ink-faint">
-        本页为演示态：会话、备份与判分版本为固定示例数据，不读写服务端；吊销会话会写入演示审计。
-      </p>
-
       <AdminSection title="会话">
-        <RowList>
-          {sessions.length === 0 ? (
-            <EmptyRow>没有活跃会话。</EmptyRow>
-          ) : (
-            sessions.map((session) => (
-              <Row key={session.id}>
-                <RowText
-                  main={`${session.device}${session.current ? "（当前）" : ""}`}
-                  meta={`${session.ip} · ${session.last}`}
-                />
-                <StatePill tone={session.current ? "ok" : "muted"}>
-                  {session.current ? "在线" : "活跃"}
-                </StatePill>
-                {session.current ? (
-                  <span aria-hidden="true" />
-                ) : (
-                  <RowAct
-                    onClick={() =>
-                      setReasonRequest({
-                        title: "吊销会话",
-                        description: `将吊销 ${session.device} 的会话，旧 Cookie 立即 401，用户需重新登录。`,
-                        options: ["设备丢失", "异常登录", "其他"],
-                        onConfirm: (reason) => {
-                          setSessions((previous) =>
-                            previous.filter((item) => item.id !== session.id),
-                          );
-                          auditMutation.mutate({
-                            action: "SESSION_REVOKE",
-                            targetType: "SESSION",
-                            targetId: session.id,
-                            reason,
-                          });
-                          toast("会话已吊销（演示）");
-                        },
-                      })
-                    }
-                  >
-                    吊销
-                  </RowAct>
-                )}
-              </Row>
-            ))
-          )}
-        </RowList>
-        <p className="mt-3 font-mono text-[11px] tracking-[0.06em] text-ink-faint">
-          改密或停用会吊销该用户全部会话，旧 Cookie 立即 401。
+        <p className="mb-3 font-mono text-[11px] tracking-[0.06em] text-ink-faint">
+          refresh 会话列表；sessionId 为会话行主键，凭据只出摘要。改密或停用会吊销该用户全部会话。
         </p>
+        {sessionsQuery.isPending ? (
+          <LoadingBlock label="正在载入会话…" />
+        ) : sessionsQuery.isError ? (
+          <ErrorState
+            error={sessionsQuery.error}
+            onRetry={() => void sessionsQuery.refetch()}
+            variant="admin"
+          />
+        ) : (
+          <>
+            <RowList>
+              {sessionsQuery.data.items.length === 0 ? (
+                <EmptyRow>没有活跃会话。</EmptyRow>
+              ) : (
+                sessionsQuery.data.items.map((session) => (
+                  <Row key={session.sessionId}>
+                    <RowText
+                      main={session.username ?? "未知用户"}
+                      meta={`${session.sessionDigest} · ${session.ip ?? "IP 未知"}`}
+                    />
+                    <StatePill tone="muted">活跃</StatePill>
+                    <RowAct
+                      onClick={() =>
+                        setReasonRequest({
+                          title: "吊销会话",
+                          description: `将吊销 ${session.username ?? "该用户"} 的会话，旧 Cookie 立即 401，用户需重新登录。`,
+                          options: REVOKE_REASONS,
+                          onConfirm: (reason) => {
+                            revokeMutation.mutate({ sessionId: session.sessionId, reason });
+                          },
+                        })
+                      }
+                    >
+                      吊销
+                    </RowAct>
+                  </Row>
+                ))
+              )}
+            </RowList>
+            <Pagination
+              page={sessionsQuery.data.page}
+              size={sessionsQuery.data.size}
+              total={sessionsQuery.data.total}
+              totalPages={sessionsQuery.data.totalPages}
+              hasNext={sessionsQuery.data.hasNext}
+              onPageChange={setPage}
+              onSizeChange={(next) => {
+                setSize(next);
+                setPage(1);
+              }}
+            />
+          </>
+        )}
       </AdminSection>
 
       <AdminSection title="限流">
-        <div className="space-y-4">
-          {RATE_RULES.map((rule) => (
-            <DistRow key={rule.label} label={rule.label} note={rule.note} />
-          ))}
-        </div>
+        <p className="mb-3 font-mono text-[11px] tracking-[0.06em] text-ink-faint">
+          Redis 滑动窗口计数投影（计数/窗口为 TTL 近似）；阈值由服务端限流配置决定，不随计数展示。
+        </p>
+        {rateLimitsQuery.isPending ? (
+          <LoadingBlock label="正在载入限流计数…" />
+        ) : rateLimitsQuery.isError ? (
+          <ErrorState
+            error={rateLimitsQuery.error}
+            onRetry={() => void rateLimitsQuery.refetch()}
+            variant="admin"
+          />
+        ) : rateLimitsQuery.data.degraded ? (
+          <p role="status" className="text-[12.5px] leading-[1.75] text-ink-muted">
+            {rateLimitsQuery.data.hint ?? "Redis 不可用，限流计数暂不可见。"}
+          </p>
+        ) : (
+          <div className="space-y-4">
+            {rateLimitsQuery.data.items.length === 0 ? (
+              <EmptyRow>当前窗口内没有限流计数记录。</EmptyRow>
+            ) : (
+              rateLimitsQuery.data.items.map((item) => (
+                <DistRow
+                  key={`${item.dimension}:${item.scene}:${item.target}`}
+                  label={`${item.dimension === "ip" ? "IP" : "账号"} · ${item.scene}`}
+                  note={`${item.target} · 计数 ${item.count} · 窗口约 ${item.windowSeconds ?? "—"} 秒`}
+                />
+              ))
+            )}
+          </div>
+        )}
       </AdminSection>
 
       <AdminSection title="备份与恢复">
+        <p className="mb-3 font-mono text-[11px] tracking-[0.06em] text-ink-faint">
+          以下为演示示例数据（备份列表与演练尚未接真实端点）。
+        </p>
         <RowList>
           {BACKUPS.map((backup) => (
             <Row key={backup.at}>
@@ -169,6 +208,9 @@ export function OpsPage() {
       </AdminSection>
 
       <AdminSection title="判分版本">
+        <p className="mb-3 font-mono text-[11px] tracking-[0.06em] text-ink-faint">
+          以下为演示示例数据（版本列表接口未开放）；每条答题记录都绑定这些版本，改判写新记录不覆盖旧分。
+        </p>
         <RowList>
           {GRADING_VERSIONS.map((item) => (
             <Row key={item.key}>
@@ -178,25 +220,14 @@ export function OpsPage() {
             </Row>
           ))}
         </RowList>
-        <p className="mt-3 font-mono text-[11px] tracking-[0.06em] text-ink-faint">
-          每条答题记录都绑定这些版本；改判写新记录，不覆盖旧分。
-        </p>
-        <div className="mt-9 flex gap-3.5">
-          <button
-            type="button"
-            className="btn ghost"
-            onClick={() => toast("重放 100 条完成，分数漂移 1.2%（演示）")}
-          >
-            重放最近 100 条
-          </button>
-        </div>
       </AdminSection>
 
       <ReasonDialog
         open={reasonRequest !== null}
         title={reasonRequest?.title ?? ""}
         description={reasonRequest?.description ?? ""}
-        options={reasonRequest?.options ?? ["其他"]}
+        options={reasonRequest?.options ?? REVOKE_REASONS}
+        busy={revokeMutation.isPending}
         onCancel={() => setReasonRequest(null)}
         onConfirm={(reason) => {
           const request = reasonRequest;
