@@ -266,9 +266,161 @@
     display: flex;
     gap: 10px;
     justify-content: center;
+    align-items: center;
     font: 11px var(--font-mono);
     color: var(--ink-faint);
     letter-spacing: 0.1em;
+  }
+
+  /* 底部快捷键入口：点击打开命令面板；无边框、继承页脚排版，悬停朱红示意可点。 */
+  .foot-shortcut {
+    border: 0;
+    padding: 0;
+    background: none;
+    color: inherit;
+    font: inherit;
+    letter-spacing: inherit;
+    cursor: pointer;
+  }
+  .foot-shortcut:hover,
+  .foot-shortcut:focus-visible {
+    color: var(--vermilion);
+  }
+
+  /* 命令面板：居中浮层，沿用稿纸纸底与朱红强调，克制动效。 */
+  .palette-backdrop {
+    position: fixed;
+    inset: 0;
+    z-index: 60;
+    display: flex;
+    align-items: flex-start;
+    justify-content: center;
+    padding-top: 18vh;
+    background: rgb(0 0 0 / 32%);
+  }
+  .palette {
+    width: min(420px, calc(100vw - 40px));
+    padding: 18px;
+    background: var(--paper);
+    border: 1px solid var(--rule);
+    border-radius: 10px;
+    box-shadow: 0 18px 48px rgb(0 0 0 / 18%);
+  }
+  .palette-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    margin-bottom: 12px;
+  }
+  .palette-kicker {
+    margin: 0;
+    font: 11px var(--font-mono);
+    letter-spacing: 0.12em;
+    color: var(--ink-faint);
+  }
+  .palette-close {
+    border: 0;
+    background: none;
+    color: var(--ink-faint);
+    font: 18px var(--font-sans);
+    line-height: 1;
+    cursor: pointer;
+  }
+  .palette-close:hover,
+  .palette-close:focus-visible {
+    color: var(--vermilion);
+  }
+  .palette-item {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    width: 100%;
+    padding: 10px 12px;
+    border: 0;
+    border-radius: 6px;
+    background: none;
+    text-align: left;
+    color: var(--ink);
+    font: 15px var(--font-serif);
+    cursor: pointer;
+  }
+  .palette-item:hover,
+  .palette-item:focus-visible {
+    background: var(--paper-deep);
+    color: var(--vermilion);
+  }
+  .palette-item small {
+    font: 11px var(--font-sans);
+    color: var(--ink-faint);
+  }
+
+  /* 面板过滤输入框：纸底细线框，聚焦朱红描边，克制程度与练习页输入一致。 */
+  .palette-input {
+    width: 100%;
+    padding: 8px 12px;
+    border: 1px solid var(--rule);
+    border-radius: 6px;
+    background: var(--paper);
+    color: var(--ink);
+    font: 14px var(--font-sans);
+    outline: none;
+  }
+  .palette-input:focus-visible {
+    border-color: var(--vermilion);
+    outline: 1px solid var(--vermilion);
+  }
+  .palette-input::placeholder {
+    color: var(--ink-faint);
+  }
+
+  /* 面板命令列表：限高滚动；键盘选中的条目与悬停同用纸深底 + 朱红主文案。 */
+  .palette-list {
+    margin: 4px 0 0;
+    padding: 0;
+    list-style: none;
+    max-height: 288px;
+    overflow-y: auto;
+  }
+  .palette-option[aria-selected="true"] .palette-item {
+    background: var(--paper-deep);
+    color: var(--vermilion);
+  }
+  .palette-empty {
+    margin: 12px 0 0;
+    font: 13px var(--font-sans);
+    color: var(--ink-faint);
+  }
+
+  /* 面板出入场：120ms 淡入 + 6px 上浮，一次到位；系统减少动效时直接呈现。 */
+  @keyframes palette-rise {
+    from {
+      opacity: 0;
+      transform: translateY(6px);
+    }
+    to {
+      opacity: 1;
+      transform: translateY(0);
+    }
+  }
+  @keyframes palette-fade {
+    from {
+      opacity: 0;
+    }
+    to {
+      opacity: 1;
+    }
+  }
+  .palette-backdrop {
+    animation: palette-fade 0.12s ease-out both;
+  }
+  .palette {
+    animation: palette-rise 0.12s ease-out both;
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .palette-backdrop,
+    .palette {
+      animation: none;
+    }
   }
 
   /* 系统条：离线 / 更新 / 队列同步提示，深底反白，固定压在顶栏正下方。 */

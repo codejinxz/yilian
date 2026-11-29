@@ -5,6 +5,17 @@ import { ErrorState, LoadingBlock, Notice } from "@/components/feedback";
 import { clearSession } from "@/features/auth/clear-session";
 import { ConfirmDialog } from "@/features/settings/confirm-dialog";
 import { DeleteAccountDialog } from "@/features/settings/delete-account-dialog";
+import {
+  browserReservedReason,
+  effectiveCombo,
+  findRegistryConflict,
+  formatCombo,
+  isApplePlatform,
+  normalizeEventCombo,
+  SHORTCUT_ACTIONS,
+  type ShortcutAction,
+  useShortcutStore,
+} from "@/features/settings/shortcuts";
 import { type GradingMode, type ThemeMode, useSettingsStore } from "@/features/settings/store";
 import { TotpCard } from "@/features/settings/TotpCard";
 import { api } from "@/lib/api";
@@ -44,7 +55,7 @@ const COMMON_TIMEZONES = [
   "UTC",
 ];
 
-/** 快捷键表；文案照原型 kbd-table。 */
+/** 页面固定快捷键表（不可绑定项）；文案照原型 kbd-table。可绑定动作由 SHORTCUT_ACTIONS 渲染成录制行。 */
 const SHORTCUTS: Array<readonly [string, string]> = [
   ["提交 / 下一句", "⌘ / Ctrl + ↵"],
   ["焦点跳下一个空", "↵"],
@@ -61,6 +72,138 @@ function SettingsPageHeader() {
       <h1 className="page-title">设置</h1>
       <p className="page-sub">本地优先。能离线的都离线，需要模型的地方才联网。</p>
     </header>
+  );
+}
+
+/** 快捷键行的提示文案：warn/error 用朱红深色，info 用弱墨色。 */
+type ShortcutNoticeKind = "info" | "warn" | "error";
+
+/**
+ * 单个可绑定快捷键动作的录制行：展示当前组合键、进入录制、恢复默认与冲突/保留键提示。
+ * 录制监听挂 window 捕获阶段并阻止冒泡，录制的按键不会落到页面其他快捷键；
+ * 命令面板的全局监听另有录制态互斥标记（store.recordingActionId），双保险。
+ * @param props action 注册表动作、isMac 平台判定（决定展示符号）
+ */
+function ShortcutActionRow({ action, isMac }: { action: ShortcutAction; isMac: boolean }) {
+  const overrides = useShortcutStore((state) => state.overrides);
+  const recordingId = useShortcutStore((state) => state.recordingActionId);
+  const setBinding = useShortcutStore((state) => state.setBinding);
+  const resetBinding = useShortcutStore((state) => state.resetBinding);
+  const startRecording = useShortcutStore((state) => state.startRecording);
+  const stopRecording = useShortcutStore((state) => state.stopRecording);
+  const recording = recordingId === action.id;
+  const combo = effectiveCombo(overrides, action.id);
+  const [notice, setNotice] = useState<{
+    kind: ShortcutNoticeKind;
+    text: string;
+  } | null>(null);
+
+  // 录制态监听：下一次有效按键（至少一个修饰键 + 字母/数字）即新绑定；Esc 取消；
+  // 仅修饰键的按键继续等待，裸键（无修饰）明确拒改并提示原因——裸键组合会劫持普通字符输入。
+  // 注册表冲突拒改，浏览器保留键照改但警示。
+  useEffect(() => {
+    if (!recording) {
+      return;
+    }
+    function onKeyDown(event: KeyboardEvent) {
+      event.preventDefault();
+      event.stopPropagation();
+      if (event.key === "Escape") {
+        setNotice(null);
+        stopRecording();
+        return;
+      }
+      const nextCombo = normalizeEventCombo(event);
+      if (nextCombo === null) {
+        // 主键是字母/数字但一个修饰键都没按：说明用法错了，明确提示而不是静默等待。
+        if (/^[a-z0-9]$/i.test(event.key)) {
+          setNotice({ kind: "error", text: "需包含 Ctrl/Alt/Shift 修饰键，请重新按一次。" });
+        }
+        return;
+      }
+      stopRecording();
+      const conflict = findRegistryConflict(nextCombo, action.id, overrides);
+      if (conflict) {
+        setNotice({ kind: "error", text: `与「${conflict.label}」的快捷键冲突，未更改。` });
+        return;
+      }
+      setBinding(action.id, nextCombo);
+      const reserved = browserReservedReason(nextCombo);
+      setNotice(
+        reserved
+          ? {
+              kind: "warn",
+              text: `已改为 ${formatCombo(nextCombo, isMac)}；注意 ${reserved} 也使用这一组合，浏览器可能优先响应。`,
+            }
+          : { kind: "info", text: `快捷键已改为 ${formatCombo(nextCombo, isMac)}。` },
+      );
+    }
+    window.addEventListener("keydown", onKeyDown, true);
+    return () => window.removeEventListener("keydown", onKeyDown, true);
+  }, [recording, action.id, overrides, setBinding, stopRecording, isMac]);
+
+  /** 恢复注册表默认绑定，并如实提示恢复后的键位。 */
+  function handleReset() {
+    resetBinding(action.id);
+    setNotice({
+      kind: "info",
+      text: `已恢复默认快捷键 ${formatCombo(action.defaultCombo, isMac)}。`,
+    });
+  }
+
+  return (
+    <div className="mb-4 border-b border-rule pb-4 last:mb-0 last:border-b-0 last:pb-0">
+      <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
+        <div className="min-w-0 flex-1 basis-52">
+          <p className="text-[13px] leading-[1.5] text-ink">{action.label}</p>
+          <p className="mt-1 text-[11px] leading-[1.65] text-ink-faint">{action.hint}</p>
+        </div>
+        <span
+          data-testid={`shortcut-value-${action.id}`}
+          className="font-mono text-[11px] text-ink-faint"
+        >
+          {formatCombo(combo, isMac)}
+        </span>
+        <button
+          type="button"
+          className="linkish"
+          data-testid={`shortcut-record-${action.id}`}
+          onClick={recording ? stopRecording : () => startRecording(action.id)}
+        >
+          {recording ? "取消录制" : "更改"}
+        </button>
+        {overrides[action.id] ? (
+          <button
+            type="button"
+            className="linkish"
+            data-testid={`shortcut-reset-${action.id}`}
+            onClick={handleReset}
+          >
+            恢复默认
+          </button>
+        ) : null}
+      </div>
+      {recording ? (
+        <p
+          data-testid={`shortcut-record-hint-${action.id}`}
+          role="status"
+          className="mt-2 text-[11px] leading-[1.65] text-vermilion-deep"
+        >
+          按下带修饰键的组合键（Ctrl/Alt/Shift + 字母或数字）；Esc 取消录制。
+        </p>
+      ) : null}
+      {notice ? (
+        <p
+          data-testid={`shortcut-notice-${action.id}`}
+          role={notice.kind === "error" ? "alert" : "status"}
+          className={`mt-2 text-[11px] leading-[1.65] ${
+            notice.kind === "info" ? "text-ink-faint" : "text-vermilion-deep"
+          }`}
+        >
+          {notice.text}
+        </p>
+      ) : null}
+    </div>
   );
 }
 
@@ -148,6 +291,8 @@ async function loadUpgradeSummary(): Promise<{ state: GuestUpgradeState; unmigra
 export function SettingsPage() {
   const navigate = useNavigate();
   const queryClient = useQueryClient();
+  // 快捷键绑定是本机偏好：展示符号随平台，绑定值存 Zustand persist（localStorage）。
+  const isMac = isApplePlatform();
 
   // me 查询与 AppShell 共享缓存（同 key），不会多发请求；401 表示游客。
   const me = useQuery(meQueryOptions);
@@ -859,16 +1004,25 @@ export function SettingsPage() {
         </SettingRow>
 
         <SettingRow label="快捷键">
-          <table className="w-full border-collapse text-xs text-ink-muted">
-            <tbody>
-              {SHORTCUTS.map(([action, keys]) => (
-                <tr key={action} className="border-b border-rule last:border-b-0">
-                  <td className="py-2">{action}</td>
-                  <td className="py-2 text-right font-mono text-[11px] text-ink-faint">{keys}</td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
+          <div>
+            {SHORTCUT_ACTIONS.map((action) => (
+              <ShortcutActionRow key={action.id} action={action} isMac={isMac} />
+            ))}
+            <table className="mt-4 w-full border-collapse text-xs text-ink-muted">
+              <tbody>
+                {SHORTCUTS.map(([action, keys]) => (
+                  <tr key={action} className="border-b border-rule last:border-b-0">
+                    <td className="py-2">{action}</td>
+                    <td className="py-2 text-right font-mono text-[11px] text-ink-faint">{keys}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+            {/* 快捷键是纯本机偏好：只存本机浏览器，不进服务端设置，多设备间不同步。 */}
+            <p className="mt-3 text-[11px] leading-[1.65] text-ink-faint">
+              快捷键自定义保存在本机浏览器，不随账号同步到其他设备。
+            </p>
+          </div>
         </SettingRow>
       </div>
 
