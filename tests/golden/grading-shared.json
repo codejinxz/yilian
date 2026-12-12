@@ -1,0 +1,334 @@
+{
+  "version": 1,
+  "description": "判分共享黄金集：Java Grader.gradeCloze 与前端 gradeCloze 读取同一份用例，锁定双端逐槽判分语义。",
+  "sharedRationale": "只收录双端逐槽批注形状一致的 CLOZE 用例。FREE 为整句多重集覆盖、没有 perChunk 语义；REVEAL 不计分（score=null），二者分别由 Java GoldenGradingSetTest 与前端判分测试覆盖，故不进入共享集。",
+  "cases": [
+    {
+      "id": "sg-001",
+      "mode": "CLOZE",
+      "zh": "越来越重视",
+      "chunks": [
+        { "index": 1, "zh": "越来越", "answers": ["more and more", "increasingly"], "tag": "副词结构", "note": null },
+        { "index": 2, "zh": "重视", "answers": ["pay attention to", "attach importance to"], "tag": "搭配", "note": null }
+      ],
+      "blank": [1, 2],
+      "userAnswer": ["more and more", "pay attention to"],
+      "expected": { "score": 100, "perChunk": [true, true] },
+      "sharedRationale": "两槽均整块命中第一可接受答案；双端都按规范答案词数 3+3 计满，批注 correct 均为 true。"
+    },
+    {
+      "id": "sg-002",
+      "mode": "CLOZE",
+      "zh": "越来越重视",
+      "chunks": [
+        { "index": 1, "zh": "越来越", "answers": ["more and more", "increasingly"], "tag": "副词结构", "note": null },
+        { "index": 2, "zh": "重视", "answers": ["pay attention to", "attach importance to"], "tag": "搭配", "note": null }
+      ],
+      "blank": [1, 2],
+      "userAnswer": ["increasingly", "attach importance to"],
+      "expected": { "score": 100, "perChunk": [true, true] },
+      "sharedRationale": "命中任一可接受答案即整块全对；词数仍按规范答案计，双端都不能按命中译法词数重算。"
+    },
+    {
+      "id": "sg-003",
+      "mode": "CLOZE",
+      "zh": "越来越重视",
+      "chunks": [
+        { "index": 1, "zh": "越来越", "answers": ["more and more", "increasingly"], "tag": "副词结构", "note": null },
+        { "index": 2, "zh": "重视", "answers": ["pay attention to", "attach importance to"], "tag": "搭配", "note": null }
+      ],
+      "blank": [1, 2],
+      "userAnswer": ["Ｍore and more！", "attach importance to。"],
+      "expected": { "score": 100, "perChunk": [true, true] },
+      "sharedRationale": "全角字母、全角感叹号与句号经归一化后命中，证明两端 NFKC/全角转半角/去句末标点顺序一致。"
+    },
+    {
+      "id": "sg-004",
+      "mode": "CLOZE",
+      "zh": "越来越重视",
+      "chunks": [
+        { "index": 1, "zh": "越来越", "answers": ["more and more", "increasingly"], "tag": "副词结构", "note": null },
+        { "index": 2, "zh": "重视", "answers": ["pay attention to", "attach importance to"], "tag": "搭配", "note": null }
+      ],
+      "blank": [1, 2],
+      "userAnswer": ["More AND More", "Pay Attention To"],
+      "expected": { "score": 100, "perChunk": [true, true] },
+      "sharedRationale": "大小写差异在归一化阶段消除，双端都必须命中，不能在比较层再做额外大小写分支。"
+    },
+    {
+      "id": "sg-005",
+      "mode": "CLOZE",
+      "zh": "越来越重视",
+      "chunks": [
+        { "index": 1, "zh": "越来越", "answers": ["more and more", "increasingly"], "tag": "副词结构", "note": null },
+        { "index": 2, "zh": "重视", "answers": ["pay attention to", "attach importance to"], "tag": "搭配", "note": null }
+      ],
+      "blank": [1, 2],
+      "userAnswer": ["more and more", "pay attentions to"],
+      "expected": { "score": 83, "perChunk": [true, false] },
+      "sharedRationale": "未整块命中时按规范答案逐词位置比对：pay/attention 错位一词得 2，总分 5/6 四舍五入 83；双端都对第二槽判错。"
+    },
+    {
+      "id": "sg-006",
+      "mode": "CLOZE",
+      "zh": "越来越重视",
+      "chunks": [
+        { "index": 1, "zh": "越来越", "answers": ["more and more", "increasingly"], "tag": "副词结构", "note": null },
+        { "index": 2, "zh": "重视", "answers": ["pay attention to", "attach importance to"], "tag": "搭配", "note": null }
+      ],
+      "blank": [1, 2],
+      "userAnswer": ["more and less", ""],
+      "expected": { "score": 33, "perChunk": [false, false] },
+      "sharedRationale": "错词槽按位置命中 2 词；空串槽计 0 且判错，总分 2/6 四舍五入 33。"
+    },
+    {
+      "id": "sg-007",
+      "mode": "CLOZE",
+      "zh": "越来越重视",
+      "chunks": [
+        { "index": 1, "zh": "越来越", "answers": ["more and more", "increasingly"], "tag": "副词结构", "note": null },
+        { "index": 2, "zh": "重视", "answers": ["pay attention to", "attach importance to"], "tag": "搭配", "note": null }
+      ],
+      "blank": [1, 2],
+      "userAnswer": ["less and less", "lose interest in"],
+      "expected": { "score": 17, "perChunk": [false, false] },
+      "sharedRationale": "语义相反仍按同位词比对计 1 分（and 对 and），1/6 四舍五入 17；双端都不能引入语义等价判定。"
+    },
+    {
+      "id": "sg-008",
+      "mode": "CLOZE",
+      "zh": "越来越重视",
+      "chunks": [
+        { "index": 1, "zh": "越来越", "answers": ["more and more", "increasingly"], "tag": "副词结构", "note": null },
+        { "index": 2, "zh": "重视", "answers": ["pay attention to", "attach importance to"], "tag": "搭配", "note": null }
+      ],
+      "blank": [],
+      "userAnswer": [],
+      "expected": { "score": 0, "perChunk": [] },
+      "sharedRationale": "无挖空即无批注与计分项；双端都返回空批注数组与 0 分，不能抛异常。"
+    },
+    {
+      "id": "sg-009",
+      "mode": "CLOZE",
+      "zh": "越来越重视",
+      "chunks": [
+        { "index": 1, "zh": "越来越", "answers": ["more and more", "increasingly"], "tag": "副词结构", "note": null },
+        { "index": 2, "zh": "重视", "answers": ["pay attention to", "attach importance to"], "tag": "搭配", "note": null }
+      ],
+      "blank": [9],
+      "userAnswer": ["anything"],
+      "expected": { "score": 0, "perChunk": [false] },
+      "sharedRationale": "挖空指向不存在的语块时产生一条判错批注且不计入 totalCount；双端都按 0 分处理。"
+    },
+    {
+      "id": "sg-010",
+      "mode": "CLOZE",
+      "zh": "越来越重视",
+      "chunks": [
+        { "index": 1, "zh": "越来越", "answers": ["more and more", "increasingly"], "tag": "副词结构", "note": null },
+        { "index": 2, "zh": "重视", "answers": ["pay attention to", "attach importance to"], "tag": "搭配", "note": null }
+      ],
+      "blank": [2, 1],
+      "userAnswer": ["pay attention to", "more and more"],
+      "expected": { "score": 100, "perChunk": [true, true] },
+      "sharedRationale": "blank 顺序即题面编号顺序，答案按位置对齐语块；双端都先按 blank 位置取答案再找 chunk。"
+    },
+    {
+      "id": "sg-011",
+      "mode": "CLOZE",
+      "zh": "越来越重视",
+      "chunks": [
+        { "index": 1, "zh": "越来越", "answers": ["more and more", "increasingly"], "tag": "副词结构", "note": null },
+        { "index": 2, "zh": "重视", "answers": ["pay attention to", "attach importance to"], "tag": "搭配", "note": null }
+      ],
+      "blank": [1, 2],
+      "userAnswer": ["  more   and  more  ", "pay attention\tto "],
+      "expected": { "score": 100, "perChunk": [true, true] },
+      "sharedRationale": "连续空白与制表符压缩成单空格并 trim；双端归一化顺序一致才可能同时命中。"
+    },
+    {
+      "id": "sg-012",
+      "mode": "CLOZE",
+      "zh": "越来越重视",
+      "chunks": [
+        { "index": 1, "zh": "越来越", "answers": ["more and more", "increasingly"], "tag": "副词结构", "note": null },
+        { "index": 2, "zh": "重视", "answers": ["pay attention to", "attach importance to"], "tag": "搭配", "note": null }
+      ],
+      "blank": [1, 2],
+      "userAnswer": ["more and more.", "pay attention to,"],
+      "expected": { "score": 100, "perChunk": [true, true] },
+      "sharedRationale": "半角句号与逗号作为句末标点剥离；双端剥标点规则必须同源。"
+    },
+    {
+      "id": "sg-013",
+      "mode": "CLOZE",
+      "zh": "越来越重视",
+      "chunks": [
+        { "index": 1, "zh": "越来越", "answers": ["more and more", "increasingly"], "tag": "副词结构", "note": null },
+        { "index": 2, "zh": "重视", "answers": ["pay attention to", "attach importance to"], "tag": "搭配", "note": null }
+      ],
+      "blank": [1, 2],
+      "userAnswer": ["and more more", "pay attention to"],
+      "expected": { "score": 67, "perChunk": [false, true] },
+      "sharedRationale": "部分分是逐词位置比对而非多重集：错序只命中 1 词，总 4/6 四舍五入 67。"
+    },
+    {
+      "id": "sg-014",
+      "mode": "CLOZE",
+      "zh": "他越来越重视环境保护",
+      "chunks": [
+        { "index": 0, "zh": "他", "answers": ["he"], "tag": "代词", "note": null },
+        { "index": 1, "zh": "越来越", "answers": ["more and more"], "tag": "副词结构", "note": null },
+        { "index": 2, "zh": "重视环境保护", "answers": ["attaches importance to environmental protection", "pays attention to protecting the environment"], "tag": "搭配", "note": null }
+      ],
+      "blank": [0, 1, 2],
+      "userAnswer": ["he", "more and more", "attaches importance to environmental protection"],
+      "expected": { "score": 100, "perChunk": [true, true, true] },
+      "sharedRationale": "三槽全对，词数 1+3+5；双端对多槽顺序与总分口径一致。"
+    },
+    {
+      "id": "sg-015",
+      "mode": "CLOZE",
+      "zh": "他越来越重视环境保护",
+      "chunks": [
+        { "index": 0, "zh": "他", "answers": ["he"], "tag": "代词", "note": null },
+        { "index": 1, "zh": "越来越", "answers": ["more and more"], "tag": "副词结构", "note": null },
+        { "index": 2, "zh": "重视环境保护", "answers": ["attaches importance to environmental protection", "pays attention to protecting the environment"], "tag": "搭配", "note": null }
+      ],
+      "blank": [0, 1, 2],
+      "userAnswer": ["he", "more and more", "pays attention to protecting the environment"],
+      "expected": { "score": 100, "perChunk": [true, true, true] },
+      "sharedRationale": "命中第二译法（6 词）时仍按规范答案 5 词计分，双端都不得用命中译法词数放大总分。"
+    },
+    {
+      "id": "sg-016",
+      "mode": "CLOZE",
+      "zh": "他越来越重视环境保护",
+      "chunks": [
+        { "index": 0, "zh": "他", "answers": ["he"], "tag": "代词", "note": null },
+        { "index": 1, "zh": "越来越", "answers": ["more and more"], "tag": "副词结构", "note": null },
+        { "index": 2, "zh": "重视环境保护", "answers": ["attaches importance to environmental protection", "pays attention to protecting the environment"], "tag": "搭配", "note": null }
+      ],
+      "blank": [0, 1, 2],
+      "userAnswer": ["he", "more and more", "attaches importance to the environment"],
+      "expected": { "score": 78, "perChunk": [true, true, false] },
+      "sharedRationale": "第三槽逐词命中 3/5，总 7/9 四舍五入 78；双端对未整块命中的部分分口径一致。"
+    },
+    {
+      "id": "sg-017",
+      "mode": "CLOZE",
+      "zh": "他越来越重视环境保护",
+      "chunks": [
+        { "index": 0, "zh": "他", "answers": ["he"], "tag": "代词", "note": null },
+        { "index": 1, "zh": "越来越", "answers": ["more and more"], "tag": "副词结构", "note": null },
+        { "index": 2, "zh": "重视环境保护", "answers": ["attaches importance to environmental protection", "pays attention to protecting the environment"], "tag": "搭配", "note": null }
+      ],
+      "blank": [0, 1, 2],
+      "userAnswer": ["he", "wrong", "wrong"],
+      "expected": { "score": 11, "perChunk": [true, false, false] },
+      "sharedRationale": "仅首槽命中 1/9，四舍五入 11；双端对 0 命中槽都判错。"
+    },
+    {
+      "id": "sg-018",
+      "mode": "CLOZE",
+      "zh": "他越来越重视环境保护",
+      "chunks": [
+        { "index": 0, "zh": "他", "answers": ["he"], "tag": "代词", "note": null },
+        { "index": 1, "zh": "越来越", "answers": ["more and more"], "tag": "副词结构", "note": null },
+        { "index": 2, "zh": "重视环境保护", "answers": ["attaches importance to environmental protection", "pays attention to protecting the environment"], "tag": "搭配", "note": null }
+      ],
+      "blank": [0, 1, 2],
+      "userAnswer": ["he", "more and more", " "],
+      "expected": { "score": 44, "perChunk": [true, true, false] },
+      "sharedRationale": "空白串归一化为空后按未填写计 0，总 4/9 四舍五入 44；双端都先归一化再判空。"
+    },
+    {
+      "id": "sg-019",
+      "mode": "CLOZE",
+      "zh": "他越来越重视环境保护",
+      "chunks": [
+        { "index": 0, "zh": "他", "answers": ["he"], "tag": "代词", "note": null },
+        { "index": 1, "zh": "越来越", "answers": ["more and more"], "tag": "副词结构", "note": null },
+        { "index": 2, "zh": "重视环境保护", "answers": ["attaches importance to environmental protection", "pays attention to protecting the environment"], "tag": "搭配", "note": null }
+      ],
+      "blank": [0, 1, 2],
+      "userAnswer": ["he"],
+      "expected": { "score": 11, "perChunk": [true, false, false] },
+      "sharedRationale": "答案数量少于挖空数量时缺失槽按空串处理；双端都用位置越界回空，不抛异常。"
+    },
+    {
+      "id": "sg-020",
+      "mode": "CLOZE",
+      "zh": "尽快展望未来",
+      "chunks": [
+        { "index": 1, "zh": "尽快", "answers": ["as soon as possible"], "tag": "搭配", "note": null },
+        { "index": 2, "zh": "展望", "answers": ["look forward to", "be looking forward to"], "tag": "搭配", "note": null }
+      ],
+      "blank": [1, 2],
+      "userAnswer": ["As Soon As Possible。", "LOOK FORWARD TO"],
+      "expected": { "score": 100, "perChunk": [true, true] },
+      "sharedRationale": "边界组合：大小写 + 全角句号 + 多词块整块命中；双端归一化与整块命中判定必须同时成立。"
+    },
+    {
+      "id": "sg-021",
+      "mode": "CLOZE",
+      "zh": "越来越重视",
+      "chunks": [
+        { "index": 1, "zh": "越来越", "answers": ["more and more", "increasingly"], "tag": "副词结构", "note": null },
+        { "index": 2, "zh": "重视", "answers": ["pay attention to", "attach importance to"], "tag": "搭配", "note": null }
+      ],
+      "blank": [1, 2],
+      "userAnswer": ["xyz", "abc"],
+      "expected": { "score": 0, "perChunk": [false, false] },
+      "sharedRationale": "全错边界：两个槽都无整块命中且首词即不同，0/6 得 0 分；双端都不能给出安慰分。"
+    },
+    {
+      "id": "sg-022",
+      "mode": "CLOZE",
+      "zh": "越来越多",
+      "chunks": [
+        { "index": 0, "zh": "越来越多", "answers": ["more and more", "increasingly", "ever more"], "tag": "副词结构", "note": null }
+      ],
+      "blank": [0],
+      "userAnswer": ["ever more"],
+      "expected": { "score": 100, "perChunk": [true] },
+      "sharedRationale": "多答案块边界：命中第三个可接受译法仍整块全对，且按规范答案 3 词计分。"
+    },
+    {
+      "id": "sg-023",
+      "mode": "CLOZE",
+      "zh": "不要停下",
+      "chunks": [
+        { "index": 0, "zh": "不要停下", "answers": ["don't stop"], "tag": "搭配", "note": null }
+      ],
+      "blank": [0],
+      "userAnswer": ["Don’t stop！"],
+      "expected": { "score": 100, "perChunk": [true] },
+      "sharedRationale": "弯引号（撇号）转直引号 + 全角感叹号剥离；双端归一化步骤逐一对齐才能命中。"
+    },
+    {
+      "id": "sg-024",
+      "mode": "CLOZE",
+      "zh": "重视",
+      "chunks": [
+        { "index": 0, "zh": "重视", "answers": ["pay attention to"], "tag": "搭配", "note": null }
+      ],
+      "blank": [0],
+      "userAnswer": ["pay, attention to"],
+      "expected": { "score": 67, "perChunk": [false] },
+      "sharedRationale": "只剥句末标点，词内逗号保留导致首词不匹配；双端都按位置命中后两词，2/3 四舍五入 67。"
+    },
+    {
+      "id": "sg-025",
+      "mode": "CLOZE",
+      "zh": "越来越多",
+      "chunks": [
+        { "index": 0, "zh": "越来越多", "answers": ["more and more"], "tag": "副词结构", "note": null }
+      ],
+      "blank": [0],
+      "userAnswer": ["more more and"],
+      "expected": { "score": 33, "perChunk": [false] },
+      "sharedRationale": "重复词边界：逐词位置比对只命中 1 词，1/3 四舍五入 33；双端不能用多重集把重复词算两次。"
+    }
+  ]
+}

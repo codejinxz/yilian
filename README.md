@@ -109,6 +109,8 @@ CI（`.github/workflows/ci.yml`）在 push 与 PR 时自动执行后端测试与
 
 **黄金集 SOP：换模型 / 改 Prompt 前必跑（034）。** 黄金集是分层回归资产（`server/src/test/resources/golden/`）：grading 层 31 条**确定性**用例（精确对拍本地判分主链，CI 常跑）+ review/appeal/ask 三层 LLM 用例（25/26/12 条，**只锁结构与方向约束，不锁逐字文本**）。两步执行并把结果记入本次变更的收口记录：
 
+**共享判分黄金集（双端单源）：`tests/golden/grading-shared.json` 同时被 Java `SharedGoldenGradingTest`（classpath）与前端 `web/src/lib/local-engine/__tests__/grading-shared.test.ts`（fs）读取；改共享用例 = 双端同时受影响，双端语义刻意不同的用例留在各自专有集、不复制进共享文件。**
+
 1. grading 层（CI 已含，本地复跑确认）：`YILIAN_TEST_DB_NAME=yilian_test_034 ./mvnw.cmd test "-Dtest=GoldenGradingSetTest"`，期望尾行 `Tests run: 31, Failures: 0, Errors: 0`——任何一条红=本地判分语义漂移，先修再上线。
 2. LLM 三层（真实网关可达）：`YILIAN_TEST_DB_NAME=yilian_test_034 ./mvnw.cmd test "-Dtest=GoldenLlmSetTest" "-Dgolden.enabled=true"`，期望尾行 `Tests run: 63, Failures: 0, Errors: 0`。未加 `-Dgolden.enabled=true` 或网关不可达时整套件按 Assumptions 跳过（`Tests run: 0`），**跳过 ≠ 通过**，结果必须实际跑出数字才算数。strict JSON 契约为双执行点（系统提示声明 + 用户消息末尾指令块强制），解析失败按用例 id 归因后走修复方向而非放宽断言。
 

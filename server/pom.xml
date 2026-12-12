@@ -30,6 +30,8 @@
     <fmt-maven-plugin.version>2.29</fmt-maven-plugin.version>
     <maven-checkstyle-plugin.version>3.6.0</maven-checkstyle-plugin.version>
     <checkstyle.version>10.21.4</checkstyle.version>
+    <!-- ArchUnit 1.x 稳定线；test scope，仅架构测试使用。 -->
+    <archunit.version>1.4.1</archunit.version>
   </properties>
 
   <dependencyManagement>
@@ -199,9 +201,34 @@
       <artifactId>spring-security-test</artifactId>
       <scope>test</scope>
     </dependency>
+    <!--
+      架构依赖纪律检查（分层方向、跨模块依赖、实现层命名）：把 review 才能发现的依赖腐化
+      变成 mvn test 可执行断言。白名单外依赖说明（AGENTS §3.3）：替代方案 Checkstyle 自定义
+      规则无法表达类型依赖图、自研反射扫描重复造轮子且脆弱、不引入则维持人工检查；
+      ArchUnit 由 TNG Technology Consulting 持续维护、版本稳定；仅 test scope，不进入运行时与产物。
+    -->
+    <dependency>
+      <groupId>com.tngtech.archunit</groupId>
+      <artifactId>archunit-junit5</artifactId>
+      <version>${archunit.version}</version>
+      <scope>test</scope>
+    </dependency>
   </dependencies>
 
   <build>
+    <testResources>
+      <testResource>
+        <directory>src/test/resources</directory>
+      </testResource>
+      <!--
+        判分共享黄金集放仓根 tests/golden：Java 与前端测试读同一份文件，避免两侧手抄期望值漂移。
+        目录挂到 classpath 根，测试以 grading-shared.json 直接读取。
+      -->
+      <testResource>
+        <directory>${project.basedir}/../tests/golden</directory>
+        <filtering>false</filtering>
+      </testResource>
+    </testResources>
     <plugins>
       <plugin>
         <groupId>org.springframework.boot</groupId>
