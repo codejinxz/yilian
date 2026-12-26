@@ -1,5 +1,5 @@
 import type { ComponentProps } from "react";
-import { cn } from "@/lib/utils";
+import { cn } from "@/utils/cn";
 
 /**
  * 原生 select 的统一外观；保留原生交互，移动端不引入额外弹层依赖。

@@ -3,10 +3,10 @@ import { render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import type { ReactNode } from "react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { SettingsPage } from "@/features/settings/SettingsPage";
-import { useSettingsStore } from "@/features/settings/store";
+import { SettingsPage } from "@/features/settings/pages/SettingsPage";
 import { ApiError } from "@/lib/api-error";
 import { createQueryClient } from "@/lib/query";
+import { useSettingsStore } from "@/store/settings";
 
 /**
  * 批改方式开关「只存不生效」的演示语义。
@@ -37,7 +37,7 @@ const accountApi = vi.hoisted(() => ({
   getSettings: vi.fn(),
 }));
 
-vi.mock("@/lib/api/account", () => accountApi);
+vi.mock("@/features/auth/api", () => accountApi);
 
 const engine = vi.hoisted(() => ({
   getTodaySnapshot: vi.fn(),

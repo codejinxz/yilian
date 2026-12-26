@@ -1919,7 +1919,7 @@ D7 参数（契约全量，2026-11-03 M2.1 服务端补齐；与前端本地引�
 
 字段回溯：`invite_codes.code_hash/code_prefix/used_count/used_by/created_by/created_at`；`users.username`（回填 `usedBy`）。
 
-写操作审计：action=`INVITE_CREATE`（targetType=invite，targetId=前缀，明文不落日志）。前端邀请码列表展示 `codePrefix`（`lib/schemas/admin.ts` `InviteSummary`）。
+写操作审计：action=`INVITE_CREATE`（targetType=invite，targetId=前缀，明文不落日志）。前端邀请码列表展示 `codePrefix`（`features/admin/schemas.ts` `InviteSummary`）。
 
 错误：`40100`、`40300`、`50000`。
 
@@ -2572,6 +2572,7 @@ Prompt 版本治理（DATA-MODEL §5.19 写半边）：prompt_versions 注册表
 | 2026-11-21 | v2.7 | 050 管理端用户练习记录列表端点落地（049 冒烟发现的缺口）：新增 §8.19 `GET /api/admin/users/{userId}/attempts`（ADMIN，纯读不标审计；metrics 四项按目标用户时区日界——totalAttempts 全量计数、avgScore 最新判分行均分四舍五入、heat 固定 30 桶升序、activeDays30=非零桶数、streak 60 天窗口今天未练从昨天起算；items 倒序 8 条，zh/ref 经 attempts.sentence_version_id JOIN 作答时快照，score 取最新判分行，REVEAL 为 null；用户不存在 40400）；§2/§3 索引与 §10.1 矩阵同步；前端 UsersPage 抽屉此前已按 schema 与查看原文入口就位，本批零前端代码改动 | 实现工程师 |
 | 2026-11-21 | v2.8 | 053 管理员单用户数据导出端点落地（GAP P1-05）：新增 §8.20 `GET /api/admin/users/{userId}/export`（ADMIN；复用 §4.11 导出装配——账号块+attempts/判分/appeals/reviewCards 整包 JSON，响应体为导出 JSON 本身=信封例外第二处，Content-Disposition 附件 `yilian-export-user-<userId>-<UTC日期>.json`；凭据投影不进文件；可选 reason 随审计落 admin_audit_log（action=ADMIN_EXPORT_USER_DATA、targetType=USER，审计先行、失败回滚）；单用户无批量形态；用户不存在 40400、已删不拦 §8.19 同口径）；§4.11「唯一例外」改双例外口径；§2/§3/§10.1 同步；§8.12 演示白名单移除 EXPORT_USER_DATA（RESET_PASSWORD 同纪律），UsersPage「导出数据」演示 toast 切真实接口下载 | 实现工程师 |
 | 2026-11-21 | v2.9 | 054 运维页真实化（GAP P1-04）：新增 §8.21 `GET /api/admin/ops/sessions`（ADMIN 分页会话视图：spring_session JDBC 只读投影，sessionId=PRIMARY_ID 非 Cookie 凭据、SESSION_ID 只出前 8 位摘要——凭据不出接口、审计不落 token 红线；未过期行按最后访问倒序；ip 预留 null 如实标注）、§8.22 `DELETE /api/admin/ops/sessions/{sessionId}`（审计先行 OPS_REVOKE_SESSION/targetType=SESSION、失败随事务回滚；删行级联 attributes=Spring Session 原生吊销语义，原会话 refresh 立即 401；不存在 40400；audit-events 演示动作 SESSION_REVOKE 从白名单移除防双入口）、§8.23 `GET /api/admin/ops/rate-limits`（SCAN 遍历 ratelimit 键投影 dimension/scene/target/count/windowSeconds=TTL−1 近似，最多 100 条；Redis 不可用降级空列表+hint，主链路不阻塞）；§2/§3/§8.12/§9.4/§10.1/§10.3/§10.4 同步；前端 OpsPage 会话列表+吊销（原因弹窗+确认）与限流区块接真实端点，mock 同步，页面级演示态标注移除（备份/判分版本两区保留内联演示标注） | 实现工程师 |
+| 2026-12-27 | v2.10 | 结构重构路径同步（契约零变化）：§8.10 的前端 schema 引用改为 `features/admin/schemas.ts`（web/src 按目标树归位）；§10.1 接口级测试列所列测试类名不变，类文件随业务包迁入 `io.github.codejinxz.yilian.modules.<域>` | 实现工程师（AI，无人值守） |
 
 ---
 

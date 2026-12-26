@@ -5,8 +5,8 @@
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { retrySlotPrefill } from "@/features/practice/grading";
-import { localDateString } from "@/lib/format";
-import type { AttemptRequest, PracticeSentence } from "@/lib/schemas/practice";
+import type { AttemptRequest, PracticeSentence } from "@/features/practice/schemas";
+import { localDateString } from "@/utils/format";
 import {
   clearLocalData,
   createMemoryEngineStorage,

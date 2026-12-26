@@ -6,7 +6,7 @@ import {
   useRef,
   useState,
 } from "react";
-import { cn } from "@/lib/utils";
+import { cn } from "@/utils/cn";
 
 /**
  * 管理端共享 UI：分节、指标、柱状、行列表、抽屉、弹窗与「填原因」弹窗。

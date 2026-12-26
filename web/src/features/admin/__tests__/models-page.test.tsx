@@ -2,7 +2,7 @@ import { QueryClientProvider } from "@tanstack/react-query";
 import { render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { ModelsPage } from "@/features/admin/ModelsPage";
+import { ModelsPage } from "@/features/admin/pages/ModelsPage";
 import { resetApiState } from "@/lib/api";
 import { createQueryClient, queryKeys } from "@/lib/query";
 

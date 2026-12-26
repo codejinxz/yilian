@@ -12,10 +12,6 @@
 
 import { z } from "zod";
 import { gradeCloze, gradeFree, tokenizeAnswer } from "@/features/practice/grading";
-import { ApiError } from "@/lib/api-error";
-import { buildDueCalendar, type DueCalendar } from "@/lib/due-calendar";
-import { localDateString } from "@/lib/format";
-import { bankPageSchema, versionedSentencesSchema } from "@/lib/schemas/content";
 import {
   type AttemptRequest,
   type AttemptResponse,
@@ -23,7 +19,11 @@ import {
   type GradingResult,
   type PracticeSentence,
   type Review,
-} from "@/lib/schemas/practice";
+} from "@/features/practice/schemas";
+import { bankPageSchema, versionedSentencesSchema } from "@/features/uploads/schemas";
+import { ApiError } from "@/lib/api-error";
+import { buildDueCalendar, type DueCalendar } from "@/utils/due-calendar";
+import { localDateString } from "@/utils/format";
 import { createIndexedDbEngineStorage } from "./indexeddb-storage";
 import type {
   CachedBank,

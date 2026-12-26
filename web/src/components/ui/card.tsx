@@ -1,5 +1,5 @@
 import type { HTMLAttributes } from "react";
-import { cn } from "@/lib/utils";
+import { cn } from "@/utils/cn";
 
 /**
  * 暖白纸面卡片：低对比描边与极浅阴影，避免把稿纸做成仪表盘。

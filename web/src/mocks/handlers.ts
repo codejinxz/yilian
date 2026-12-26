@@ -1,10 +1,15 @@
+import type { LlmConfig, LlmUsage } from "@/features/admin/api";
+import type { AdminUser, AuditLog } from "@/features/admin/schemas";
+import { registerRequestSchema } from "@/features/auth/schemas";
 import { gradeCloze, gradeFree, normalizeAnswer } from "@/features/practice/grading";
-import type { LlmConfig, LlmUsage } from "@/lib/api/admin";
-import { ApiError } from "@/lib/api-error";
-import { localDateString } from "@/lib/format";
-import { registerRequestSchema } from "@/lib/schemas/account";
-import type { AdminUser, AuditLog } from "@/lib/schemas/admin";
-import type { Accuracy, ErrorTags } from "@/lib/schemas/analytics";
+import {
+  type AttemptResponse,
+  attemptRequestSchema,
+  type GradingResult,
+  type PracticeSentence,
+  type Review,
+} from "@/features/practice/schemas";
+import type { Accuracy, ErrorTags } from "@/features/stats/schemas";
 import {
   type BankView,
   bankCreateRequestSchema,
@@ -12,14 +17,9 @@ import {
   type ImportRow,
   type ImportRowError,
   sentenceStatusRequestSchema,
-} from "@/lib/schemas/content";
-import {
-  type AttemptResponse,
-  attemptRequestSchema,
-  type GradingResult,
-  type PracticeSentence,
-  type Review,
-} from "@/lib/schemas/practice";
+} from "@/features/uploads/schemas";
+import { ApiError } from "@/lib/api-error";
+import { localDateString } from "@/utils/format";
 import {
   getMockDb,
   type MockAttempt,

@@ -3,11 +3,11 @@ import { render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import type { ReactNode } from "react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { TodayPage } from "@/features/today/TodayPage";
+import type { Today } from "@/features/practice/schemas";
+import { TodayPage } from "@/features/today/pages/TodayPage";
+import type { BankView } from "@/features/uploads/schemas";
 import { createQueryClient } from "@/lib/query";
 import type { PageResponse } from "@/lib/schemas/common";
-import type { BankView } from "@/lib/schemas/content";
-import type { Today } from "@/lib/schemas/practice";
 
 /**
  * 今日启动台 CTA 语义与题库 chips 折叠。
@@ -22,13 +22,13 @@ const practiceApi = vi.hoisted(() => ({
   getWrongQuestions: vi.fn(),
 }));
 
-vi.mock("@/lib/api/practice", () => practiceApi);
+vi.mock("@/features/practice/api", () => practiceApi);
 
 const analyticsApi = vi.hoisted(() => ({
   getAccuracy: vi.fn(),
 }));
 
-vi.mock("@/lib/api/analytics", () => analyticsApi);
+vi.mock("@/features/stats/api", () => analyticsApi);
 
 const contentApi = vi.hoisted(() => ({
   getBanks: vi.fn(),
@@ -36,7 +36,7 @@ const contentApi = vi.hoisted(() => ({
   getPickerSentences: vi.fn(),
 }));
 
-vi.mock("@/lib/api/content", () => contentApi);
+vi.mock("@/features/uploads/api", () => contentApi);
 
 const engine = vi.hoisted(() => ({
   ensureCachedSentences: vi.fn(),

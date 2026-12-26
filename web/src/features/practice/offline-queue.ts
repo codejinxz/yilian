@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
-import { submitAttempt } from "@/lib/api/practice";
+import { submitAttempt } from "@/features/practice/api";
+import type { AttemptRequest } from "@/features/practice/schemas";
 import { isTransportError } from "@/lib/api-error";
-import type { AttemptRequest } from "@/lib/schemas/practice";
 
 const STORAGE_KEY = "yilian.offline-attempts.v1";
 const CHANGE_EVENT = "yilian:offline-queue";

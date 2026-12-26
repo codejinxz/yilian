@@ -1,15 +1,15 @@
 import { Link, useSearch } from "@tanstack/react-router";
-import { AppealsPage } from "./AppealsPage";
-import { AuditPage } from "./AuditPage";
-import { BanksPage } from "./BanksPage";
 import { ADMIN_TABS, type AdminTabId, type AdminTabParam, adminTabSearch } from "./constants";
-import { ErrorsPage } from "./ErrorsPage";
-import { GenerationPage } from "./GenerationPage";
-import { ModelsPage } from "./ModelsPage";
-import { OpsPage } from "./OpsPage";
-import { OverviewPage } from "./OverviewPage";
-import { SentencesPage } from "./SentencesPage";
-import { UsersPage } from "./UsersPage";
+import { AppealsPage } from "./pages/AppealsPage";
+import { AuditPage } from "./pages/AuditPage";
+import { BanksPage } from "./pages/BanksPage";
+import { ErrorsPage } from "./pages/ErrorsPage";
+import { GenerationPage } from "./pages/GenerationPage";
+import { ModelsPage } from "./pages/ModelsPage";
+import { OpsPage } from "./pages/OpsPage";
+import { OverviewPage } from "./pages/OverviewPage";
+import { SentencesPage } from "./pages/SentencesPage";
+import { UsersPage } from "./pages/UsersPage";
 
 /**
  * 管理端布局：渲染于 AppShell 内容区（.page/.view 壳层几何由壳层提供，本组件不再自带框架），

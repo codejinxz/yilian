@@ -3,8 +3,8 @@ import { render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import type { ReactElement } from "react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { ErrorsPage } from "@/features/admin/ErrorsPage";
-import { OverviewPage } from "@/features/admin/OverviewPage";
+import { ErrorsPage } from "@/features/admin/pages/ErrorsPage";
+import { OverviewPage } from "@/features/admin/pages/OverviewPage";
 import { resetApiState } from "@/lib/api";
 import { createQueryClient } from "@/lib/query";
 

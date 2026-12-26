@@ -1,6 +1,6 @@
 import type { QueryClient } from "@tanstack/react-query";
-import { useSessionStore } from "@/features/auth/session";
 import { setAccessToken } from "@/lib/api";
+import { useSessionStore } from "@/store/session";
 
 /** 同源标签页之间只广播“会话已清除”，不广播 access token。 */
 const CHANNEL_NAME = "yilian-session";

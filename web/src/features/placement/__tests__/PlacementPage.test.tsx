@@ -2,9 +2,9 @@ import { QueryClientProvider } from "@tanstack/react-query";
 import { render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { PlacementPage } from "@/features/placement/PlacementPage";
+import { PlacementPage } from "@/features/placement/pages/PlacementPage";
+import type { PracticeSentence } from "@/features/practice/schemas";
 import { createQueryClient } from "@/lib/query";
-import type { PracticeSentence } from "@/lib/schemas/practice";
 
 /**
  * 定级提交后的「已记录」微反馈。

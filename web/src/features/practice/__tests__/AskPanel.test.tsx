@@ -2,7 +2,7 @@ import { QueryClientProvider } from "@tanstack/react-query";
 import { render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { AskPanel } from "@/features/practice/AskPanel";
+import { AskPanel } from "@/features/practice/components/AskPanel";
 import { ApiError } from "@/lib/api-error";
 import { createQueryClient } from "@/lib/query";
 
@@ -13,7 +13,7 @@ const askTutorMock = vi.hoisted(() =>
   >(),
 );
 
-vi.mock("@/lib/api/practice", () => ({
+vi.mock("@/features/practice/api", () => ({
   askTutor: askTutorMock,
 }));
 

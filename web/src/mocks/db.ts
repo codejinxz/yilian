@@ -2,10 +2,10 @@
  * mock 演示数据库：所有账号密码与邀请码仅是本地演示数据（受 VITE_USE_MOCK 门控），
  * 禁止复用为任何真实环境的凭据。
  */
+
+import type { LlmConfig } from "@/features/admin/api";
+import type { AdminUser, AuditLog, ErrorLogDetail } from "@/features/admin/schemas";
 import { gradeCloze } from "@/features/practice/grading";
-import type { LlmConfig } from "@/lib/api/admin";
-import type { AdminUser, AuditLog, ErrorLogDetail } from "@/lib/schemas/admin";
-import type { BankView, ImportBatchView, ImportRow } from "@/lib/schemas/content";
 import type {
   AttemptRequest,
   AttemptResponse,
@@ -13,7 +13,8 @@ import type {
   PracticeSentence,
   Review,
   UserSettings,
-} from "@/lib/schemas/practice";
+} from "@/features/practice/schemas";
+import type { BankView, ImportBatchView, ImportRow } from "@/features/uploads/schemas";
 
 const STORAGE_KEY = "yilian.mock.db.v1";
 const DAY_MS = 86_400_000;

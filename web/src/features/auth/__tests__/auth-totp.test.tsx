@@ -2,8 +2,7 @@ import { createMemoryHistory } from "@tanstack/react-router";
 import { render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { AppProviders } from "@/app/providers";
-import { createAppRouter } from "@/app/router";
+import { AppProviders } from "@/App";
 import { resetApiState } from "@/lib/api";
 import {
   createMemoryEngineStorage,
@@ -11,6 +10,7 @@ import {
   setEngineStorageForTests,
 } from "@/lib/local-engine";
 import { createQueryClient } from "@/lib/query";
+import { createAppRouter } from "@/router/index";
 
 /**
  * 登录两步验证（[AC-5]）交互测试：密码步 40305 → 第二步表单渲染（验证码/恢复码切换）

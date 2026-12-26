@@ -1,6 +1,6 @@
 import { useId } from "react";
 import { Select } from "@/components/ui/select";
-import { cn } from "@/lib/utils";
+import { cn } from "@/utils/cn";
 
 /**
  * 生成最多 7 个页码，超出时用省略号，避免管理端出现一长串按钮。

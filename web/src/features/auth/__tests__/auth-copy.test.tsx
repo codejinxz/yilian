@@ -2,7 +2,7 @@ import { QueryClientProvider } from "@tanstack/react-query";
 import { render, screen } from "@testing-library/react";
 import type { ReactNode } from "react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { LoginPage, RegisterPage } from "@/features/auth/LoginPage";
+import { LoginPage, RegisterPage } from "@/features/auth/pages/LoginPage";
 import { createQueryClient } from "@/lib/query";
 
 /**
@@ -36,7 +36,7 @@ const guestUpgrade = vi.hoisted(() => ({
   syncGuestAttemptsInBackground: vi.fn(),
 }));
 
-vi.mock("@/lib/api/guest-upgrade", () => guestUpgrade);
+vi.mock("@/features/auth/guest-upgrade", () => guestUpgrade);
 
 /** 最小 router 桩：认证页只用 Link（页签）、useNavigate 与 useLocation（跨路由提示读取）。 */
 vi.mock("@tanstack/react-router", () => ({

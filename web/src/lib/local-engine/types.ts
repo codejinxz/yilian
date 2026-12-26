@@ -10,7 +10,7 @@ import type {
   AttemptResponse,
   PracticeSentence,
   Review,
-} from "@/lib/schemas/practice";
+} from "@/features/practice/schemas";
 
 /** 定级状态；键语义（yl-placed / 起点 / 错点标签），持久化到 localStorage。 */
 export interface LocalPlacementState {

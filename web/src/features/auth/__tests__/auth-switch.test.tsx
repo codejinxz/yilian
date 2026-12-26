@@ -1,8 +1,9 @@
 import { createMemoryHistory } from "@tanstack/react-router";
 import { render, screen, waitFor } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { AppProviders } from "@/app/providers";
-import { createAppRouter } from "@/app/router";
+import { AppProviders } from "@/App";
+import { getToday, submitAttempt } from "@/features/practice/api";
+import type { PracticeSentence } from "@/features/practice/schemas";
 import {
   ApiError,
   getAccessToken,
@@ -11,14 +12,13 @@ import {
   setAccessToken,
   setAuthStateProbe,
 } from "@/lib/api";
-import { getToday, submitAttempt } from "@/lib/api/practice";
 import {
   createMemoryEngineStorage,
   savePlacementState,
   setEngineStorageForTests,
 } from "@/lib/local-engine";
 import { createQueryClient } from "@/lib/query";
-import type { PracticeSentence } from "@/lib/schemas/practice";
+import { createAppRouter } from "@/router/index";
 
 const ADMIN = { id: 1, username: "admin", role: "ADMIN" } as const;
 

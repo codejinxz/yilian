@@ -1,7 +1,7 @@
 import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";
-import { AppProviders } from "@/app/providers";
-import { queryClient, router } from "@/app/router";
+import { AppProviders } from "@/App";
+import { queryClient, router } from "@/router/index";
 import "@/styles.css";
 
 const container = document.getElementById("root");

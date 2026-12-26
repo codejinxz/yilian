@@ -3,7 +3,7 @@ import { act, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import type { ReactNode } from "react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { SettingsPage } from "@/features/settings/SettingsPage";
+import { SettingsPage } from "@/features/settings/pages/SettingsPage";
 import { useShortcutStore } from "@/features/settings/shortcuts";
 import { ApiError } from "@/lib/api-error";
 import { createQueryClient } from "@/lib/query";
@@ -34,7 +34,7 @@ const accountApi = vi.hoisted(() => ({
   getSettings: vi.fn(),
 }));
 
-vi.mock("@/lib/api/account", () => accountApi);
+vi.mock("@/features/auth/api", () => accountApi);
 
 const engine = vi.hoisted(() => ({
   getTodaySnapshot: vi.fn(),

@@ -2,7 +2,7 @@ import type { ReactNode } from "react";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { ApiError } from "@/lib/api";
-import { cn } from "@/lib/utils";
+import { cn } from "@/utils/cn";
 
 /**
  * 页面标题区：小号朱红引题 + 衬线标题 + 说明，右侧放主操作。

@@ -1,7 +1,7 @@
 import { QueryClientProvider } from "@tanstack/react-query";
 import { render, screen } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { StatsPage } from "@/features/stats/StatsPage";
+import { StatsPage } from "@/features/stats/pages/StatsPage";
 import type { LocalStatsSnapshot } from "@/lib/local-engine";
 import { createQueryClient } from "@/lib/query";
 

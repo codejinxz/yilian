@@ -17,8 +17,8 @@
 
 ## 参考实现
 
-- Java：`server/src/main/java/io/github/codejinxz/yilian/practice/dao/LlmUsageDao.java`（中文摘要、`@param` 形参名与具体语义、`@return`）。
-- 前端：`web/src/lib/api/admin.ts` 的导出函数（`@param` 与 `@returns`）。
+- Java：`server/src/main/java/io/github/codejinxz/yilian/modules/practice/dao/LlmUsageDao.java`（中文摘要、`@param` 形参名与具体语义、`@return`）。
+- 前端：`web/src/features/admin/api.ts` 的导出函数（`@param` 与 `@returns`）。
 - 迁移 SQL：`server/src/main/resources/db/migration/` 中现有脚本头部的 `--` 中文说明，解释迁移目的与约束，不复述语句。
 
 ## 例外与出处

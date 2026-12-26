@@ -1,5 +1,5 @@
 import type { ComponentProps } from "react";
-import { cn } from "@/lib/utils";
+import { cn } from "@/utils/cn";
 
 /**
  * 统一文本输入框。移动端使用 16px 字号，避免 iOS 聚焦时自动放大页面。

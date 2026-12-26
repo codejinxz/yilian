@@ -1,9 +1,9 @@
 import { QueryClient, queryOptions } from "@tanstack/react-query";
+import { getSettings } from "@/features/auth/api";
+import type { UserSettings } from "@/features/auth/schemas";
+import { getToday } from "@/features/practice/api";
+import type { Today } from "@/features/practice/schemas";
 import { ApiError, api, type CurrentUser } from "@/lib/api";
-import { getSettings } from "@/lib/api/account";
-import { getToday } from "@/lib/api/practice";
-import type { UserSettings } from "@/lib/schemas/account";
-import type { Today } from "@/lib/schemas/practice";
 
 /**
  * 统一的 Query key 工厂；所有失效逻辑从这里取 key，避免页面各自拼字符串产生孤儿缓存。

@@ -2,9 +2,7 @@ import { createMemoryHistory } from "@tanstack/react-router";
 import { render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { AppProviders } from "@/app/providers";
-import { createAppRouter } from "@/app/router";
-import { useSessionStore } from "@/features/auth/session";
+import { AppProviders } from "@/App";
 import { getAccessToken, resetApiState, setAccessToken } from "@/lib/api";
 import {
   createMemoryEngineStorage,
@@ -12,6 +10,8 @@ import {
   setEngineStorageForTests,
 } from "@/lib/local-engine";
 import { createQueryClient } from "@/lib/query";
+import { createAppRouter } from "@/router/index";
+import { useSessionStore } from "@/store/session";
 
 const ADMIN = { id: 1, username: "admin", role: "ADMIN" } as const;
 const LEARNER = { id: 2, username: "learner", role: "USER" } as const;

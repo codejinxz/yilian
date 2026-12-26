@@ -1,17 +1,17 @@
 import { z } from "zod";
-import { ApiError } from "@/lib/api-error";
-import { localDateString } from "@/lib/format";
-import type { StoredReview } from "@/lib/local-engine";
-import { isMockEnabled } from "@/lib/mock-flag";
 import {
   type AuthResponse,
   authResponseSchema,
   type CurrentUser,
   currentUserSchema,
-} from "@/lib/schemas/account";
+} from "@/features/auth/schemas";
+import { ApiError } from "@/lib/api-error";
+import type { StoredReview } from "@/lib/local-engine";
+import { isMockEnabled } from "@/lib/mock-flag";
+import { localDateString } from "@/utils/format";
 
+export type { AuthResponse, CurrentUser } from "@/features/auth/schemas";
 export { ApiError } from "@/lib/api-error";
-export type { AuthResponse, CurrentUser } from "@/lib/schemas/account";
 
 /** 图形验证码挑战；imageBase64 为 PNG 的 base64（不含 data: 前缀）。 */
 export type CaptchaChallenge = { captchaId: string; imageBase64: string; enabled: boolean };

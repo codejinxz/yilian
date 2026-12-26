@@ -3,17 +3,17 @@ import { render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import type { ReactNode } from "react";
 import { beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
-import { useSessionStore } from "@/features/auth/session";
-import { PracticePage } from "@/features/practice/PracticePage";
-import { createQueryClient } from "@/lib/query";
-import type { PageResponse } from "@/lib/schemas/common";
-import type { BankView } from "@/lib/schemas/content";
+import { PracticePage } from "@/features/practice/pages/PracticePage";
 import type {
   AppealResponse,
   AttemptResponse,
   PracticeSentence,
   Today,
-} from "@/lib/schemas/practice";
+} from "@/features/practice/schemas";
+import type { BankView } from "@/features/uploads/schemas";
+import { createQueryClient } from "@/lib/query";
+import type { PageResponse } from "@/lib/schemas/common";
+import { useSessionStore } from "@/store/session";
 
 /**
  * 用户端申诉透明度 [AC-7]：申诉提交同步 LLM 初裁后，批注行按回执状态分化文案——
@@ -27,7 +27,7 @@ import type {
  * 响应形状锁定为真实契约。
  */
 
-/** @/lib/api/practice 的桩。 */
+/** @/features/practice/api 的桩。 */
 const practiceApi = vi.hoisted(() => ({
   getToday: vi.fn(),
   getNextPractice: vi.fn(),
@@ -39,7 +39,7 @@ const practiceApi = vi.hoisted(() => ({
   reviewAttempt: vi.fn(),
 }));
 
-vi.mock("@/lib/api/practice", () => practiceApi);
+vi.mock("@/features/practice/api", () => practiceApi);
 
 const contentApi = vi.hoisted(() => ({
   getBanks: vi.fn(),
@@ -47,7 +47,7 @@ const contentApi = vi.hoisted(() => ({
   getPickerSentences: vi.fn(),
 }));
 
-vi.mock("@/lib/api/content", () => contentApi);
+vi.mock("@/features/uploads/api", () => contentApi);
 
 /** 路由 search 的可变桩：回看用例注入 attemptId。 */
 const routerState = vi.hoisted(() => ({ search: {} as Record<string, unknown> }));

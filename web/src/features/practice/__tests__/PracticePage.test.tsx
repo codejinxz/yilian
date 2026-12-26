@@ -3,19 +3,19 @@ import { render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import type { ReactNode } from "react";
 import { beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
-import { useSessionStore } from "@/features/auth/session";
-import { PracticePage } from "@/features/practice/PracticePage";
-import { ApiError } from "@/lib/api-error";
-import { createQueryClient } from "@/lib/query";
-import type { PageResponse } from "@/lib/schemas/common";
-import type { BankView } from "@/lib/schemas/content";
+import { PracticePage } from "@/features/practice/pages/PracticePage";
 import type {
   AttemptRequest,
   AttemptResponse,
   ModelReview,
   PracticeSentence,
   Today,
-} from "@/lib/schemas/practice";
+} from "@/features/practice/schemas";
+import type { BankView } from "@/features/uploads/schemas";
+import { ApiError } from "@/lib/api-error";
+import { createQueryClient } from "@/lib/query";
+import type { PageResponse } from "@/lib/schemas/common";
+import { useSessionStore } from "@/store/session";
 
 /**
  * PracticePage 的答疑入口会话记忆：只覆盖「问一问」入口的显隐口径，
@@ -25,7 +25,7 @@ import type {
  * （与 AskPanel / sentence-picker 用例同构）；todayQueryOptions 的 queryFn 落在同一 mock 上。
  */
 
-/** @/lib/api/practice 的桩；getToday 供 lib/query 的 todayQueryOptions 消费。 */
+/** @/features/practice/api 的桩；getToday 供 lib/query 的 todayQueryOptions 消费。 */
 const practiceApi = vi.hoisted(() => ({
   getToday: vi.fn(),
   getNextPractice: vi.fn(),
@@ -37,16 +37,16 @@ const practiceApi = vi.hoisted(() => ({
   reviewAttempt: vi.fn(),
 }));
 
-vi.mock("@/lib/api/practice", () => practiceApi);
+vi.mock("@/features/practice/api", () => practiceApi);
 
-/** @/lib/api/content 的桩；getPickerSentences 供选题面板模块导入不炸（用例不打开面板）。 */
+/** @/features/uploads/api 的桩；getPickerSentences 供选题面板模块导入不炸（用例不打开面板）。 */
 const contentApi = vi.hoisted(() => ({
   getBanks: vi.fn(),
   getBankSentences: vi.fn(),
   getPickerSentences: vi.fn(),
 }));
 
-vi.mock("@/lib/api/content", () => contentApi);
+vi.mock("@/features/uploads/api", () => contentApi);
 
 /** 路由 search 的可变桩：缺省空（新题流），回看用例注入 attemptId。 */
 const routerState = vi.hoisted(() => ({ search: {} as Record<string, unknown> }));

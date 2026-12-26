@@ -2,11 +2,11 @@ import { QueryClientProvider } from "@tanstack/react-query";
 import { render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { SentencePicker } from "@/features/practice/sentence-picker";
+import { SentencePicker } from "@/features/practice/components/sentence-picker";
+import type { PickerSentence } from "@/features/uploads/schemas";
 import { ApiError } from "@/lib/api-error";
 import { createQueryClient } from "@/lib/query";
 import type { PageResponse } from "@/lib/schemas/common";
-import type { PickerSentence } from "@/lib/schemas/content";
 
 /** getPickerSentences 桩（P-19 桩约定：选题列表 API 在模块边界整体替换）。 */
 const getPickerSentencesMock = vi.hoisted(() =>
@@ -15,7 +15,7 @@ const getPickerSentencesMock = vi.hoisted(() =>
   >(),
 );
 
-vi.mock("@/lib/api/content", () => ({
+vi.mock("@/features/uploads/api", () => ({
   getPickerSentences: getPickerSentencesMock,
 }));
 

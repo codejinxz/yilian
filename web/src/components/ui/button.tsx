@@ -1,5 +1,5 @@
 import type { ButtonHTMLAttributes, ReactNode } from "react";
-import { cn } from "@/lib/utils";
+import { cn } from "@/utils/cn";
 
 type Variant = "primary" | "ghost" | "quiet" | "danger";
 type Size = "sm" | "md";

@@ -1,4 +1,4 @@
-import type { GradingAnnotation, GradingResult } from "@/lib/schemas/practice";
+import type { GradingAnnotation, GradingResult } from "@/features/practice/schemas";
 
 /** 语块填空判分的输入；页面只需要题干、语块与用户逐槽答案。 */
 export interface GradingChunk {

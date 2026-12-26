@@ -3,10 +3,10 @@ import { within } from "@testing-library/dom";
 import { render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { DeleteAccountDialog } from "@/features/settings/delete-account-dialog";
+import { accountExportSchema } from "@/features/auth/schemas";
+import { DeleteAccountDialog } from "@/features/settings/components/delete-account-dialog";
 import { ApiError } from "@/lib/api-error";
 import { createQueryClient } from "@/lib/query";
-import { accountExportSchema } from "@/lib/schemas/account";
 
 /**
  * 删号确认弹窗交互测试：渲染（风险说明/匿名化时点/密码位）→ 导出触发 → 确认流
@@ -19,13 +19,13 @@ const accountApi = vi.hoisted(() => ({
   exportAccountData: vi.fn(),
 }));
 
-vi.mock("@/lib/api/account", () => accountApi);
+vi.mock("@/features/auth/api", () => accountApi);
 
 const totpApi = vi.hoisted(() => ({
   getTotpStatus: vi.fn(),
 }));
 
-vi.mock("@/lib/api/totp", () => totpApi);
+vi.mock("@/features/auth/totp", () => totpApi);
 
 function renderDialog(onDeleted = vi.fn()) {
   const onClose = vi.fn();

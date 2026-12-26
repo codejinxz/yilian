@@ -2,14 +2,14 @@ import { QueryClientProvider } from "@tanstack/react-query";
 import { render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { ReviewPage } from "@/features/review/ReviewPage";
+import { ReviewPage } from "@/features/review/pages/ReviewPage";
 import { createQueryClient } from "@/lib/query";
 
 /**
  * ReviewPage 冷启动会话恢复竞态：
  * me 未确认前 isGuestSession 暂按游客语义，本地引擎瞬时回空队列会让
  * 「这里还是空的」空态与全零计数先落屏、会话确认后再跳真实数据。
- * mock 策略：router 用最小桩；@/lib/api/practice 与 @/lib/local-engine 在模块边界整体替换；
+ * mock 策略：router 用最小桩；@/features/practice/api 与 @/lib/local-engine 在模块边界整体替换；
  * @/lib/api 只替换 isGuestSession 与 api.me——me 的 pending/resolved/rejected 三态即会话恢复进度。
  */
 
@@ -28,14 +28,14 @@ vi.mock("@/lib/api", async (importOriginal) => {
   };
 });
 
-/** @/lib/api/practice 的桩：复习列表 / 降载 / 顺延三个端点。 */
+/** @/features/practice/api 的桩：复习列表 / 降载 / 顺延三个端点。 */
 const practiceApi = vi.hoisted(() => ({
   getReviews: vi.fn(),
   getReviewOverload: vi.fn(),
   postponeReviews: vi.fn(),
 }));
 
-vi.mock("@/lib/api/practice", () => practiceApi);
+vi.mock("@/features/practice/api", () => practiceApi);
 
 /** @/lib/local-engine 的桩：游客分支的引擎队列、降载与题库缓存。 */
 const engineApi = vi.hoisted(() => ({

@@ -56,66 +56,74 @@ yilian:
 
 ## 包结构
 
-按功能分包，单模块；实体放在各自模块内，根级不设 `entity`。
+按功能分包，单模块；业务模块统一收在 `modules/` 下，实体放在各自模块内，根级不设 `entity`。
 
 ```
 io.github.codejinxz.yilian
-├─ YilianApplication
-├─ common/                     # 横切基础设施
-│  ├─ api/                     # ApiResponse、ApiCode、全局异常
-│  ├─ config/                  # 缓存等通用配置
-│  ├─ logging/                 # 结构化日志、@OperationLog 切面、error_log 记录与脱敏
-│  ├─ concurrent/              # 虚拟线程/受控线程池、上下文传播、超时降级
-│  ├─ storage/                 # ObjectStorage 与 LOCAL/云 OSS SPI
-│  ├─ ratelimit/               # @RateLimit + Redis 滑动窗口
-│  ├─ idempotency/             # @Idempotent + 唯一键幂等
-│  ├─ security/                # 过滤器、JWT、CSRF、会话安全
-│  └─ util/                    # 纯函数工具：字符串、时间、ID、密码、用户名、Web
-├─ auth/                       # 认证
-│  ├─ controller
-│  ├─ service                  # 接口
-│  ├─ service/impl             # 实现类
-│  ├─ dto                      # 请求/命令对象
-│  └─ vo                       # 对客户端的响应/视图对象
-├─ system/                     # 用户与系统基础设施
-│  ├─ bootstrap                # bootstrap 管理员启动钩子
-│  ├─ dao                      # Dao 接口
-│  ├─ dao/jpa                  # JpaRepository 与 Jpa*Dao 适配器
-│  ├─ entity
-│  ├─ service                  # 接口
-│  ├─ service/impl
-│  ├─ service/dto              # 请求/命令/跨模块传输对象
-│  └─ service/vo               # 对客户端的响应/视图对象
-├─ upload/                     # 通用上传/导入：文件上传、断点续跑、批次状态
-│  ├─ api                      # 模块级异常出口
-│  ├─ bootstrap                # 启动恢复钩子
-│  ├─ config                   # multipart/异步专用配置
-│  ├─ controller
-│  ├─ dao                      # Dao 接口
-│  ├─ dao/jpa                  # Jpa*Dao 适配器与仓库
-│  ├─ dto
-│  ├─ entity
-│  ├─ exception                # 模块业务异常
-│  ├─ service                  # 接口
-│  ├─ service/impl             # *Impl 实现
-│  ├─ support                  # 策略/流读取等无状态支撑
-│  └─ validation               # 行校验 SPI
-├─ content/                    # 题库、句子、导入、批次（后续）
-├─ practice/                   # 答题、判分、SRS、复习（后续）
-├─ ai/                         # 供应商、Prompt、用量、预算（后续）
-├─ admin/                      # 用户管理、审计、运维（后续）
-└─ analytics/                  # 统计、看板（后续）
+├─ YilianApplication            # 启动类；根包下只有这一个类
+├─ common/                      # 横切基础设施，不参与跨模块规则
+│  ├─ api/                      # ApiResponse、ApiCode、PageResponse、全局异常
+│  ├─ config/                   # 缓存、MyBatis、时间、OpenAPI 等通用配置
+│  ├─ idempotency/              # @Idempotent + 唯一键幂等
+│  ├─ logging/                  # 结构化日志、@OperationLog 切面、error_log 记录与脱敏、分区维护
+│  ├─ ratelimit/                # @RateLimit + Redis 滑动窗口
+│  ├─ security/                 # 过滤器、JWT、密文、CSRF、会话安全
+│  ├─ session/                  # refresh 会话守卫
+│  ├─ storage/                  # ObjectStorage 与 LOCAL/云 OSS SPI
+│  └─ util/                     # 纯函数工具：字符串、时间、ID、密码、用户名、Web
+└─ modules/                     # 业务模块；新增业务域一律加在这里，不回到根级
+   ├─ admin/                    # 管理端：用户、审计与异常日志、总览、邀请码、生成导入、运维
+   │  ├─ controller
+   │  ├─ dao                    # Dao 接口；dao/mybatis 为查询适配器与行对象，dao/jdbc 为 JDBC 适配器
+   │  └─ service                # 接口；service/impl 实现，service/dto 请求与命令，service/vo 响应与视图
+   ├─ auth/                     # 认证：登录、注册、刷新、验证码、JWT、TOTP、账号设置
+   │  ├─ controller
+   │  ├─ dto                    # 请求/命令对象
+   │  ├─ service                # 接口；service/impl 实现类
+   │  └─ vo                     # 对客户端的响应/视图对象
+   ├─ content/                  # 题库与句子：只读查询、管理、导入编排
+   │  ├─ controller
+   │  ├─ dao                    # Dao 接口；dao/jpa 与 dao/mybatis 适配器
+   │  ├─ entity
+   │  └─ service                # 接口；service/impl 实现（含缓存辅助组件），service/dto、service/vo
+   ├─ practice/                 # 答题、判分、SRS、复习、申诉、答疑、模型接入与预算
+   │  ├─ controller
+   │  ├─ dao                    # Dao 接口；dao/jpa 与 dao/mybatis 适配器
+   │  ├─ entity
+   │  ├─ grading                # 规则判分与答案规范化
+   │  ├─ llm                    # 供应商客户端、注册表、成本计算与预算护栏
+   │  ├─ optimizer              # FSRS 参数优化
+   │  ├─ scheduler              # FSRS 排程参数
+   │  └─ service                # 接口；service/impl 实现，service/dto、service/vo
+   ├─ system/                   # 用户与系统基础设施：账号、设置、邀请码、bootstrap 管理员
+   │  ├─ bootstrap              # bootstrap 管理员启动钩子
+   │  ├─ dao                    # Dao 接口；dao/jpa 为 JpaRepository 与 Jpa*Dao 适配器
+   │  ├─ entity
+   │  ├─ job                    # 账号匿名化等定时任务
+   │  └─ service                # 接口；service/impl 实现，service/dto 跨模块传输，service/vo 响应
+   └─ upload/                   # 通用上传/导入：文件上传、断点续跑、批次状态
+      ├─ api                    # 模块级异常出口
+      ├─ config                 # multipart/异步专用配置
+      ├─ controller
+      ├─ dao                    # Dao 接口；dao/jpa 与 dao/mybatis 适配器
+      ├─ dto
+      ├─ entity
+      ├─ exception              # 模块业务异常
+      ├─ scheduler              # 批次对账任务
+      ├─ service                # 接口；service/impl 实现类
+      ├─ support                # 策略/流读取等无状态支撑
+      └─ validation             # 行校验 SPI
 ```
 
 约束：
 
 - `common` 只放跨模块基础设施，业务逻辑回各自模块；`common` **不强制** `service`/`service.impl` 双层，避免为无替换价值的实现制造 `Impl` 样板。
-- 模块内分层固定 `controller` → `service`（接口） → `service.impl`（`*Impl`） → `dao`；启动钩子放 `bootstrap`，模块异常放 `exception`，DAO 适配器放 `dao/jpa`。
+- 业务模块一律位于 `io.github.codejinxz.yilian.modules.<域>`；根包下除启动类外不直接放类。该约束由 `LayeringArchTest` 的结构规则守住，新增业务包回到根级会测试失败。
+- 模块内分层固定 `controller` → `service`（接口） → `service.impl`（`*Impl`） → `dao`；启动钩子放 `bootstrap`，模块异常放 `exception`，DAO 适配器放 `dao/jpa`、`dao/mybatis`。
 - Controller 不得直接调用 Dao/Repository；跨模块只调 `service` 接口，传递 DTO。
 - `common` 组件只有在类数 >10 且跨 ≥4 种角色时才拆 `annotation`/`aspect`/`filter` 子包；`logging` 已达到该阈值，但本轮不做纯搬迁，后续新增注解/过滤器时优先拆分。
-- 新增顶层模块必须先更新本文件与 AGENTS，不得以“临时目录”绕过评审。
+- 新增业务域模块必须先更新本文件与 AGENTS，不得以“临时目录”绕过评审。
 - `upload` 是通用上传/导入基础设施；具体导入业务仍保留 `ImportBatch*` / `ImportFile*` / `ImportRow*` 类名与 `import_batch` 表名，不随模块名泛化而重命名。
-
 ## 统一响应
 
 - `ApiResponse<T>` 放 `common/api`，不放 `util`。
