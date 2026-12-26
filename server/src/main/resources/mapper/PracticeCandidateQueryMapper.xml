@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
-<mapper namespace="io.github.codejinxz.yilian.content.dao.mybatis.PracticeCandidateQueryMapper">
+<mapper namespace="io.github.codejinxz.yilian.modules.content.dao.mybatis.PracticeCandidateQueryMapper">
 
     <!--
       练习候选（ContentQueryServiceImpl.findPracticeCandidates）：单条 JOIN 直出——
@@ -19,7 +19,7 @@
         不用 LIKE，避免「搭配」误命中「固定搭配」这类包含关系的考点名。
     -->
     <select id="findCandidates"
-            resultType="io.github.codejinxz.yilian.content.dao.PracticeCandidateRow">
+            resultType="io.github.codejinxz.yilian.modules.content.dao.PracticeCandidateRow">
         SELECT s.id                AS sentence_id,
                s.bank_id           AS bank_id,
                s.version           AS version,

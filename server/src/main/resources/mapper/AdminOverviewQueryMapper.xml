@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
-<mapper namespace="io.github.codejinxz.yilian.admin.dao.mybatis.AdminOverviewQueryMapper">
+<mapper namespace="io.github.codejinxz.yilian.modules.admin.dao.mybatis.AdminOverviewQueryMapper">
 
     <!--
       管理端概览统计（只读聚合）：全部 #{} 占位，无 ${} 拼接。
@@ -23,7 +23,7 @@
     </select>
 
     <select id="countDailyActiveUsersBetween"
-            resultType="io.github.codejinxz.yilian.admin.dao.DailyActiveCountRow">
+            resultType="io.github.codejinxz.yilian.modules.admin.dao.DailyActiveCountRow">
         SELECT DATE_FORMAT(created_at, '%Y-%m-%d') AS date,
                COUNT(DISTINCT user_id)             AS count
         FROM attempts

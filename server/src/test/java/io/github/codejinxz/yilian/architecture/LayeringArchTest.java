@@ -15,6 +15,8 @@ import com.tngtech.archunit.lang.ArchRule;
 import com.tngtech.archunit.lang.ConditionEvents;
 import com.tngtech.archunit.lang.SimpleConditionEvent;
 
+import io.github.codejinxz.yilian.YilianApplication;
+
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 
@@ -41,7 +43,7 @@ class LayeringArchTest {
      * service/impl 之外的 support 包。
      */
     private static final String FROZEN_SERVICE_IMPL_HELPER =
-            "io.github.codejinxz.yilian.content.service.impl.BankMetadataCache";
+            "io.github.codejinxz.yilian.modules.content.service.impl.BankMetadataCache";
 
     /** 排除冻结辅助类的谓词，供命名规则使用。 */
     private static final DescribedPredicate<JavaClass> NOT_FROZEN_HELPER =
@@ -55,10 +57,10 @@ class LayeringArchTest {
      */
     private static final Set<String> FROZEN_CROSS_MODULE_DEPENDENCIES =
             Set.of(
-                    "io.github.codejinxz.yilian.auth.service.impl.AuthServiceImpl"
-                            + "->io.github.codejinxz.yilian.system.entity.UserRole",
-                    "io.github.codejinxz.yilian.auth.service.impl.JwtTokenServiceImpl"
-                            + "->io.github.codejinxz.yilian.system.entity.UserRole");
+                    "io.github.codejinxz.yilian.modules.auth.service.impl.AuthServiceImpl"
+                            + "->io.github.codejinxz.yilian.modules.system.entity.UserRole",
+                    "io.github.codejinxz.yilian.modules.auth.service.impl.JwtTokenServiceImpl"
+                            + "->io.github.codejinxz.yilian.modules.system.entity.UserRole");
 
     private static JavaClasses productionClasses;
 
@@ -76,7 +78,7 @@ class LayeringArchTest {
         for (String module : MODULES) {
             classes()
                     .that()
-                    .resideInAPackage(ROOT + "." + module + "..")
+                    .resideInAPackage(ROOT + ".modules." + module + "..")
                     .should(notDependOnForeignInternals(module))
                     .because("跨模块只依赖 service 接口，不引用实现、Dao 或实体（" + module + "）")
                     .check(productionClasses());
@@ -105,7 +107,7 @@ class LayeringArchTest {
         for (String module : MODULES) {
             classes()
                     .that()
-                    .resideInAPackage(ROOT + "." + module + ".service.impl..")
+                    .resideInAPackage(ROOT + ".modules." + module + ".service.impl..")
                     .and()
                     .haveSimpleNameEndingWith("Impl")
                     .should(implementModuleServiceInterface(module))
@@ -125,6 +127,22 @@ class LayeringArchTest {
                 .should()
                 .haveSimpleNameEndingWith("Dao")
                 .because("业务代码只依赖 Dao 接口，持久层实现细节留在 dao 子包")
+                .check(productionClasses());
+    }
+
+    /** 业务模块只落在 modules 包下：根包直系只放启动类，common 作为横切基础设施保持顶层。 新增业务包若回到根级，这里立即失败，模块归组约定不只在文档里成立。 */
+    @Test
+    @DisplayName("[AC-1] 业务模块类只位于 modules 包下")
+    void businessModulesResideUnderModules() {
+        classes()
+                .that()
+                .resideInAPackage(ROOT + "..")
+                .and(
+                        DescribedPredicate.not(
+                                JavaClass.Predicates.belongToAnyOf(YilianApplication.class)))
+                .should()
+                .resideInAnyPackage(ROOT + ".common..", ROOT + ".modules..")
+                .because("业务模块统一收在 modules 下；common 是横切基础设施；根包只放启动类")
                 .check(productionClasses());
     }
 
@@ -170,9 +188,9 @@ class LayeringArchTest {
                 .flatMap(
                         other ->
                                 Stream.of(
-                                        ROOT + "." + other + ".service.impl..",
-                                        ROOT + "." + other + ".dao..",
-                                        ROOT + "." + other + ".entity.."))
+                                        ROOT + ".modules." + other + ".service.impl..",
+                                        ROOT + ".modules." + other + ".dao..",
+                                        ROOT + ".modules." + other + ".entity.."))
                 .toArray(String[]::new);
     }
 
@@ -221,7 +239,7 @@ class LayeringArchTest {
      * @return 实现契约的判定条件
      */
     private static ArchCondition<JavaClass> implementModuleServiceInterface(String module) {
-        String serviceRoot = ROOT + "." + module + ".service";
+        String serviceRoot = ROOT + ".modules." + module + ".service";
         return new ArchCondition<>("实现本模块 service 包中的接口") {
             @Override
             public void check(JavaClass javaClass, ConditionEvents events) {

@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
-<mapper namespace="io.github.codejinxz.yilian.content.dao.mybatis.AdminSentenceQueryMapper">
+<mapper namespace="io.github.codejinxz.yilian.modules.content.dao.mybatis.AdminSentenceQueryMapper">
 
     <!--
       管理端题目列表（ContentAdminService 列表用例）：sentences JOIN 当前内容快照，动态筛选分页。
@@ -30,7 +30,7 @@
         </if>
     </sql>
 
-    <select id="search" resultType="io.github.codejinxz.yilian.content.dao.AdminSentenceRow">
+    <select id="search" resultType="io.github.codejinxz.yilian.modules.content.dao.AdminSentenceRow">
         SELECT s.id                 AS sentence_id,
                s.bank_id            AS bank_id,
                s.version            AS version,

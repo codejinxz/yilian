@@ -1,12 +1,12 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
-<mapper namespace="io.github.codejinxz.yilian.admin.dao.mybatis.AdminAuditLogQueryMapper">
+<mapper namespace="io.github.codejinxz.yilian.modules.admin.dao.mybatis.AdminAuditLogQueryMapper">
 
     <!--
       管理端概览「最近活动」（只读）：admin_audit_log 是 V5 按月分区表（主键含 created_at），
       无 JPA 实体；倒序取最近 N 条，同刻再按 id 倒序保证稳定排序，索引 idx_audit_created 可覆盖。
     -->
-    <select id="findRecent" resultType="io.github.codejinxz.yilian.admin.dao.AuditActivityRow">
+    <select id="findRecent" resultType="io.github.codejinxz.yilian.modules.admin.dao.AuditActivityRow">
         SELECT id,
                actor_name  AS actorName,
                action,
@@ -23,7 +23,7 @@
       全部占位符走 #{}，keyword 由服务层转义 %/_/反斜杠后整串 contains（与 mock 契约一致），
       排序与 findRecent 同款（created_at DESC, id DESC）保证分页稳定。
     -->
-    <select id="search" resultType="io.github.codejinxz.yilian.admin.service.vo.AdminAuditLogView">
+    <select id="search" resultType="io.github.codejinxz.yilian.modules.admin.service.vo.AdminAuditLogView">
         SELECT id,
                module,
                actor_id       AS actorId,

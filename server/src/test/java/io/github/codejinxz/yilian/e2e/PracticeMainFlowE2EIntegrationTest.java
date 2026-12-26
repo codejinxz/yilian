@@ -2,10 +2,10 @@ package io.github.codejinxz.yilian.e2e;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
-import io.github.codejinxz.yilian.content.service.ContentImportService;
-import io.github.codejinxz.yilian.content.service.dto.ImportedSentence;
-import io.github.codejinxz.yilian.content.service.dto.SentenceContent;
-import io.github.codejinxz.yilian.content.service.vo.SentenceChunk;
+import io.github.codejinxz.yilian.modules.content.service.ContentImportService;
+import io.github.codejinxz.yilian.modules.content.service.dto.ImportedSentence;
+import io.github.codejinxz.yilian.modules.content.service.dto.SentenceContent;
+import io.github.codejinxz.yilian.modules.content.service.vo.SentenceChunk;
 import io.github.codejinxz.yilian.support.InsecureCookieHandler;
 import io.github.codejinxz.yilian.support.TestDatabases;
 

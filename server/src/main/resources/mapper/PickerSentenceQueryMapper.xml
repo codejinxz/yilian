@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
-<mapper namespace="io.github.codejinxz.yilian.content.dao.mybatis.PickerSentenceQueryMapper">
+<mapper namespace="io.github.codejinxz.yilian.modules.content.dao.mybatis.PickerSentenceQueryMapper">
 
     <!--
       练习选题句列表（ContentQueryServiceImpl.listPickerSentences，API §5.3.1）：
@@ -38,7 +38,7 @@
         </if>
     </sql>
 
-    <select id="search" resultType="io.github.codejinxz.yilian.content.dao.PickerSentenceRow">
+    <select id="search" resultType="io.github.codejinxz.yilian.modules.content.dao.PickerSentenceRow">
         SELECT s.id        AS sentence_id,
                v.zh        AS zh,
                v.level     AS level,

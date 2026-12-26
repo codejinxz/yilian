@@ -12,7 +12,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 
 import io.github.codejinxz.yilian.common.api.PageResponse;
 import io.github.codejinxz.yilian.common.logging.ErrorLogRecorder;
-import io.github.codejinxz.yilian.content.service.ContentQueryService;
+import io.github.codejinxz.yilian.modules.content.service.ContentQueryService;
 
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -30,7 +30,8 @@ import java.util.List;
  * <p>CSP 资源来源白名单盘点记录在 {@code SecurityConfig} 常量注释中（自托管 + Google Fonts）。 测试环境未激活 local profile，走
  * prod 从紧 CSP；HSTS 由 Spring Security 只在 HTTPS 请求写入， 用 {@code secure(true)} 验证。
  */
-@WebMvcTest(controllers = io.github.codejinxz.yilian.content.controller.BankController.class)
+@WebMvcTest(
+        controllers = io.github.codejinxz.yilian.modules.content.controller.BankController.class)
 @Import({
     SecurityConfig.class,
     RestAuthenticationEntryPoint.class,

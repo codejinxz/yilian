@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
-<mapper namespace="io.github.codejinxz.yilian.admin.dao.mybatis.AdminErrorLogQueryMapper">
+<mapper namespace="io.github.codejinxz.yilian.modules.admin.dao.mybatis.AdminErrorLogQueryMapper">
 
     <!--
       异常日志检索（API §8.5，只读）：error_log 是 V5 起的按月分区表（主键含 created_at），
@@ -8,7 +8,7 @@
       列表刻意不 SELECT stack_trace（最长 16KB），堆栈只在详情语句出现；
       keyword 由服务层转义后对 exception_class/message/trace_id/operator 拼串 contains。
     -->
-    <select id="search" resultType="io.github.codejinxz.yilian.admin.service.vo.AdminErrorLogView">
+    <select id="search" resultType="io.github.codejinxz.yilian.modules.admin.service.vo.AdminErrorLogView">
         SELECT id,
                trace_id      AS traceId,
                module,
@@ -50,7 +50,7 @@
     </select>
 
     <!-- 异常详情：堆栈只在这里出现（API §8.6）；不存在返回 null，服务层转 40400。 -->
-    <select id="findById" resultType="io.github.codejinxz.yilian.admin.service.vo.AdminErrorLogDetailView">
+    <select id="findById" resultType="io.github.codejinxz.yilian.modules.admin.service.vo.AdminErrorLogDetailView">
         SELECT id,
                trace_id      AS traceId,
                module,

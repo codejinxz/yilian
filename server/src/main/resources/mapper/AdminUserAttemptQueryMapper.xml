@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
-<mapper namespace="io.github.codejinxz.yilian.practice.dao.mybatis.AdminUserAttemptQueryMapper">
+<mapper namespace="io.github.codejinxz.yilian.modules.practice.dao.mybatis.AdminUserAttemptQueryMapper">
 
     <!--
       管理端用户练习记录汇总（只读）：零物理外键下按逻辑关联 JOIN。
@@ -25,7 +25,7 @@
             AND g.score IS NOT NULL
     </select>
 
-    <select id="findRecentItems" resultType="io.github.codejinxz.yilian.practice.service.vo.AdminUserAttemptSummaryView$Item">
+    <select id="findRecentItems" resultType="io.github.codejinxz.yilian.modules.practice.service.vo.AdminUserAttemptSummaryView$Item">
         SELECT
             a.id          AS attemptId,
             a.sentence_id AS sentenceId,

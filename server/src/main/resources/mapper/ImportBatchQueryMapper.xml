@@ -1,13 +1,13 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
-<mapper namespace="io.github.codejinxz.yilian.upload.dao.mybatis.ImportBatchQueryMapper">
+<mapper namespace="io.github.codejinxz.yilian.modules.upload.dao.mybatis.ImportBatchQueryMapper">
 
     <!--
       导入批次动态筛选列表（管理端）：全部 #{} 占位，无 ${} 拼接；
       条件与前端契约一致（page,size,bankId,status,from,to），创建时间倒序。
     -->
     <select id="findBatches"
-            resultType="io.github.codejinxz.yilian.upload.dto.ImportBatchListItem">
+            resultType="io.github.codejinxz.yilian.modules.upload.dto.ImportBatchListItem">
         SELECT id              AS id,
                bank_id         AS bank_id,
                format          AS format,
@@ -45,7 +45,7 @@
 
     <!-- 行分页：行号升序，可选状态过滤。 -->
     <select id="findRows"
-            resultType="io.github.codejinxz.yilian.upload.dto.ImportBatchRowItem">
+            resultType="io.github.codejinxz.yilian.modules.upload.dto.ImportBatchRowItem">
         SELECT row_no              AS row_no,
                external_key        AS external_key,
                status              AS status,

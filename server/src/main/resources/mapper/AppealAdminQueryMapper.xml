@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
-<mapper namespace="io.github.codejinxz.yilian.practice.dao.mybatis.AppealAdminQueryMapper">
+<mapper namespace="io.github.codejinxz.yilian.modules.practice.dao.mybatis.AppealAdminQueryMapper">
 
     <!--
       管理端申诉检索（API §8.16，只读）：零物理外键下按逻辑关联 JOIN 题目摘要与申诉人。
@@ -40,7 +40,7 @@
         </if>
     </sql>
 
-    <select id="search" resultType="io.github.codejinxz.yilian.practice.service.vo.AdminAppealView">
+    <select id="search" resultType="io.github.codejinxz.yilian.modules.practice.service.vo.AdminAppealView">
         SELECT
         <include refid="searchColumns"/>
         FROM appeals a
@@ -64,7 +64,7 @@
     </select>
 
     <!-- 终审后回读组装响应；不存在返回 null，服务层转 40400。 -->
-    <select id="findById" resultType="io.github.codejinxz.yilian.practice.service.vo.AdminAppealView">
+    <select id="findById" resultType="io.github.codejinxz.yilian.modules.practice.service.vo.AdminAppealView">
         SELECT
         <include refid="searchColumns"/>
         FROM appeals a
