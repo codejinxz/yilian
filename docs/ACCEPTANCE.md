@@ -54,7 +54,7 @@ pnpm --dir web dev
 - [ ] `docs/openapi.yaml` 已导出，与 API.md/DATA-MODEL.md 一致
 - [ ] 无硬删、无明文密钥、无越权路径
 - [ ] 移动端键盘不遮挡输入
-- [ ] 文档同步（DATA-MODEL/API/GAP-ANALYSIS/README）
+- [ ] 文档同步（DATA-MODEL / API / README 等现行文档）
 
 ## 4. 需人工确认
 

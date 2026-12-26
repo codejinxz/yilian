@@ -5,7 +5,7 @@
 | 版本 | v0.8（036 自助删号：users.anonymized_at 列（V17）+ 匿名化日调度 AccountAnonymizationJob 登记与口径） |
 | 日期 | 2026-11-19 |
 | 状态 | 待产品/技术负责人确认后冻结 |
-| 上游 | `AGENTS.md`、`docs/PRD.md` §5/§8/§11/§16/§17/§18、`docs/NAMING.md`、`docs/GAP-ANALYSIS.md` |
+| 上游 | `AGENTS.md`、`docs/PRD.md` §5/§8/§11/§16/§17/§18、`docs/NAMING.md` |
 | 下游 | `docs/API.md`（未开始）、`docs/openapi.yaml`（M1/M2 实现后导出） |
 
 > 本文件是字段的唯一来源。`docs/API.md`、`openapi.yaml`、前端类型只能从这里取字段；发现字段不够用，先改本文件并追加变更记录，再改接口。
@@ -186,7 +186,7 @@ erDiagram
 
 ### 4.5 逻辑外键约定
 
-> **V10 起物理外键全部移除**（`V10__drop_fks_index_tuning.sql`）：下表是**逻辑外键清单**——关系由应用层在写路径校验存在性与归属，普通索引支撑查询；唯一约束（uk_*）、CHECK 约束、触发器、分区全部保留，幂等与去重语义由唯一索引兜底。删 FK 的动机与 EXPLAIN 证据见 `docs/analysis/db-review-20261031.md`（本地评审文档，不入库）；逐条 FK 的「应用层校验位置」审计表见同文档 §6.1。InnoDB 删 FK 后原支撑索引保留为普通索引，查询计划不受影响。
+> **V10 起物理外键全部移除**（`V10__drop_fks_index_tuning.sql`）：下表是**逻辑外键清单**——关系由应用层在写路径校验存在性与归属，普通索引支撑查询；唯一约束（uk_*）、CHECK 约束、触发器、分区全部保留，幂等与去重语义由唯一索引兜底。删 FK 的动机见 `V10__drop_fks_index_tuning.sql` 的注释；旧评审记录已随历史资料清理。InnoDB 删 FK 后原支撑索引保留为普通索引，查询计划不受影响。
 
 | 子表.列 | 父表.列 | 原约束 | 说明 |
 |---|---|---|---|

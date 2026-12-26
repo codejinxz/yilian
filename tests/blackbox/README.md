@@ -114,7 +114,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-java@v4
-        with: { distribution: temurin, java-version: "21" }
+        with: { distribution: temurin, java-version: "25" }
       - name: 启动服务端（免验证码）
         run: |
           cd server && bash mvnw -B -DskipTests package

@@ -18,7 +18,7 @@
   <description>译练后端：账号、会话与系统基础设施</description>
 
   <properties>
-    <java.version>21</java.version>
+    <java.version>25</java.version>
     <mybatis-spring-boot.version>4.1.0</mybatis-spring-boot.version>
     <springdoc.version>3.1.1</springdoc.version>
     <!--
@@ -26,7 +26,7 @@
       与本项目 spring-boot-starter-parent 4.1.2 配套；版本由下方 BOM 管理。
     -->
     <spring-ai.version>2.0.0</spring-ai.version>
-    <!-- Java 风格门禁版本；均兼容 JDK 21 / Maven 3.9。 -->
+    <!-- Java 风格门禁版本；均需在 JDK 25 / Maven 3.9 上通过。 -->
     <fmt-maven-plugin.version>2.29</fmt-maven-plugin.version>
     <maven-checkstyle-plugin.version>3.6.0</maven-checkstyle-plugin.version>
     <checkstyle.version>10.21.4</checkstyle.version>

@@ -271,7 +271,7 @@ MySQL 约定：`utf8mb4` / `utf8mb4_0900_ai_ci`；JSON 列在 Hibernate 6 用 `@
 | 层 | 选型 |
 |---|---|
 | JDK | 21 LTS |
-| 后端 | Java 21 + Spring Boot 4.1.x |
+| 后端 | Java 25 + Spring Boot 4.1.2 |
 | 持久化 | MySQL 8 + Spring Data JPA + Flyway |
 | 缓存 | Caffeine 一级 + Redis 二级 |
 | 语法 | LanguageTool 内嵌 |

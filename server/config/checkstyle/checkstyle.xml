@@ -22,7 +22,7 @@
   - IllegalTokenText(COMMENT_CONTENT)：仅匹配注释 token 内容，放置会与字符串
     字面量冲突的模式（批次号数字形态、DEF/A-/F- 条目号、测试标题常用词）。
   白名单：[AC-x] 测试标签、DATA-MODEL §/PRD §/API.md §/AGENTS § 章节指针、
-  RESEARCH.md 设计决策号（D-xxx，靠数字模式的前向断言排除）、RFC/算法名
+  设计决策号（D-xxx，靠数字模式的前向断言排除）、RFC/算法名
   （S1=FSRS 首稳定度）、对象存储协议名（S3/R2），均不触发以下任何模式。
 -->
 <module name="Checker">

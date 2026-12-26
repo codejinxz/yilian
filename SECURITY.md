@@ -10,7 +10,7 @@
 
 - 双 token：15 分钟 access JWT（前端内存）+ refresh 会话（HttpOnly Cookie、Spring Session JDBC、登出/改密吊销）。
 - CSRF 双提交 Cookie；`/api/admin/**` 服务端鉴权；登录限流与幂等以数据库唯一约束兜底。
-- 已知未覆盖项见 `docs/GAP-ANALYSIS.md`（2FA、限流全链路实测等属于上线前门槛）。
+- 公网部署前仍须完成管理员 2FA 启用与限流全链路实测；现行要求见 `AGENTS.md` §3.7 与 `docs/ACCEPTANCE.md`。
 
 ## 报告漏洞
 

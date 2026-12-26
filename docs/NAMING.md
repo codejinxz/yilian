@@ -134,17 +134,17 @@ io.github.codejinxz.yilian
 
 | 项 | 版本 |
 |---|---|
-| Java | 21 |
-| Spring Boot | 4.1.x（如锁定 3.5，用 3.5.16） |
+| Java | 25 |
+| Spring Boot | 4.1.2 |
 | MySQL | 8 |
 | 前端 | React 19 + TypeScript + Vite |
 
-Java 21 用法：
+Java 25 用法：
 
 - `record` 用于 DTO、`@ConfigurationProperties`、值对象，不用于 JPA 实体。
 - 传输对象按去向分包子包：**对客户端的响应/视图**（`*Response`/`*View`/`*Page` 及响应负载如 token 记录）放模块 `vo`（或 `service/vo`）子包；**请求/命令/跨模块内部传输**（`*Request`/`*Command`/`*Patch` 及内部载体）放 `dto`（或 `service/dto`）。跨模块只传 `vo`/`dto`，不传实体。
 - `sealed` 用于封闭判定集，如 `Correct / NeedsWork / Skipped`。
-- 虚拟线程开启 `spring.threads.virtual.enabled=true`，不单独写 `VirtualThreadConfig`。
+- 虚拟线程由 `spring.threads.virtual.enabled` 控制，不单独写 `VirtualThreadConfig`；当前默认关闭，只有在目标环境重跑并发压测通过后才可开启。
 
 ## 前端
 

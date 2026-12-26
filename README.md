@@ -5,7 +5,7 @@
 [![CI](https://github.com/codejinxz/yilian/actions/workflows/ci.yml/badge.svg)](https://github.com/codejinxz/yilian/actions/workflows/ci.yml)
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
 [![PRs Welcome](https://img.shields.io/badge/PRs-welcome-brightgreen.svg)](CONTRIBUTING.md)
-[![Java 21 · Spring Boot 4.1 · React 19](https://img.shields.io/badge/stack-Java_21_%C2%B7_Spring_Boot_4.1_%C2%B7_React_19-8B1E1E)](docs/NAMING.md)
+[![Java 25 · Spring Boot 4.1 · React 19](https://img.shields.io/badge/stack-Java_25_%C2%B7_Spring_Boot_4.1_%C2%B7_React_19-8B1E1E)](docs/NAMING.md)
 
 ## 特性
 
@@ -102,7 +102,7 @@ pnpm --dir web biome:check    # 前端 lint
 ```
 
 - **测试口令三层口径**（016 裁决，详见 [docs/BOOTSTRAP.md](docs/BOOTSTRAP.md) §5）：本机缺省回落文档化 dev 默认值 `root / 123456`（即开即测，非机密）；开发者可用 `YILIAN_TEST_DB_*` 环境变量覆盖；CI 必须注入每次运行的随机口令。dev 默认值仅限本机，禁止复用到共享/生产环境。
-- **黑盒套件**：`docs/analysis/api-test-015/blackbox-runner.py`（本机工作流资产，未入库）对 8080 真实后端跑 304 条全 API 用例；另有 JMeter 性能基线（015 波次，虚拟线程已因 P0 崩溃关闭）。
+- **黑盒套件**：`tests/blackbox/` 对真实后端运行 API 用例（运行方式见 `tests/blackbox/README.md`）；旧的 JMeter 性能基线与分析产物已随历史资料清理。
 - **集成测试**：登录 → 拉题 → 提交 → 批改端到端主链路有真实 HTTP 集成测试（016 DoD）；后端另有 JaCoCo 覆盖率门禁（LINE ≥ 85 / BRANCH ≥ 65，报告在 `target/site/jacoco/`），前端 `pnpm --dir web test:coverage`。
 
 CI（`.github/workflows/ci.yml`）在 push 与 PR 时自动执行后端测试与 google-java-format 校验、前端构建/测试与 biome 校验。
@@ -121,7 +121,7 @@ CI（`.github/workflows/ci.yml`）在 push 与 PR 时自动执行后端测试与
 | 层 | 技术 |
 |---|---|
 | 前端 | React 19 · TypeScript 5.9 · Vite 7 · TanStack Router / Query · Zustand · Tailwind 4 + shadcn/ui · Zod · Biome · Vitest |
-| 后端 | Spring Boot 4.1.2 · Java 21 · Spring Data JPA + MyBatis · Flyway · Spring Security OAuth2 JOSE（JWT）· Spring AI · springdoc-openapi · Lombok · MapStruct |
+| 后端 | Spring Boot 4.1.2 · Java 25 · Spring Data JPA + MyBatis · Flyway · Spring Security OAuth2 JOSE（JWT）· Spring AI · springdoc-openapi · Lombok · MapStruct |
 | 存储与中间件 | MySQL 8（全 UTC 存储）· Redis（L2 缓存 + 限流计数）· Caffeine（L1 缓存）· Spring Session JDBC（refresh 会话） |
 
 ```
@@ -134,7 +134,7 @@ web/src/  （@yilian/web，React PWA）
 │  └─ schemas/     # Zod 契约（与 docs/API.md 对齐）
 └─ mocks/          # 演示数据层（VITE_USE_MOCK 控制）
 
-server/src/main/java/io/github/codejinxz/yilian/  （yilian-server，Spring Boot 4.1 + Java 21）
+server/src/main/java/io/github/codejinxz/yilian/  （yilian-server，Spring Boot 4.1 + Java 25）
 ├─ auth/ content/ practice/ system/ upload/ admin/  # 业务模块（controller → service → dao）
 └─ common/          # ApiResponse 信封、双 token 安全、审计 AOP、限流、幂等、缓存、error_log
 ```
@@ -143,16 +143,7 @@ server/src/main/java/io/github/codejinxz/yilian/  （yilian-server，Spring Boot
 
 ## 里程碑
 
-截至 2026-11-21，010–050 批全部收口；进行中批次见 [docs/GAP-ANALYSIS.md](docs/GAP-ANALYSIS.md)「当前状态」。最近批次：
-
-| 计划 | 内容 | 状态 |
-|---|---|---|
-| 047 | P1-07 UI 打磨 · 用户侧五项（G10/D13/D15/S5/S8，纯前端） | ✅ 已收口（2026-11-21） |
-| 048 | P1-07 UI 打磨 · 全局/管理侧五项（G9/D9/D11/S6/D3，纯前端） | ✅ 已收口（2026-11-21） |
-| 049 | P1-03 管理端查看答题原文端点（API §8.7）+ 审计载体 | ✅ 已收口（2026-11-21） |
-| 050 | 管理端用户练习记录列表端点（GET /api/admin/users/{userId}/attempts）+ 049 原文入口接线 | ✅ 已收口（2026-11-21） |
-
-完整里程碑表（010–050 全行）见 [docs/MILESTONES.md](docs/MILESTONES.md)。
+旧批次计划、评审与里程碑记录已清理，不再作为当前状态来源；当前功能契约以 [docs/PRD.md](docs/PRD.md)、[docs/API.md](docs/API.md) 为准，历史变更摘要见 [CHANGELOG.md](CHANGELOG.md)。新任务的计划与进度按 workflow 管理。
 
 ## 文档
 
@@ -162,27 +153,21 @@ server/src/main/java/io/github/codejinxz/yilian/  （yilian-server，Spring Boot
 | [docs/PRD.md](docs/PRD.md) | 产品需求与验收标准 |
 | [docs/API.md](docs/API.md) | 接口契约 + §10 实现状态矩阵 |
 | [docs/DATA-MODEL.md](docs/DATA-MODEL.md) | 数据模型与迁移约定 |
-| [docs/RESEARCH.md](docs/RESEARCH.md) | 设计决策（教学法/架构取舍） |
-| [docs/GAP-ANALYSIS.md](docs/GAP-ANALYSIS.md) | 待办与优先级、当前状态 |
-| [docs/MILESTONES.md](docs/MILESTONES.md) | 里程碑表（010–050 全行） |
-
+| [docs/NAMING.md](docs/NAMING.md) | 命名与工程结构 |
 | [docs/BOOTSTRAP.md](docs/BOOTSTRAP.md) | 新机从零启动手册（含测试口令三层口径） |
 | [docs/BACKUP-RESTORE.md](docs/BACKUP-RESTORE.md) | 备份与恢复 runbook（快照/恢复/PITR/迁移前快照 SOP/季度演练） |
 | [docs/ACCEPTANCE.md](docs/ACCEPTANCE.md) | 验收与手工检查清单 |
-| [docs/NAMING.md](docs/NAMING.md) | 命名与工程结构 |
-| [docs/WORKFLOW-PROMPTS.md](docs/WORKFLOW-PROMPTS.md) | 六阶段流程与门禁 |
-| [docs/练习主链路_切片设计.md](docs/练习主链路_切片设计.md) | 练习主链路切片历史执行稿（波次一~四已收口） |
+| [sql-profile.md](sql-profile.md) | SQL 设计约定（sql-expert 项目 profile） |
+| [comment-style.md](comment-style.md) | 注释规范（code-comment-standard 项目规则） |
 | [docs/中译英刻意练习_调研结论.md](docs/中译英刻意练习_调研结论.md) | 教学法原始调研 |
-| [docs/analysis/arch-review-20261104.md](docs/analysis/arch-review-20261104.md) | 架构评审（2026-11-04；本机分析资产，未入库） |
-| [CHANGELOG.md](CHANGELOG.md) | 面向使用者的变更摘要 |
+| [CHANGELOG.md](CHANGELOG.md) | 历史变更摘要 |
 
-计划全文在 `docs/plans/`（本机工作流资产，未入库）。
+工作流规则见 `.workflow-kit/AGENTS.md`（本机，不入库）；每次任务产生的计划、评审、复盘和证据属于过程资料。
 
 ## 已知限制
 
 - 深度批改（M3）未接入：整句模式仅本地要点覆盖粗判；任务路由仍为预留示意（模型配置状态中心、Prompt 注册表、用量落库、黄金集回归均已落地）
 - 管理员 2FA（TOTP）已实现；公网部署前须实际启用并限制管理入口来源（前置语义保留，见 [AGENTS.md](AGENTS.md) §3.7）
-- 外部评审 P2/P3 backlog 尚未消化完（登记于 `docs/analysis/review-p2-backlog.md`，本机资产）
 - PWA 离线增强（更新提示、iOS 存储持久化）在 P1 队列
 
 ## 常见问题
@@ -204,4 +189,3 @@ server/src/main/java/io/github/codejinxz/yilian/  （yilian-server，Spring Boot
 ## 许可证
 
 [MIT](LICENSE)
-

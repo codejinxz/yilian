@@ -9,7 +9,7 @@
 ## 开发流程
 
 1. 先读 `AGENTS.md`（项目契约）与 `docs/PRD.md`（对应验收标准）。
-2. 改行为先改文档（PRD / RESEARCH / GAP-ANALYSIS 至少一处）。
+2. 改行为先改文档（PRD / API / DATA-MODEL 等至少一处）。
 3. 小步提交，单次改动能独立回滚。
 
 ## 本地验证（提交前必须全绿）

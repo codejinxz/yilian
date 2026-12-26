@@ -45,4 +45,4 @@
 ### 已知限制
 
 - 练习/分析服务端接口（#8）、guest-upgrade、管理端写接口、深度批改（M3）、FSRS（V2）未实现
-- 后端测试存在 7 个存量 Error（upload→preview/commit 重构半成品），详见 docs/GAP-ANALYSIS.md
+- 后端测试存在 7 个存量 Error（upload→preview/commit 重构半成品）

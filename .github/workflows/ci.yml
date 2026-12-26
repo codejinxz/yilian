@@ -15,7 +15,7 @@ concurrency:
 
 jobs:
   server:
-    name: Server (JDK 21 / Maven)
+    name: Server (JDK 25 / Maven)
     runs-on: ubuntu-latest
     timeout-minutes: 30
 
@@ -54,11 +54,11 @@ jobs:
       - name: Checkout
         uses: actions/checkout@v5
 
-      - name: Set up JDK 21
+      - name: Set up JDK 25
         uses: actions/setup-java@v5
         with:
           distribution: temurin
-          java-version: "21"
+          java-version: "25"
           cache: maven
 
       # Checkstyle 绑定在 validate 阶段，mvn test 会先执行；规则只覆盖 tab/行尾空白/
