@@ -6,7 +6,7 @@ import { describe, expect, it } from "vitest";
 const SRC = resolve(__dirname, "..");
 const REPO = resolve(SRC, "..", "..");
 
-/** 目标结构的锚点文件：这些路径都在，说明蓝图里的落位没有回退。 */
+/** 目标结构的锚点文件：这些路径都在，说明目标结构没有回退。 */
 const ANCHORS = [
   "App.tsx",
   "router/index.tsx",
@@ -39,7 +39,7 @@ const ANCHORS = [
   "features/uploads/components/ImportSection.tsx",
 ] as const;
 
-/** 已经迁走的旧路径：不得重新出现，否则同一个模块会有两份来源。 */
+/** 旧版布局留下的路径：不得重新出现，否则同一个模块会有两份来源。 */
 const LEGACY_PATHS = [
   "app",
   "features/shell",
@@ -63,7 +63,7 @@ const LEGACY_PATHS = [
   "lib/schemas/practice.ts",
 ] as const;
 
-/** 参与路径守卫的现行文档；变更日志是历史记录，允许保留迁移前的路径写法。 */
+/** 参与路径守卫的现行文档；变更日志是历史记录，允许保留旧版路径写法。 */
 const DOCS = [
   "AGENTS.md",
   "README.md",
@@ -76,7 +76,7 @@ const DOCS = [
     .map((name) => `docs/${name}`),
 ];
 
-/** 迁移前的 Java 业务包路径与前端模块路径：文档里的指引必须指向现行位置。 */
+/** 旧版 Java 业务包路径与前端模块路径：文档里的指引必须指向现行位置。 */
 const STALE_DOC_PATTERNS = [
   /io\.github\.codejinxz\.yilian\.(?:admin|auth|content|practice|system|upload)\./u,
   /@\/lib\/(?:api\/(?:account|admin|analytics|content|guest-upgrade|practice|totp)|schemas\/(?:account|admin|analytics|content|practice)|utils|format|due-calendar)(?![\w/-])/u,

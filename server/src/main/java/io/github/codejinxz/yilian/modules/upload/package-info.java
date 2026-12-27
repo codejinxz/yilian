@@ -13,4 +13,4 @@
  *   <li>PREVIEWING 超 24 小时置 EXPIRED 的定时清扫未实现，当前仅登记状态枚举。
  * </ol>
  */
-package io.github.codejinxz.yilian.upload;
+package io.github.codejinxz.yilian.modules.upload;

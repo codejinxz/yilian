@@ -1,4 +1,4 @@
-package io.github.codejinxz.yilian.admin;
+package io.github.codejinxz.yilian.modules.admin;
 
 import static org.assertj.core.api.Assertions.assertThat;
 

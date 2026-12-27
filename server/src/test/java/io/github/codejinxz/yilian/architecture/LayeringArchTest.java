@@ -130,7 +130,7 @@ class LayeringArchTest {
                 .check(productionClasses());
     }
 
-    /** 业务模块只落在 modules 包下：根包直系只放启动类，common 作为横切基础设施保持顶层。 新增业务包若回到根级，这里立即失败，模块归组约定不只在文档里成立。 */
+    /** 业务模块只落在 modules 包下：根包直系只放启动类，common 作为横切基础设施保持顶层。新增业务包若回到根级，这里立即失败，模块归组约定不只在文档里成立。 */
     @Test
     @DisplayName("[AC-1] 业务模块类只位于 modules 包下")
     void businessModulesResideUnderModules() {

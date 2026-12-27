@@ -3,9 +3,9 @@ package io.github.codejinxz.yilian.modules.upload.exception;
 /**
  * 导入文件超过 5MB 上限。
  *
- * <p>单独定义异常而不是复用 {@code BusinessException}，是因为 {@code ApiCode} 目前没有 413 业务码； 由 {@link
- * io.github.codejinxz.yilian.modules.upload.api.ImportExceptionHandler} 映射为 HTTP 413，
- * 业务码仍复用参数错误号段，避免为一次导入扩大公共错误码契约。
+ * <p>单独定义异常而不是复用 {@code BusinessException}：超限由 {@link
+ * io.github.codejinxz.yilian.modules.upload.api.ImportExceptionHandler} 按异常类型映射为 HTTP 413， 业务码沿用
+ * {@code ApiCode.VALIDATION_FAILED}，对外错误码契约保持不变。
  */
 public class ImportFileTooLargeException extends RuntimeException {
 

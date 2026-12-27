@@ -21,8 +21,7 @@ import org.springframework.web.multipart.support.MissingServletRequestPartExcept
  * <p>只处理 multipart 解析阶段的异常，且优先级高于公共 {@code ApiExceptionHandler}：
  *
  * <ul>
- *   <li>文件超过 5MB → HTTP 413；公共错误码没有 413 号段，业务码复用 {@link ApiCode#VALIDATION_FAILED}，
- *       避免为一次导入扩大对外错误码契约；
+ *   <li>文件超过 5MB → HTTP 413，业务码复用 {@link ApiCode#VALIDATION_FAILED}，对外错误码契约保持不变；
  *   <li>缺少 {@code file} 字段 → 400，防止落到公共兜底分支被误报为 500；
  *   <li>multipart 报文损坏 → 400。
  * </ul>

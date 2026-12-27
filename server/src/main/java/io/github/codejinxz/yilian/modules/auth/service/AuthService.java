@@ -20,7 +20,7 @@ import jakarta.servlet.http.HttpServletResponse;
 /**
  * 认证与账号设置用例入口：CSRF 播种、登录、刷新、登出、注册、改密与当前用户设置。
  *
- * <p>实现见 {@code auth.service.impl.AuthServiceImpl}。
+ * <p>实现见 {@code modules.auth.service.impl.AuthServiceImpl}。
  */
 public interface AuthService {
 
