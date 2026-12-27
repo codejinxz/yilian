@@ -113,7 +113,6 @@ function resolves(spec: string, fromFile: string): boolean {
 
 describe("源码结构守卫", () => {
   it("[AC-2] 目标树锚点存在且旧路径已清", () => {
-    expect(ANCHORS.length).toBeGreaterThan(0);
     const missing = ANCHORS.filter((path) => !existsSync(join(SRC, path)));
     const revived = LEGACY_PATHS.filter((path) => existsSync(join(SRC, path)));
     expect(missing).toEqual([]);

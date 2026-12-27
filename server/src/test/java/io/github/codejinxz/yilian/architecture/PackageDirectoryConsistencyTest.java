@@ -13,7 +13,9 @@ import java.nio.file.Paths;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.regex.Pattern;
+import java.util.stream.Collectors;
 import java.util.stream.Stream;
+import java.util.stream.StreamSupport;
 
 /**
  * 源文件的 package 声明必须与所在目录一致。
@@ -45,8 +47,14 @@ class PackageDirectoryConsistencyTest {
                                     .findFirst()
                                     .map(match -> match.group(1))
                                     .orElse("(none)");
+                    // 按 Path 段拼接包名而不替换分隔符：Windows 与 Linux 的文件分隔符不同
+                    Path parent = javaRoot.relativize(file).getParent();
                     String directory =
-                            javaRoot.relativize(file).getParent().toString().replace('\\', '.');
+                            parent == null
+                                    ? ""
+                                    : StreamSupport.stream(parent.spliterator(), false)
+                                            .map(Path::toString)
+                                            .collect(Collectors.joining("."));
                     if (!declared.equals(directory)) {
                         mismatches.add(file + ": package=" + declared + " directory=" + directory);
                     }
