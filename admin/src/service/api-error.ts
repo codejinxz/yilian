@@ -1,12 +1,13 @@
 import { z } from 'zod';
 
-/** 后端统一响应信封（docs/API.md §1.2）：`code=0` 是唯一成功判据，`data` 无数据时为 null。 */
+/** 后端统一响应信封：`code=0` 是唯一成功判据，`data` 无数据时为 null。 */
 export const envelopeSchema = z.object({
   code: z.number().int(),
   data: z.unknown().nullable().optional(),
   message: z.string()
 });
 
+/** 从 envelopeSchema 推导出的响应信封类型。 */
 export type Envelope = z.infer<typeof envelopeSchema>;
 
 /** CSRF 令牌无效的业务码（40301）：换新令牌后可重试一次。 */
@@ -15,6 +16,7 @@ export const CSRF_INVALID_CODE = 40301;
 /** 不可解析信封的兜底业务码；后端业务码都是 5 位正数，-1 不会与它们冲突。 */
 const UNPARSEABLE_ENVELOPE_CODE = -1;
 
+/** 构造 ApiError 所需的字段：业务码、信封 data、展示文案与 HTTP 状态码。 */
 export interface ApiErrorOptions {
   /** 信封里的业务码；信封不可解析时为 -1。 */
   code: number;
@@ -41,7 +43,12 @@ export class ApiError extends Error {
   }
 }
 
-/** 把任意响应体收敛为 ApiError；信封不可解析时给通用文案，不把原始内容透给界面。 */
+/**
+ * 把任意响应体收敛为 ApiError；信封不可解析时给通用文案，不把原始内容透给界面。
+ * @param status HTTP 状态码
+ * @param body 原始响应体
+ * @returns 带业务码、data、文案与 HTTP 状态的 ApiError
+ */
 export function toApiError(status: number, body: unknown): ApiError {
   const parsed = envelopeSchema.safeParse(body);
   if (parsed.success) {
@@ -55,7 +62,15 @@ export function toApiError(status: number, body: unknown): ApiError {
   return new ApiError({ code: UNPARSEABLE_ENVELOPE_CODE, message: '服务响应异常，请稍后重试', status });
 }
 
-/** 解析并校验一帧信封；非 0 业务码与不可解析的信封都抛 ApiError。 */
+/**
+ * 解析并校验一帧信封；非 0 业务码与不可解析的信封都抛 ApiError。
+ * @param status HTTP 状态码
+ * @param body 原始响应体
+ * @param schema 对信封 data 的运行时校验
+ * @returns 校验后的 data
+ * @throws ApiError 信封不可解析或业务码非 0
+ * @throws ZodError data 不符合 schema
+ */
 export function parseEnvelope<T>(status: number, body: unknown, schema: z.ZodType<T>): T {
   const envelope = envelopeSchema.safeParse(body);
   if (!envelope.success) {

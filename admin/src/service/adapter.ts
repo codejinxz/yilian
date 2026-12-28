@@ -9,8 +9,8 @@ import { $t } from '@/locales';
 import { AUTH_URLS } from './api/auth/urls';
 
 /**
- * refresh 凭据在 HttpOnly Cookie 里，JS 读不到；请求层只凭它是否为空决定能否续签，
- * 这里固定给一个非空占位，真正的续签由 fetchRefreshToken 带 Cookie 完成。
+ * refresh 凭据在 HttpOnly Cookie 里，JS 读不到；RequestAdapter 要求同步返回 refresh token 字符串，
+ * 这里固定给一个非空占位以满足接口，实际续签由 fetchRefreshToken 带 Cookie 完成；请求层不检查占位内容。
  */
 const REFRESH_TOKEN_CARRIED_BY_COOKIE = 'cookie';
 

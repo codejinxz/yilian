@@ -2,9 +2,9 @@
 declare global {
   namespace StorageType {
     interface Local {
-      /** The i18n language selected by the admin app. */
+      /** 管理端当前选择的界面语言。 */
       lang: I18n.LangType;
-      /** The last login user id, used to reset cached tabs after account changes. */
+      /** 登出时写入的用户 id，目前只保存在本地，未参与其他逻辑。 */
       lastLoginUserId: string;
     }
   }

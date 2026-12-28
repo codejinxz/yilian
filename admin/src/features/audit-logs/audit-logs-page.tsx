@@ -173,7 +173,15 @@ export default function AuditLogsPage() {
           loading={logsQuery.isPending || logsQuery.isFetching}
           pagination={{
             current: logsQuery.data?.page ?? page,
-            onChange: next => setPage(next),
+            onChange: (nextPage, nextSize) => {
+              // 切换每页条数时回到第 1 页；antd 会同时触发 onChange 与 onShowSizeChange
+              if (nextSize !== undefined && nextSize !== (logsQuery.data?.size ?? size)) {
+                setSize(nextSize);
+                setPage(1);
+                return;
+              }
+              setPage(nextPage);
+            },
             onShowSizeChange: (_, nextSize) => {
               setSize(nextSize);
               setPage(1);

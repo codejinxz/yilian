@@ -9,8 +9,9 @@ import { request } from '@/service/http';
 
 import { getAccessToken, setAccessToken } from './token-store';
 
+/** 认证态：是否已完成首次认证初始化，以及当前内存中的 access token。 */
 export interface AuthState {
-  /** 是否已完成首轮认证初始化（拿到当前用户并建好菜单）。 */
+  /** 是否已完成首次认证初始化（拿到当前用户并建好菜单）。 */
   initialized: boolean;
   /** 内存中的 access token；空值表示未登录。 */
   token: string | null;
@@ -21,7 +22,10 @@ export const authAtom = atom<AuthState>({ initialized: false, token: getAccessTo
 let coldStartFailed = false;
 let coldStartRequest: Promise<boolean> | null = null;
 
-/** 同时写内存与认证 atom；登录成功、刷新成功与清态都走这里，界面据此重算登录态。 */
+/**
+ * 同时写内存与认证 atom；登录成功、刷新成功与清态都走这里，界面据此重算登录态。
+ * @param token 新的 access token；null 表示清空登录态
+ */
 export function applyAccessToken(token: string | null): void {
   setAccessToken(token);
   if (token) {
@@ -69,7 +73,11 @@ export async function restoreSession(): Promise<boolean> {
   return coldStartRequest;
 }
 
-/** access token 过期（40100）时换新一次；供直接走 fetch 的调用方使用。 */
+/**
+ * access token 过期（40100）时换新一次；供直接走 fetch 的调用方使用。
+ * @param error 请求抛出的错误，仅 40100 的 ApiError 会触发续签
+ * @returns 是否续签成功；非 40100 或续签失败返回 false
+ */
 export async function renewOnExpired(error: unknown): Promise<boolean> {
   return error instanceof ApiError && error.code === 40100 ? renewAccessToken() : false;
 }

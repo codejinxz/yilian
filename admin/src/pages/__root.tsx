@@ -6,7 +6,7 @@ import GlobalLoading from './loading';
 import NotFound from './not-found';
 
 interface RouteMatchWithStaticData {
-  /** Route metadata used by global document side effects. */
+  /** 全局文档副作用读取的路由元信息。 */
   staticData?: Router.Meta;
 }
 
@@ -49,7 +49,7 @@ export const Route = createRootRouteWithContext<Router.RouterContext>()({
     }
   },
   staticData: {
-    title: 'SkyrocAdmin'
+    title: '译练管理端'
   },
   errorComponent: ErrorPage,
   pendingComponent: GlobalLoading

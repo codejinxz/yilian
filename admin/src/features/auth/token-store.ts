@@ -4,12 +4,18 @@
  */
 let accessToken: string | null = null;
 
-/** 当前内存中的 access token；未登录为 null。 */
+/**
+ * 当前内存中的 access token。
+ * @returns access token；未登录为 null
+ */
 export function getAccessToken(): string | null {
   return accessToken;
 }
 
-/** 写入或清空内存中的 access token。 */
+/**
+ * 写入或清空内存中的 access token。
+ * @param token 新的 access token；null 表示清空
+ */
 export function setAccessToken(token: string | null): void {
   accessToken = token;
 }

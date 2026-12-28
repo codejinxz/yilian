@@ -6,7 +6,7 @@ import { menuCategoryKeys } from './features/menus/menu-category';
 import { localStg } from './utils/storage';
 
 // ============================================================================
-// Re-export antd UI helpers from admin-theme package
+// 从框架主题模块再导出 antd 提示与弹窗助手
 // （保持 auto-import 兼容，所有 showXxx 函数可继续作为全局变量使用）
 // ============================================================================
 export {
@@ -32,22 +32,26 @@ export {
 } from '@shell/theme';
 
 // ============================================================================
-// NProgress
+// NProgress 进度条
 // ============================================================================
 
 const nprogressHolder = { instance: null as NProgress | null };
 
+/**
+ * 注入全局 NProgress 实例，供路由切换时读取；未初始化时读取会抛错。
+ * @param nprogress 框架插件创建并配置好的 NProgress 实例
+ */
 export function initNProgress(nprogress: NProgress) {
   nprogressHolder.instance = nprogress;
 }
 
 // ============================================================================
-// Global Config
+// 全局配置
 // ============================================================================
 
 function createConfig() {
   return {
-    // ======System Config======
+    // ======系统配置======
     /** - 是否自动检测更新 */
     automaticallyDetectUpdate: true,
 
@@ -89,7 +93,7 @@ function createConfig() {
     },
 
     /// //////////////////////////////////////////////////////////////////////////////
-    // ======Theme Config======
+    // ======主题配置======
     /// //////////////////////////////////////////////////////////////////////////////
     /** - 默认主题配置 */
     get defaultThemeColor(): string {
@@ -100,7 +104,7 @@ function createConfig() {
     },
 
     /// //////////////////////////////////////////////////////////////////////////////
-    // ======Lang Config======
+    // ======语言配置======
     /// //////////////////////////////////////////////////////////////////////////////
     /** - 默认语言配置 */
     get defaultLang(): I18n.LangType {

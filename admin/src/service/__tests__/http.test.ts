@@ -48,12 +48,15 @@ describe('认证端点请求层', () => {
     expect(mock.calls[0]?.body).toEqual({ password: 'p', username: 'u' });
   });
 
-  it('[AC-2] 遇 40301：换新 CSRF 后把原请求重试一次', async () => {
+  it('[AC-2] 遇 40301：换新 CSRF 后把原请求重试一次并携带新令牌', async () => {
+    let logoutCalls = 0;
     mock.respondWith(call => {
       if (call.url.endsWith('/auth/csrf')) {
+        document.cookie = 'XSRF-TOKEN=fresh-csrf; Path=/';
         return envelopeResponse(200, { code: 0, data: { token: 'fresh-csrf' }, message: 'success' });
       }
-      return mock.calls.filter(item => item.url.endsWith('/auth/logout')).length === 1
+      logoutCalls += 1;
+      return logoutCalls === 1
         ? envelopeResponse(403, { code: 40301, data: null, message: 'CSRF 令牌无效' })
         : envelopeResponse(200, { code: 0, data: { id: 1 }, message: 'success' });
     });
@@ -62,8 +65,25 @@ describe('认证端点请求层', () => {
 
     expect(data).toEqual({ id: 1 });
     expect(mock.calls.map(call => call.url)).toEqual(['/api/auth/logout', '/api/auth/csrf', '/api/auth/logout']);
-    // 重试时请求层重新读取 Cookie：桩环境里 Cookie 仍是旧值，但 CSRF 已强制刷新过一次
-    expect(mock.calls[0]?.init.method).toBe('POST');
+    expect(headersOf(mock.calls[0]!.init)['x-xsrf-token']).toBe('csrf-cookie');
+    expect(headersOf(mock.calls[2]!.init)['x-xsrf-token']).toBe('fresh-csrf');
+  });
+
+  it('[AC-2] 连续 40301 只重试一次，随后抛出业务错误', async () => {
+    mock.respondWith(call => {
+      if (call.url.endsWith('/auth/csrf')) {
+        document.cookie = 'XSRF-TOKEN=fresh-csrf; Path=/';
+        return envelopeResponse(200, { code: 0, data: { token: 'fresh-csrf' }, message: 'success' });
+      }
+      return envelopeResponse(403, { code: 40301, data: null, message: 'CSRF 令牌无效' });
+    });
+
+    const error = await request('/auth/logout', { method: 'POST', schema: idSchema }).catch(reason => reason);
+
+    expect(error).toBeInstanceOf(ApiError);
+    expect(error.code).toBe(40301);
+    expect(mock.calls.filter(call => call.url.endsWith('/auth/logout'))).toHaveLength(2);
+    expect(mock.calls.filter(call => call.url.endsWith('/auth/csrf'))).toHaveLength(1);
   });
 
   it('[AC-2] 业务码非 0：抛 ApiError 并保留 code 与 data', async () => {

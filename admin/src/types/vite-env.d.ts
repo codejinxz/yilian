@@ -1,105 +1,54 @@
 /**
- * Namespace Env
- *
- * It is used to declare the type of the import.meta object
+ * Vite 环境变量与 import.meta 的类型声明。
+ * 管理端只使用静态路由（路由由本地文件生成），不读取后端下发的动态路由或动态首页。
  */
 declare namespace Env {
-  /** The router history mode */
+  /** 路由历史模式。 */
   type RouterHistoryMode = 'hash' | 'history' | 'memory';
 
   interface AppImportMetaEnv {
-    /** The description of the application */
+    /** 应用描述。 */
     readonly VITE_APP_DESC: string;
-    /** The title of the application */
+    /** 应用标题。 */
     readonly VITE_APP_TITLE: string;
-    /**
-     * The auth route mode
-     *
-     * - Static: the auth routes is generated in front-end
-     * - Dynamic: the auth routes is generated in back-end
-     */
+    /** 认证路由模式；管理端固定使用 static。 */
     readonly VITE_AUTH_ROUTE_MODE: 'dynamic' | 'static';
-    /** Whether to automatically detect updates after configuring application packaging */
+    /** 预留配置，当前未读取：版本更新检测在全局配置里固定开启。 */
     readonly VITE_AUTOMATICALLY_DETECT_UPDATE?: Common.YesOrNo;
-    /** The base url of the application */
+    /** 应用部署的基础路径。 */
     readonly VITE_BASE_URL: string;
 
-    /**
-     * Whether to enable the http proxy
-     *
-     * Only valid in the development environment
-     */
+    /** 是否启用开发态 HTTP 代理；仅在开发环境有效。 */
     readonly VITE_HTTP_PROXY?: Common.YesOrNo;
-    /**
-     * The prefix of the local icon
-     *
-     * This prefix is start with the icon prefix
-     */
+    /** 本地图标前缀，需以 icon- 开头。 */
     readonly VITE_ICON_LOCAL_PREFIX: 'icon-local';
-    /** The prefix of the iconify icon */
+    /** Iconify 图标前缀。 */
     readonly VITE_ICON_PREFIX: 'icon';
-    /**
-     * Iconify api provider url
-     *
-     * If the project is deployed in intranet, you can set the api provider url to the local iconify server
-     *
-     * @link https://docs.iconify.design/api/providers.html
-     */
+    /** Iconify API 提供方地址；内网部署时可指向本地 Iconify 服务。 */
     readonly VITE_ICONIFY_URL?: string;
-    /**
-     * Default menu icon if menu icon is not set
-     *
-     * Iconify icon name
-     */
+    /** 未单独设置菜单图标时使用的默认 Iconify 图标名。 */
     readonly VITE_MENU_ICON: string;
-        /** Show proxy url log in terminal */
+    /** 是否在终端打印代理地址日志。 */
     readonly VITE_PROXY_LOG?: Common.YesOrNo;
-    /**
-     * The home route key
-     *
-     * It only has effect when the auth route mode is static, if the route mode is dynamic, the home route key is
-     * defined in the back-end
-     */
+    /** 静态路由模式下的首页路径。 */
     readonly VITE_ROUTE_HOME: Router.RoutePath;
-    /** The router history mode */
+    /** 路由历史模式，未设置时由框架取默认值。 */
     readonly VITE_ROUTER_HISTORY_MODE?: RouterHistoryMode;
-    /** Backend service base url */
+    /** 后端服务基础路径；管理端使用同源 /api。 */
     readonly VITE_SERVICE_BASE_URL: string;
-    /**
-     * Token expired codes of backend service
-     *
-     * When the code is received, it will refresh the token and resend the request
-     *
-     * Use "," to separate multiple codes
-     */
+    /** 需要刷新 token 的业务码列表，多个用逗号分隔；收到后先续签再重发请求。 */
     readonly VITE_SERVICE_EXPIRED_TOKEN_CODES: string;
-    /**
-     * Logout codes of backend service
-     *
-     * When the code is received, the user will be logged out and redirected to login page
-     *
-     * Use "," to separate multiple codes
-     */
+    /** 需要登出的业务码列表，多个用逗号分隔；收到后登出并跳转登录页。 */
     readonly VITE_SERVICE_LOGOUT_CODES: string;
-    /**
-     * Modal logout codes of backend service
-     *
-     * When the code is received, the user will be logged out by displaying a modal
-     *
-     * Use "," to separate multiple codes
-     */
+    /** 需要弹窗确认后登出的业务码列表，多个用逗号分隔。 */
     readonly VITE_SERVICE_MODAL_LOGOUT_CODES: string;
-    /**
-     * Success code of backend service
-     *
-     * When the code is received, the request is successful
-     */
+    /** 成功响应的业务码。 */
     readonly VITE_SERVICE_SUCCESS_CODE: string;
-    /** Whether to build with sourcemap */
+    /** 是否生成 sourcemap。 */
     readonly VITE_SOURCE_MAP?: Common.YesOrNo;
-    /** When the route mode is static, the defined super role */
+    /** 静态路由模式下的超级管理员角色名。 */
     readonly VITE_STATIC_SUPER_ROLE: string;
-    /** Used to differentiate storage across different domains */
+    /** 浏览器存储键前缀，用于区分不同环境的本地数据。 */
     readonly VITE_STORAGE_PREFIX?: string;
   }
 

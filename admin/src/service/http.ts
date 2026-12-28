@@ -4,9 +4,10 @@ import { CSRF_HEADER, getCsrfToken } from '@/features/auth/csrf';
 import { getAccessToken } from '@/features/auth/token-store';
 import { ApiError, CSRF_INVALID_CODE, envelopeSchema, toApiError } from './api-error';
 
-/** 同源 API 根：开发态由 Vite 代理转发，生产态由反向代理转发（见 AGENTS §3.5）。 */
+/** 同源 API 根：开发态由 Vite 代理转发，生产态由反向代理转发同源 /api。 */
 export const API_BASE_URL = import.meta.env.VITE_SERVICE_BASE_URL;
 
+/** 查询参数值；undefined、null 与空串会被过滤，不进查询串。 */
 export type QueryParams = Record<string, string | number | boolean | null | undefined>;
 
 type Method = 'GET' | 'POST';
@@ -24,13 +25,18 @@ interface RequestSpec extends RequestOptions {
   retriedAfterCsrf: boolean;
 }
 
+/** 直接走 fetch 的请求选项：方法、信封 data 的校验 schema，以及可选的请求体、查询参数与中止信号。 */
 export interface AuthRequestOptions<T> extends RequestOptions {
   method: Method;
   /** 对信封 data 的运行时校验。 */
   schema: z.ZodType<T>;
 }
 
-/** 把对象转成查询串；undefined、null 与空串不出现在查询串里，避免后端收到空筛选。 */
+/**
+ * 把对象转成查询串；undefined、null 与空串不出现在查询串里，避免后端收到空筛选。
+ * @param params 待序列化的查询参数
+ * @returns 以 ? 开头的查询串；没有有效参数时返回空串
+ */
 export function toSearchParams(params: QueryParams): string {
   const entries = Object.entries(params).filter(([, value]) => value !== undefined && value !== null && value !== '');
   const search = new URLSearchParams();
@@ -49,6 +55,7 @@ export function toSearchParams(params: QueryParams): string {
  * @param options 请求方法、data 校验 schema、请求体、查询参数与中止信号；非 GET 请求自动携带 CSRF
  * @returns 校验后的 data
  * @throws ApiError HTTP 失败、业务码非 0 或信封不可解析
+ * @throws ZodError 信封 data 不符合 schema
  */
 export async function request<T>(path: string, options: AuthRequestOptions<T>): Promise<T> {
   const spec: RequestSpec = { ...options, path, retriedAfterCsrf: false };

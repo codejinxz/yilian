@@ -6,12 +6,12 @@ import { describe, expect, it } from 'vitest';
 const ADMIN_ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..', '..');
 const SRC = join(ADMIN_ROOT, 'src');
 
-/** 递归收集 src 下的一方源码与样式文件；不含 vendored 的 src/framework，也不含测试自身（测试会列举被禁止的字面量）。 */
 /** 不参与扫描的目录：vendored 框架、测试基础设施与用例自身。 */
 function isSkippedDirectory(path: string) {
   return path === join(SRC, 'framework') || path === join(SRC, 'test') || basename(path) === '__tests__';
 }
 
+/** 递归收集 src 下的一方源码与样式文件；不含 vendored 的 src/framework，也不含测试自身（测试会列举被禁止的字面量）。 */
 function firstPartySourceFiles(dir: string, acc: string[] = []): string[] {
   for (const entry of readdirSync(dir)) {
     const path = join(dir, entry);
@@ -34,11 +34,13 @@ describe('管理端结构守卫', () => {
     };
     const deps = { ...pkg.dependencies, ...pkg.devDependencies };
     expect(Object.keys(deps).length).toBeGreaterThan(20);
-    for (const name of ['tailwindcss', '@tailwindcss/vite', 'class-variance-authority', '@radix-ui/react-slot']) {
-      expect(deps).not.toHaveProperty(name);
-    }
+    // 学员端专有的 Tailwind / shadcn 生态不得成为管理端直接依赖
+    expect(Object.keys(deps).filter(name => /tailwind|shadcn|radix|class-variance-authority/iu.test(name))).toEqual([]);
 
-    const offenders = firstPartySourceFiles(SRC)
+    // 哨兵：扫描必须真的覆盖到一方源码，避免目录路径写错时空集通过
+    const sources = firstPartySourceFiles(SRC);
+    expect(sources.length).toBeGreaterThan(50);
+    const offenders = sources
       .map(file => ({ file, text: readFileSync(file, 'utf8') }))
       .filter(({ text }) => /from\s+['"][^'"]*\/web\/src|import\(['"][^'"]*\/web\/src|from\s+['"]\.\.\/\.\.\/web\//u.test(text))
       .map(({ file }) => relative(ADMIN_ROOT, file));
@@ -46,10 +48,12 @@ describe('管理端结构守卫', () => {
   });
 
   it('[AC-1] access token 不落浏览器持久存储：源码里没有把 token / refreshToken 写入 localStorage、sessionStorage 或 storage 助手', () => {
-    const offenders = firstPartySourceFiles(SRC)
+    const sources = firstPartySourceFiles(SRC);
+    expect(sources.length).toBeGreaterThan(50);
+    const offenders = sources
       .map(file => ({ file, text: readFileSync(file, 'utf8') }))
       .filter(({ text }) =>
-        /(localStg|localStorage|sessionStorage)\.(set|setItem)\(\s*['"](token|refreshToken|accessToken)['"]/u.test(text)
+        /(localStg|localStorage|sessionStorage)\.(set|setItem)\([^)]*token/iu.test(text)
       )
       .map(({ file }) => relative(ADMIN_ROOT, file));
     expect(offenders).toEqual([]);
@@ -60,6 +64,9 @@ describe('管理端结构守卫', () => {
     expect(files).not.toContain('apifox');
     expect(files).not.toContain('mock.apifox');
     expect(files).not.toContain('VITE_OTHER_SERVICE_BASE_URL');
+    for (const envFile of ['.env', '.env.test', '.env.prod']) {
+      expect(readFileSync(join(ADMIN_ROOT, envFile), 'utf8')).not.toContain('apifox');
+    }
     for (const legacy of [
       'pages/(auth)/login/code-login.tsx',
       'pages/(auth)/login/register.tsx',

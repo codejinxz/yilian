@@ -26,7 +26,10 @@ function applyMessageOverrides(lang: I18n.LangType) {
   i18n.addResourceBundle(lang, 'translation', messageOverrides[lang] ?? {}, true, true);
 }
 
-/** 初始化 i18n：语言、回退与存储沿用全局配置，再叠加应用层文案覆盖。 */
+/**
+ * 初始化 i18n：语言、回退与存储沿用全局配置，再叠加应用层文案覆盖。
+ * @param options 语言初始化选项，可覆盖默认语言与语言切换回调
+ */
 export async function setupI18n(options: LocaleSetupOptions<I18n.LangType> = {}) {
   const { onLocaleChange, ...rest } = options;
 

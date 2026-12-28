@@ -5,10 +5,10 @@ import type { MessageInstance } from 'antd/es/message/interface';
 export {};
 
 declare global {
-  /** Whether current runtime is development mode */
+  /** 当前运行时是否为开发环境。 */
   export const __DEV__: boolean;
 
-  /** Build time of the project */
+  /** 项目构建时间。 */
   export const BUILD_TIME: string;
 
   interface Window {

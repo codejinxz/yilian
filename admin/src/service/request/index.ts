@@ -35,7 +35,11 @@ function readBackendCode(error: unknown): number {
   return typeof code === 'number' ? code : Number(code);
 }
 
-/** 业务接口的统一请求实例：同源 /api、带 Cookie、自动附带 Bearer 与 CSRF、40100 自动续签重试。 */
+/**
+ * 业务接口的统一请求实例：同源 /api、带 Cookie、自动附带 Bearer 与 CSRF、40100 自动续签重试。
+ * @param config 请求配置：路径、方法、查询参数、请求体与可选响应 schema
+ * @returns 响应信封解出的 data（按 schema 校验后）；业务失败抛 ApiError，schema 不符抛 ZodError
+ */
 export const request = createAppRequest({
   adapter: antdAdapter,
   axiosConfig: {

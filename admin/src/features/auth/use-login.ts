@@ -6,7 +6,10 @@ import { type LoginRequest, type LoginTotpRequest, fetchLogin, fetchLoginTotp } 
 import { applyAccessToken } from './auth-state';
 import { useAuth } from './use-auth';
 
-/** 登录流程：密码步 → （后端要求时）两步验证 → 初始化认证信息并跳回来源页。 */
+/**
+ * 登录流程：密码步 → （后端要求时）两步验证 → 初始化认证信息并跳回来源页。
+ * @returns 密码登录与两步验证操作函数，以及提交进行中的标记
+ */
 export function useLogin() {
   const [loading, setLoading] = useState(false);
 
@@ -36,6 +39,8 @@ export function useLogin() {
   /**
    * 账号密码登录。
    * @throws ApiError 凭据或验证码错误、限流等，message 可直接展示；40305 表示需要两步验证，data 为 challengeToken
+   * @throws ZodError 请求参数不符合 schema
+   * @throws Error 登录成功但无法读取当前用户
    */
   async function login(params: LoginRequest) {
     if (loading) return;

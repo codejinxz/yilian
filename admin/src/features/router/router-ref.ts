@@ -8,12 +8,18 @@ import type { RouterConfig } from './index';
  */
 let routerRef: RouterConfig | null = null;
 
-/** 在 router 创建完成后注册实例（由 ./index 调用）。 */
+/**
+ * 在 router 创建完成后注册实例（由 ./index 调用）。
+ * @param router 创建完成的路由实例
+ */
 export function setRouter(router: RouterConfig) {
   routerRef = router;
 }
 
-/** 运行时获取 router 实例，未初始化时抛错以便尽早发现问题。 */
+/**
+ * 运行时获取 router 实例，未初始化时抛错以便尽早发现问题。
+ * @returns 当前路由实例
+ */
 export function getRouter(): RouterConfig {
   if (!routerRef) {
     throw new Error('[router-ref] router 尚未初始化，请确认在使用前已加载 @/features/router');

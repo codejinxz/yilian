@@ -73,7 +73,7 @@ Zod schema 在 `src/service/api/` 内独立维护（不从 `web/src` 引用）�
 - 删除：演示账号与 `code-login` / `register` / `reset-pwd` 页、localStorage 持久化 token、apifox mock 地址与硬编码令牌、动态路由拉取、演示首页。
 - 主题：默认主色改为朱红 `#b23a2e`、布局底色纸色 `#f6f2e9`、正文墨色 `#1c1b18`，正文使用衬线字体栈，等宽内容使用等宽栈（与学员端同一套视觉语言）。
 - `@tanstack/react-router` 与其 devtools 钉为 `1.140.0`：模板发布时的受测版本；浮动范围解析到 1.172 时 `src/framework/layouts/modules/AdminContent.tsx` 会报 `__store` 类型错误。
-- 新增测试链（模板没有）：vitest、jsdom、Testing Library、`@vitejs/plugin-react`，版本与学员端 `web/` 对齐。
+- 新增测试链（模板没有）：vitest、jsdom、Testing Library、`@vitejs/plugin-react`；Testing Library 与学员端同版本，vitest 5 / jsdom 31 / `@vitejs/plugin-react` 6 随管理端的 Vite 8 / TypeScript 7 选用更高主版本。
 - 去掉模板里与本项目无关的工程脚本及其依赖（`@skyroc/scripts` 的 `sa` 命令、未被 oxlint 引用的 eslint 插件与 `@unocss/eslint-config`）。
 
 ## 明确不做

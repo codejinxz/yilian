@@ -18,7 +18,7 @@ export const SERIF_FONT_STACK =
 
 /** 等宽字体栈：ID、IP、时间戳等需要逐字符对齐的内容使用。 */
 export const MONO_FONT_STACK =
-  '"JetBrains Mono", ui-monospace, SFMono-Regular", Consolas, "Noto Sans Mono CJK SC", monospace';
+  '"JetBrains Mono", ui-monospace, SFMono-Regular, Consolas, "Noto Sans Mono CJK SC", monospace';
 
 /** 墨色、纸色的 `rgb()` 形态：主题令牌里用这种写法，便于框架按 alpha 派生透明层。 */
 const lightTokens = {
@@ -48,6 +48,3 @@ export const themeOverrides = defineThemeOverrides({
   otherColor: { ...defaultThemeSettings.otherColor },
   tokens: { light: lightTokens, dark: darkTokens }
 });
-
-/** 应用默认主题（开发环境的生效值），供界面文案与守卫用例读取。 */
-export const defaultPaperTheme = defaultThemeSettings;

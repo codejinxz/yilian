@@ -4,6 +4,7 @@ import type { MakeRouteMatchUnion, ParsedLocation } from '@tanstack/react-router
 
 import { restoreSession } from '@/features/auth/auth-state';
 
+/** 管理员路由守卫的上下文：路由上下文、当前地址、匹配结果与预加载标记。 */
 export interface AdminRouteGuardOptions {
   context: Router.RouterContext;
   location: ParsedLocation;
@@ -91,6 +92,11 @@ async function guardResolvedUserInfo(options: AdminRouteGuardOptions, userInfo: 
   }
 }
 
+/**
+ * 管理员路由守卫：未登录先尝试恢复会话，再解析用户并校验管理员角色。
+ * @param options 路由守卫上下文
+ * @throws redirect 未登录或角色无权限时跳转登录页 / 403
+ */
 export async function guardAdminRoute(options: AdminRouteGuardOptions) {
   const { context, location } = options;
 

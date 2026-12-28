@@ -48,8 +48,8 @@ const failedRow: AuditLog = {
   targetType: null
 };
 
-/** 系统触发的审计行：角色快照是 SYSTEM、操作者 id 为空、id 以数字返回（实测抓到的真实形状）。 */
-const systemRow: AuditLog = {
+/** 系统触发的审计行：角色快照 SYSTEM、actorId 为空；服务端 id 为数字，经 idSchema 归一为字符串。 */
+const systemRow = {
   action: 'LOGIN',
   actorId: null,
   actorName: 'unknown',
@@ -57,13 +57,13 @@ const systemRow: AuditLog = {
   clientIp: '0:0:0:0:0:0:0:1',
   createdAt: '2026-12-27T15:40:21.502279Z',
   durationMs: 150,
-  id: '1053',
+  id: 1053,
   module: 'account',
   outcome: 'SUCCESS',
   reason: null,
   targetId: null,
   targetType: null
-};
+} as unknown as AuditLog;
 
 function renderPage() {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
@@ -104,6 +104,8 @@ describe('操作日志页', () => {
     expect(screen.getByText('失败')).toBeInTheDocument();
     expect(screen.getByText('12 ms')).toBeInTheDocument();
     expect(screen.getByText('共 2 条')).toBeInTheDocument();
+    // 失败行的可空字段（IP/对象/原因/耗时）渲染为占位符
+    expect(screen.getAllByText('—')).toHaveLength(4);
     // 时间按浏览器本地时区展示（UTC 05:30 换算到本地）
     expect(screen.getByText(/2026-12-27 \d{2}:30:00/)).toBeInTheDocument();
     expect(lastParams().url).toBe('/admin/audit-logs');
@@ -189,6 +191,33 @@ describe('操作日志页', () => {
     expect(screen.getByText('USER_DISABLE')).toBeInTheDocument();
   });
 
+  it('[AC-3] 改页大小：回到第 1 页并按新 size 请求', async () => {
+    mockedRequest.mockImplementation(async config => {
+      const { page, size } = config.params as { page: number; size: number };
+      return pageOf([sampleRow], { hasNext: page < 3, page, size, total: 60, totalPages: 3 });
+    });
+    renderPage();
+    await screen.findByText('USER_DISABLE');
+
+    fireEvent.click(screen.getByTitle('2'));
+    await waitFor(() => {
+      expect(lastParams().params).toEqual({ page: 2, size: 20 });
+    });
+
+    fireEvent.mouseDown(
+      await waitFor(() => {
+        const combo = document.querySelector('.ant-pagination-options input[role="combobox"]');
+        if (!combo) throw new Error('页大小选择器尚未渲染');
+        return combo;
+      })
+    );
+    fireEvent.click(await screen.findByText(/^10\s*(?:\/\s*page|条\/页)$/u, { selector: '.ant-select-item-option-content' }));
+
+    await waitFor(() => {
+      expect(lastParams().params).toEqual({ page: 1, size: 10 });
+    });
+  });
+
   it('[AC-3] 系统触发的审计行（角色快照 SYSTEM、无操作者 id、数字 id）能通过契约校验并渲染', async () => {
     mockedRequest.mockResolvedValue(pageOf([systemRow]));
     renderPage();
@@ -229,14 +258,21 @@ describe('操作日志页', () => {
   });
 
   it('[AC-3] fetchAuditLogs 把参数原样交给请求层，并按契约校验响应', async () => {
-    mockedRequest.mockResolvedValueOnce(pageOf([sampleRow]) as unknown as Awaited<ReturnType<typeof request>>);
+    mockedRequest.mockResolvedValueOnce(pageOf([{ ...sampleRow, id: 1053 } as unknown as AuditLog]) as unknown as Awaited<ReturnType<typeof request>>);
 
     const page = await fetchAuditLogs({ from: '2026-12-01', keyword: 'login', module: 'admin', page: 1, size: 20, to: '2026-12-27' });
 
-    expect(page.items[0]?.id).toBe('100');
+    // 数字 id 经契约校验归一为字符串
+    expect(page.items[0]?.id).toBe('1053');
     expect(mockedRequest.mock.calls[0]?.[0]).toMatchObject({
       params: { from: '2026-12-01', keyword: 'login', module: 'admin', page: 1, size: 20, to: '2026-12-27' },
       url: '/admin/audit-logs'
     });
+  });
+
+  it('[AC-3] fetchAuditLogs 拒绝不符合契约的响应', async () => {
+    mockedRequest.mockResolvedValueOnce({ items: [{ id: '1' }], page: 1 } as unknown as Awaited<ReturnType<typeof request>>);
+
+    await expect(fetchAuditLogs({ page: 1, size: 20 })).rejects.toThrow();
   });
 });

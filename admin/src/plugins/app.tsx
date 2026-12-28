@@ -1,17 +1,20 @@
 import type { SetupAppVersionNotificationOptions } from '@shell/runtime';
 
 import { destroyNotification, globalConfig, showNotification } from '@/config';
-import { router } from '@/features/router';
 
 import { $t } from '../locales';
 
 const UPDATE_NOTIFICATION_KEY = 'update-notification';
 
-/** 用户确认更新后重载当前路由，让浏览器拿到新版本的资源。 */
+/** 用户确认更新后整页重载，让浏览器重新请求 HTML 与带新哈希的资源。 */
 const reloadCurrentRoute = () => {
-  router.navigate({ to: '.' });
+  window.location.reload();
 };
 
+/**
+ * 版本更新通知插件的配置：生产构建启用检测，用户确认后整页重载以获取新资源。
+ * @returns 版本更新通知插件选项
+ */
 export function createAdminAppVersionNotificationPluginOptions(): SetupAppVersionNotificationOptions {
   return {
     baseUrl: import.meta.env.VITE_BASE_URL || '/',

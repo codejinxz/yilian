@@ -31,6 +31,11 @@ describe('稿纸与朱笔主题', () => {
     expect(SERIF_FONT_STACK.trim().endsWith('serif')).toBe(true);
     expect(MONO_FONT_STACK).toContain('JetBrains Mono');
     expect(MONO_FONT_STACK.trim().endsWith('monospace')).toBe(true);
+    expect(MONO_FONT_STACK).toContain('ui-monospace, SFMono-Regular, Consolas');
+    // 字体栈里带空格的字体名必须成对加引号，引号数应为偶数
+    for (const stack of [SERIF_FONT_STACK, MONO_FONT_STACK]) {
+      expect((stack.match(/"/g) ?? []).length % 2).toBe(0);
+    }
     expect(antdProvider).toContain('fontFamily: SERIF_FONT_STACK');
     expect(antdProvider).toContain('fontFamilyCode: MONO_FONT_STACK');
   });

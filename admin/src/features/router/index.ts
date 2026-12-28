@@ -39,6 +39,7 @@ export const router = createRouter({
   scrollRestoration: true
 });
 
+/** 管理端路由实例的类型，供 router-ref 与类型注册复用。 */
 export type RouterConfig = typeof router;
 
 setRouter(router);

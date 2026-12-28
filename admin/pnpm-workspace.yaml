@@ -2,4 +2,8 @@ allowBuilds:
   '@parcel/watcher': true
   esbuild: true
   unrs-resolver: true
+# 本机受限环境的 pnpm 12 原生二进制无法硬链接：用复制导入与扁平布局保证
+# `pnpm install --frozen-lockfile` 在 Windows 沙箱也能稳定完成；正常环境同样适用
+nodeLinker: hoisted
+packageImportMethod: copy
 verifyDepsBeforeRun: false
