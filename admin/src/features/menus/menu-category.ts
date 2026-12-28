@@ -10,7 +10,7 @@ export const menuCategories = {
 
 type MenuCategories = typeof menuCategories;
 
-/** 菜单分类键，作为菜单项的 category 值。 */
+/** 菜单分类键，作为菜单分类映射的键（categoryKey）。 */
 export type MenuCategoryKey = keyof MenuCategories;
 
 export const menuCategoryKeys = Object.keys(menuCategories) as MenuCategoryKey[];

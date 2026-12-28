@@ -24,7 +24,7 @@ export function envelopeResponse(status: number, envelope: { code: number; data?
   });
 }
 
-/** 把 RequestInfo / Headers 还原成小写键的对象，便于断言请求头。 */
+/** 把 RequestInit.headers（Headers 实例或普通键值对象）规范成小写键的对象，便于断言请求头。 */
 export function headersOf(init: RequestInit): Record<string, string> {
   const source = init.headers;
   const entries = source instanceof Headers ? [...source.entries()] : Object.entries(source ?? {});

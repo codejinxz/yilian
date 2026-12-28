@@ -24,7 +24,7 @@ const adminNProgressPluginOptions = {
 
 /**
  * 注册管理端运行时插件：dayjs、版本更新通知、离线图标与 NProgress。
- * @returns 插件清理函数，应用卸载时调用
+ * @returns 插件清理函数；当前启动入口未保存该返回值，需要卸载清理时由宿主显式调用
  */
 export function setupAdminPlugins() {
   return setupAdminRuntimePlugins({

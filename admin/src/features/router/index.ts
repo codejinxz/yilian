@@ -7,14 +7,7 @@ import { queryClient } from '@/service/queryClient';
 import { setRouter } from './router-ref';
 import { routeTree } from './routeTree.gen';
 
-/**
- * - 路由配置
- * - 使用的是 TanStack Router 的 约定式路由配置方法 无需手动配置路由
- * - 路由配置文件为 src/features/router/routeTree.gen.ts
- * - 路由约定式 [详情见](https://tanstack.com/router/latest/docs/framework/react/routing/routing-concepts)
- * - https://tanstack.com/router/latest/docs/framework/react/routing/file-based-routing
- * - https://tanstack.com/router/latest/docs/framework/react/routing/file-naming-conventions
- */
+/** 管理端路由实例；路由树由 `routeTree.gen.ts` 约定生成（见 TanStack Router 文件式路由）。 */
 export const router = createRouter({
   context: {
     initAuth: () => Promise.resolve(null),

@@ -32,19 +32,19 @@ declare namespace Env {
     readonly VITE_PROXY_LOG?: Common.YesOrNo;
     /** 静态路由模式下的首页路径。 */
     readonly VITE_ROUTE_HOME: Router.RoutePath;
-    /** 路由历史模式，未设置时由框架取默认值。 */
+    /** 路由历史模式；预留配置，当前未读取。 */
     readonly VITE_ROUTER_HISTORY_MODE?: RouterHistoryMode;
     /** 后端服务基础路径；管理端使用同源 /api。 */
     readonly VITE_SERVICE_BASE_URL: string;
-    /** 需要刷新 token 的业务码列表，多个用逗号分隔；收到后先续签再重发请求。 */
+    /** 需要刷新 token 的业务码列表；预留配置，当前未读取（请求层固定 40100）。 */
     readonly VITE_SERVICE_EXPIRED_TOKEN_CODES: string;
-    /** 需要登出的业务码列表，多个用逗号分隔；收到后登出并跳转登录页。 */
+    /** 需要登出的业务码列表；预留配置，当前未读取（请求层未启用业务码登出）。 */
     readonly VITE_SERVICE_LOGOUT_CODES: string;
-    /** 需要弹窗确认后登出的业务码列表，多个用逗号分隔。 */
+    /** 需要弹窗确认后登出的业务码列表；预留配置，当前未读取。 */
     readonly VITE_SERVICE_MODAL_LOGOUT_CODES: string;
-    /** 成功响应的业务码。 */
+    /** 成功响应的业务码；预留配置，当前未读取（请求层固定 0）。 */
     readonly VITE_SERVICE_SUCCESS_CODE: string;
-    /** 是否生成 sourcemap。 */
+    /** 是否生成 sourcemap；预留配置，当前未读取。 */
     readonly VITE_SOURCE_MAP?: Common.YesOrNo;
     /** 静态路由模式下的超级管理员角色名。 */
     readonly VITE_STATIC_SUPER_ROLE: string;

@@ -20,7 +20,7 @@ import { AUTH_URLS } from './urls';
 
 /**
  * 图形验证码挑战；验证码图片以 base64 返回，由页面拼 data URL 展示。
- * @param signal 中止信号，页面卸载或重复请求时取消旧请求
+ * @param signal 可选中止信号，透传给底层 fetch；当前调用方未传入
  * @returns 验证码 id、是否启用校验与图片 base64
  */
 export function fetchCaptchaChallenge(signal?: AbortSignal): Promise<CaptchaChallenge> {
