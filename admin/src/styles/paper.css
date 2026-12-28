@@ -1,0 +1,29 @@
+/*
+ * 「稿纸与朱笔」的页面级字体：正文使用衬线字体栈，等宽内容使用等宽栈。
+ * 只声明字体与纸色底，不动布局；组件内部字号与间距由 Ant Design 令牌负责。
+ */
+html,
+body {
+  font-family:
+    'Newsreader',
+    'Iowan Old Style',
+    'Source Serif 4',
+    Georgia,
+    'Songti SC',
+    'Noto Serif CJK SC',
+    'Noto Serif SC',
+    serif;
+}
+
+code,
+kbd,
+pre,
+.font-mono {
+  font-family:
+    'JetBrains Mono',
+    ui-monospace,
+    SFMono-Regular,
+    Consolas,
+    'Noto Sans Mono CJK SC',
+    monospace;
+}

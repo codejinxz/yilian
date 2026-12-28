@@ -1,0 +1,38 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="UTF-8" />
+    <link
+      href="/favicon.svg"
+      rel="icon"
+      type="image/svg+xml"
+    />
+    <meta
+      content="width=device-width, initial-scale=1.0"
+      name="viewport"
+    />
+    <title>%VITE_APP_TITLE%</title>
+    <meta
+      content="%VITE_APP_DESC%"
+      name="description"
+    />
+    <!-- 字体与学员端同源（Google Fonts）：Newsreader 与 Noto Serif SC 承载衬线正文，JetBrains Mono 承载等宽内容；
+         加载不到时回退到 Georgia / 宋体 / 系统等宽字体，不影响使用。 -->
+    <link
+      href="https://fonts.gstatic.com"
+      rel="preconnect"
+      crossorigin
+    />
+    <link
+      href="https://fonts.googleapis.com/css2?family=Newsreader:opsz,wght@6..72,400;6..72,500&family=JetBrains+Mono:wght@400;500&family=Noto+Serif+SC:wght@400;500&display=swap"
+      rel="stylesheet"
+    />
+  </head>
+  <body>
+    <div id="app"></div>
+    <script
+      src="/src/main.tsx"
+      type="module"
+    ></script>
+  </body>
+</html>

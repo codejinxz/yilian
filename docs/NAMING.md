@@ -163,6 +163,8 @@ Java 25 用法：
 | 可见性 | `"private": true` |
 | 构建 | Vite + React + TypeScript |
 
+**管理端**：独立应用 `admin/`（包名 `@yilian/admin`，`private`），使用 Skyroc Admin 精简模板作为 UI / 工程骨架；不 import `web/src`，认证与接口契约沿用后端现有实现（见 `admin/README.md`）。
+
 ## 命名规则
 
 - Java 包名全小写，不用下划线、连字符、大写。

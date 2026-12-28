@@ -104,6 +104,10 @@ htmlcov/
 # ---------------------------------------------------------------------------
 .env
 .env.*
+# admin/ 的 .env 文件只放非密钥的 Vite 构建配置（接口根、路由、存储前缀），随模板入库
+!admin/.env
+!admin/.env.test
+!admin/.env.prod
 *.pem
 *.key
 credentials.*

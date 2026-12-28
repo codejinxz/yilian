@@ -1,0 +1,86 @@
+import { existsSync, readFileSync, readdirSync, statSync } from 'node:fs';
+import { basename, dirname, join, relative, resolve } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { describe, expect, it } from 'vitest';
+
+const ADMIN_ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..', '..');
+const SRC = join(ADMIN_ROOT, 'src');
+
+/** 递归收集 src 下的一方源码与样式文件；不含 vendored 的 src/framework，也不含测试自身（测试会列举被禁止的字面量）。 */
+/** 不参与扫描的目录：vendored 框架、测试基础设施与用例自身。 */
+function isSkippedDirectory(path: string) {
+  return path === join(SRC, 'framework') || path === join(SRC, 'test') || basename(path) === '__tests__';
+}
+
+function firstPartySourceFiles(dir: string, acc: string[] = []): string[] {
+  for (const entry of readdirSync(dir)) {
+    const path = join(dir, entry);
+    if (statSync(path).isDirectory()) {
+      if (!isSkippedDirectory(path)) {
+        firstPartySourceFiles(path, acc);
+      }
+    } else if (/\.(ts|tsx|css|scss)$/u.test(entry)) {
+      acc.push(path);
+    }
+  }
+  return acc;
+}
+
+describe('管理端结构守卫', () => {
+  it('[AC-1] 不依赖学员端：源码不 import web/src，package.json 不含学员端专有的 Tailwind / shadcn 依赖', () => {
+    const pkg = JSON.parse(readFileSync(join(ADMIN_ROOT, 'package.json'), 'utf8')) as {
+      dependencies?: Record<string, string>;
+      devDependencies?: Record<string, string>;
+    };
+    const deps = { ...pkg.dependencies, ...pkg.devDependencies };
+    expect(Object.keys(deps).length).toBeGreaterThan(20);
+    for (const name of ['tailwindcss', '@tailwindcss/vite', 'class-variance-authority', '@radix-ui/react-slot']) {
+      expect(deps).not.toHaveProperty(name);
+    }
+
+    const offenders = firstPartySourceFiles(SRC)
+      .map(file => ({ file, text: readFileSync(file, 'utf8') }))
+      .filter(({ text }) => /from\s+['"][^'"]*\/web\/src|import\(['"][^'"]*\/web\/src|from\s+['"]\.\.\/\.\.\/web\//u.test(text))
+      .map(({ file }) => relative(ADMIN_ROOT, file));
+    expect(offenders).toEqual([]);
+  });
+
+  it('[AC-1] access token 不落浏览器持久存储：源码里没有把 token / refreshToken 写入 localStorage、sessionStorage 或 storage 助手', () => {
+    const offenders = firstPartySourceFiles(SRC)
+      .map(file => ({ file, text: readFileSync(file, 'utf8') }))
+      .filter(({ text }) =>
+        /(localStg|localStorage|sessionStorage)\.(set|setItem)\(\s*['"](token|refreshToken|accessToken)['"]/u.test(text)
+      )
+      .map(({ file }) => relative(ADMIN_ROOT, file));
+    expect(offenders).toEqual([]);
+  });
+
+  it('[AC-1] 模板演示遗留已清除：mock 地址与令牌、演示页、演示账号、动态路由拉取', () => {
+    const files = firstPartySourceFiles(SRC).map(file => readFileSync(file, 'utf8')).join('\n');
+    expect(files).not.toContain('apifox');
+    expect(files).not.toContain('mock.apifox');
+    expect(files).not.toContain('VITE_OTHER_SERVICE_BASE_URL');
+    for (const legacy of [
+      'pages/(auth)/login/code-login.tsx',
+      'pages/(auth)/login/register.tsx',
+      'pages/(auth)/login/reset-pwd.tsx',
+      'pages/(admin)/home',
+      'service/api/route',
+      'features/menus/dynamic-routes.ts',
+      'utils/service.ts'
+    ]) {
+      expect(existsSync(join(SRC, legacy))).toBe(false);
+    }
+    // 模板登录页写死的演示账号与口令
+    expect(files).not.toMatch(/userName:\s*['"](Soybean|Super|Admin|User)['"]/u);
+    expect(files).not.toContain("'123456'");
+  });
+
+  it('[AC-1] 登录相关页面走真实后端端点：验证码、登录、两步验证、刷新、登出、当前用户', () => {
+    const urls = readFileSync(join(SRC, 'service', 'api', 'auth', 'urls.ts'), 'utf8');
+    for (const path of ['/auth/captcha-image', '/auth/login/totp', '/auth/login', '/auth/refresh', '/auth/logout', '/auth/me']) {
+      expect(urls).toContain(path);
+    }
+    expect(readFileSync(join(SRC, 'service', 'api', 'audit-logs', 'urls.ts'), 'utf8')).toContain('/admin/audit-logs');
+  });
+});
