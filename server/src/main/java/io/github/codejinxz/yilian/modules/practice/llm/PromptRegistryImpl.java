@@ -13,9 +13,9 @@ import org.springframework.stereotype.Service;
  * Prompt 注册表实现：L1 Caffeine 缓存装配（BankMetadataCache 同款三防护）。
  *
  * <p>穿透=无 ACTIVE 行缓存 {@link PromptRegistry.Absent} 负条目； 击穿={@code @Cacheable(sync = true)}
- * 同键并发重建互斥； 雪崩=CacheConfig 的 ±10% TTL 抖动。如实说明：负条目与正条目共用 CacheConfig 同一 10 分钟 TTL，没有独立「短 TTL」——手工补插
- * ACTIVE 行最长延迟 10 分钟生效（或调 {@link #evictAll()} 立即失效）。L2 Redis 不接入：prompt 版本是低频读、进程内命中率即够，
- * 注册表读失败由调用方回退代码常量兜底（本方法对缺行返回 Absent 而不是抛异常， 主链路不阻塞）。
+ * 同键并发重建互斥； 雪崩=CacheConfig 的 ±10% TTL 抖动。负条目与正条目共用 CacheConfig 过期策略，按值类型分别取 60s / 10 分钟基准 TTL
+ * （抖动后正条目最长约 11 分钟）；手工补插 ACTIVE 行最长约 11 分钟生效（或调 {@link #evictAll()} 立即失效）。L2 Redis 不接入：prompt
+ * 版本是低频读、进程内命中率即够， 注册表读失败由调用方回退代码常量兜底（本方法对缺行返回 Absent 而不是抛异常， 主链路不阻塞）。
  */
 @Service
 public class PromptRegistryImpl implements PromptRegistry {
@@ -42,10 +42,7 @@ public class PromptRegistryImpl implements PromptRegistry {
                 .orElseGet(Absent::new);
     }
 
-    /**
-     * 清空 prompt 缓存（写后失效入口）。预留 API：prompt_versions 版本流转走手工 SQL，应用内暂无写路径，本方法供
-     * 管理端写路径调用；现在调用无害，缺行由调用方常量兜底。
-     */
+    /** 清空 prompt 缓存（写后失效入口）：管理端登记/激活版本落库后调用，保证下次读取即时生效。 */
     @Override
     public void evictAll() {
         Cache cache = cacheManager.getCache(CacheConfig.CACHE_PROMPT_VERSION);

@@ -86,7 +86,7 @@ public class OperationLogAspect {
     }
 
     /**
-     * 进入/离开方法时抓取真实操作者；复用审计覆盖值载体，避免再建一个 DTO。
+     * 进入/离开方法时抓取真实操作者。
      *
      * @return 操作者 id/用户名/角色；未认证时返回 null
      */

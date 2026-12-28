@@ -12,7 +12,7 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
 /**
- * 管理端用户练习记录端点（/api/admin/users/{userId}/attempts，API §8.19）。
+ * 管理端用户练习记录端点（/api/admin/users/{userId}/attempts）。
  *
  * <p>纯读端点不标 {@code @OperationLog}（读接口默认不落审计）；抽屉里的逐条原文查看 经查看原文端点单独必填原因并落审计。与用户管理的
  * AdminUserController 同基路径分属两个控制器：本类只挂练习域的 GET 子路径。

@@ -32,7 +32,7 @@ import java.time.LocalDate;
 import java.util.List;
 
 /**
- * 统计接口（API §7）的 MVC 切片测试：真实 {@link SecurityConfig} 验证 USER 鉴权边界与统一信封， 聚合口径由 {@code
+ * 统计接口的 MVC 切片测试：真实 {@link SecurityConfig} 验证 USER 鉴权边界与统一信封， 聚合口径由 {@code
  * AnalyticsIntegrationTest} 负责，此处只锁 HTTP 层契约。
  */
 @WebMvcTest(controllers = AnalyticsController.class)
@@ -71,7 +71,7 @@ class AnalyticsControllerTest {
                 .andExpect(jsonPath("$.code").value(ApiCode.AUTH_REQUIRED.code()));
     }
 
-    /** 正确率成功响应：200 信封承载 §7.1 全部字段（byMode/daily14/recent）。 */
+    /** 正确率成功响应：200 信封承载全部字段（byMode/daily14/recent）。 */
     @Test
     void accuracyReturnsFullEnvelope() throws Exception {
         when(practiceService.accuracy(7L, null, null, null, null)).thenReturn(accuracyView());
@@ -167,7 +167,7 @@ class AnalyticsControllerTest {
         verify(practiceService).errorTags(7L, null, null);
     }
 
-    /** 考点分布空结果契约：items 为空数组而不是 null（API §1.7 空值规则）。 */
+    /** 考点分布空结果契约：items 为空数组而不是 null。 */
     @Test
     void errorTagsEmptyItemsAreEmptyArray() throws Exception {
         when(practiceService.errorTags(7L, null, null))

@@ -1,4 +1,4 @@
--- 题库、句子身份与不可变内容快照（DATA-MODEL §5.3 / §5.4 / §5.5 / §12.1）。
+-- 题库、句子身份与不可变内容快照。
 -- sentences.version 是银行级增量游标；sentence_versions 只增不改，attempt 绑定具体版本。
 CREATE TABLE sentence_banks (
     id           BIGINT       NOT NULL AUTO_INCREMENT,

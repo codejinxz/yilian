@@ -32,8 +32,8 @@ import java.time.Instant;
 import java.util.List;
 
 /**
- * 操作日志检索端点（API §8.4）的 HTTP 层切片测试 [AC-1]：管理员 200 与 PageResponse 形状、筛选参数透传、 鉴权矩阵（匿名 401 / 非管理员
- * 403）；时间兜底、关键字转义与 size 归一由 {@code AdminLogServiceImplTest} 负责。
+ * 操作日志检索端点的 HTTP 层切片测试 [AC-1]：管理员 200 与 PageResponse 形状、筛选参数透传、 鉴权矩阵（匿名 401 / 非管理员 403）；时间兜底、关键字转义与
+ * size 归一由 {@code AdminLogServiceImplTest} 负责。
  */
 @WebMvcTest(controllers = AdminAuditLogController.class)
 @Import({

@@ -3,7 +3,7 @@ package io.github.codejinxz.yilian.modules.content.service.vo;
 import java.util.List;
 
 /**
- * 增量拉取响应，对应 API §1.6。
+ * 增量拉取响应。
  *
  * @param version 题库当前游标
  * @param items 本页题目

@@ -34,8 +34,8 @@ import java.time.Instant;
 import java.util.List;
 
 /**
- * 异常日志端点（API §8.5–§8.6）的 HTTP 层切片测试 [AC-2]：列表剥离 stackTrace、详情含 stackTrace、 缺失 40400、鉴权矩阵（匿名 401 /
- * 非管理员 403）；时间兜底与关键字转义由 {@code AdminLogServiceImplTest} 负责。
+ * 异常日志端点的 HTTP 层切片测试 [AC-2]：列表剥离 stackTrace、详情含 stackTrace、 缺失 40400、鉴权矩阵（匿名 401 / 非管理员
+ * 403）；时间兜底与关键字转义由 {@code AdminLogServiceImplTest} 负责。
  */
 @WebMvcTest(controllers = AdminErrorLogController.class)
 @Import({

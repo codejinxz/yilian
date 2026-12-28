@@ -44,9 +44,7 @@ class LlmCostCalculatorTest {
     @Test
     @DisplayName("[AC-3] 四舍五入在合计后整体一次执行")
     void roundsHalfUpOnceOnTotal_ac3() {
-        // 1 输入 token = 2/1e6 元 = 2 微元；1 输出 token = 8/1e6 元 = 8 微元。
-        // 定价 0.000025 元/百万 输出 → 1 输出 token = 0.025 微元；凑 0.5 微元边界：40 输出 = 1.0？改用精确构造：
-        // 输入单价 0.3 元/百万：1 token = 0.3 微元；50 token = 15 微元。输出单价 0.7：30 token = 21 微元。合计 36。
+        // 输入单价 0.3 元/百万：1 token = 0.3 微元；输出单价 0.7 元/百万：1 token = 0.7 微元。
         LlmModelPricing fractional =
                 new LlmModelPricing(new BigDecimal("0.3"), new BigDecimal("0.7"));
         Map<String, LlmModelPricing> map = Map.of("m", fractional);
@@ -75,7 +73,7 @@ class LlmCostCalculatorTest {
                 .isNull();
     }
 
-    /** [AC-3] 零 token 与 null token：已定价模型按 0 微元计（成本如实为零而非不计入）。 */
+    /** [AC-3] 零 token 与 null token：已定价模型按 0 微元计（成本为 0 而非不计入）。 */
     @Test
     @DisplayName("[AC-3] 零/null token 计 0 微元")
     void zeroTokensYieldZeroMicro_ac3() {

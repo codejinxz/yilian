@@ -5,7 +5,7 @@ import io.swagger.v3.oas.annotations.media.Schema;
 import java.time.LocalDate;
 
 /**
- * 今日启动台数字（API §6.9）：一屏一句，不做仪表盘。
+ * 今日启动台数字：一屏一句，不做仪表盘。
  *
  * @param date 用户本地日期
  * @param timezone 用户 IANA 时区

@@ -33,7 +33,7 @@ import java.util.Map;
 @ActiveProfiles("test")
 class AccountAnonymizationJobIntegrationTest {
 
-    /** 恰好到期的软删时刻（截止时刻 - 1 天，落在扫描窗口内）。 */
+    /** 已过期的软删时刻（距截止时刻 1 天，落在扫描窗口内）。 */
     private static final String SQL_DELETED_31D_AGO = "DATE_SUB(UTC_TIMESTAMP(6), INTERVAL 31 DAY)";
 
     /** 未到期的软删时刻（截止时刻 + 20 天）。 */
@@ -47,7 +47,7 @@ class AccountAnonymizationJobIntegrationTest {
         TestDatabases.ensureDatabase();
     }
 
-    /** 清理夹具：临时账号、本人域学习记录与 spring_session 行（先摘 append-only 触发器再删行，删后复原——e2e 先例）。 */
+    /** 清理夹具：临时账号、本人域学习记录与 spring_session 行（先摘 append-only 触发器再删行，删后复原）。 */
     @BeforeEach
     void setUp() {
         dropAppendOnlyTriggers();
@@ -60,7 +60,7 @@ class AccountAnonymizationJobIntegrationTest {
         restoreAppendOnlyTriggers();
     }
 
-    /** 摘除练习五表的 append-only 触发器（清理用；测试结束前必须复原）。 */
+    /** 摘除练习表的 append-only 触发器（清理用；测试结束前必须复原）。 */
     private void dropAppendOnlyTriggers() {
         jdbcTemplate.update("DROP TRIGGER IF EXISTS trg_attempts_no_update");
         jdbcTemplate.update("DROP TRIGGER IF EXISTS trg_attempts_no_delete");
@@ -70,7 +70,7 @@ class AccountAnonymizationJobIntegrationTest {
         jdbcTemplate.update("DROP TRIGGER IF EXISTS trg_review_logs_no_delete");
     }
 
-    /** 复原练习五表的 append-only 触发器（与 V8 定义逐字一致）。 */
+    /** 复原练习表的 append-only 触发器（与 V8 定义逐字一致）。 */
     private void restoreAppendOnlyTriggers() {
         jdbcTemplate.update(
                 "CREATE TRIGGER trg_attempts_no_update BEFORE UPDATE ON attempts"
@@ -219,7 +219,7 @@ class AccountAnonymizationJobIntegrationTest {
      * 查询用户 id。
      *
      * @param username 用户名
-     * @return id
+     * @return 用户主键 id
      */
     private Long userIdOf(String username) {
         return jdbcTemplate.queryForObject(
@@ -267,7 +267,7 @@ class AccountAnonymizationJobIntegrationTest {
      * 读用户整行。
      *
      * @param userId 用户 id
-     * @return 行
+     * @return 用户行快照（含匿名化断言所需列）
      */
     private Map<String, Object> userRow(Long userId) {
         return jdbcTemplate.queryForMap(
@@ -281,7 +281,7 @@ class AccountAnonymizationJobIntegrationTest {
      * 用户 attempt 数。
      *
      * @param userId 用户 id
-     * @return 行数
+     * @return 该用户的 attempt 行数
      */
     private Integer attemptCount(Long userId) {
         return jdbcTemplate.queryForObject(
@@ -292,7 +292,7 @@ class AccountAnonymizationJobIntegrationTest {
      * 某 principal 的会话行数。
      *
      * @param principalName principal
-     * @return 行数
+     * @return 该 principal 的会话行数
      */
     private Integer sessionCount(String principalName) {
         return jdbcTemplate.queryForObject(

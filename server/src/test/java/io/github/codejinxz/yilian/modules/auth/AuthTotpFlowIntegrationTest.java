@@ -185,7 +185,7 @@ class AuthTotpFlowIntegrationTest {
         assertThat(statusDisabled.body()).contains("\"enabled\":false");
         assertThat(statusDisabled.body()).contains("\"remainingRecoveryCodes\":0");
 
-        // 关闭后登录不再要求第二步（黑盒套件既有登录路径零变化的反向确认）。
+        // 关闭后登录不再要求第二步。
         HttpClient plainClient = newClient();
         HttpResponse<String> plainLogin =
                 send(

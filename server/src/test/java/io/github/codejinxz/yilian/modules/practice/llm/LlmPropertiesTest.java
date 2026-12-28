@@ -15,7 +15,7 @@ import java.util.Map;
 
 /**
  * {@link LlmProperties} 绑定与三态口径单测 [AC-2]：YILIAN_LLM_* 环境变量经 relaxed binding 映射、 model/timeout
- * 缺省兜底、hasCredentials 同时要求 base-url 与 api-key（功能不存在的判定依据）。
+ * 缺省兜底、hasCredentials 判定依据（openai 轨要求 base-url 与 api-key 齐备，anthropic 轨仅需 base-url）。
  */
 class LlmPropertiesTest {
 
@@ -50,7 +50,7 @@ class LlmPropertiesTest {
         assertThat(properties.timeout()).isEqualTo(LlmProperties.DEFAULT_TIMEOUT);
     }
 
-    /** [AC-2] hasCredentials 口径：base-url 与 api-key 缺一即「功能不存在」；model 缺省不算缺配置。 */
+    /** [AC-2] openai 轨 hasCredentials 口径：base-url 与 api-key 缺一即「功能不存在」；model 缺省不算缺配置。 */
     @Test
     void hasCredentialsRequiresBaseUrlAndKey_ac2() {
         assertThat(bind(Map.of("yilian.llm.api-key", "k")).hasCredentials()).isFalse();
@@ -71,7 +71,7 @@ class LlmPropertiesTest {
                 .isEqualTo(LlmProperties.DEFAULT_TIMEOUT);
     }
 
-    /** [AC-1] provider 缺省 openai：早期纯环境变量部署（只有 base-url/api-key）语义完全不变。 */
+    /** [AC-1] provider 缺省 openai：仅配置 base-url/api-key 时按 openai 绑定。 */
     @Test
     void providerDefaultsToOpenai_ac1() {
         assertThat(

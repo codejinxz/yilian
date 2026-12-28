@@ -3,7 +3,7 @@ package io.github.codejinxz.yilian.modules.system.service.vo;
 import java.time.Instant;
 
 /**
- * 管理端邀请码列表项（API §8.1）。
+ * 管理端邀请码列表项。
  *
  * <p>哈希不可逆，列表只给展示前缀不给明文；使用者按需回查用户列表，此处只回填用户名。
  *

@@ -15,8 +15,8 @@ CREATE TABLE app_user (
   DEFAULT CHARSET = utf8mb4
   COLLATE = utf8mb4_0900_ai_ci;
 
--- Spring Session JDBC 官方 MySQL schema；表名小写，与
--- spring.session.jdbc.table-name=spring_session 对应。
+-- Spring Session JDBC 会话表；对应配置 spring.session.jdbc.table-name=spring_session，
+-- 属性表运行时精确拼写为 spring_session_ATTRIBUTES（V12 对齐）。
 CREATE TABLE spring_session (
     PRIMARY_ID            CHAR(36) NOT NULL,
     SESSION_ID            CHAR(36) NOT NULL,

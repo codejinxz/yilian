@@ -20,8 +20,8 @@ public interface AttemptJpaRepository extends JpaRepository<Attempt, String> {
      * 锁定单条提交行（SELECT ... FOR UPDATE），用于模型复核对同 attempt 的并发串行化。
      *
      * <p>attempts 行是复核写入的唯一天然锁点：复核的幂等闸、sequence 计算与 MODEL 行落库都以它为界串行化，
-     * 后到者在锁上等待先到者提交后再读，幂等回读语义不变。只锁已存在的行且 attempt append-only 无删除， 锁等待超时由 InnoDB 默认值兜底；参照 {@code
-     * AppUserJpaRepository.lockActiveAdminIds} 先例。
+     * 后到者在锁上等待先到者提交后再读，幂等回读语义不变。只锁已存在的行且 attempt append-only 无删除，锁等待超时由 InnoDB 默认值兜底；锁定方式与 {@code
+     * AppUserJpaRepository.lockActiveAdminIds} 一致。
      *
      * @param id 提交 UUID
      * @return 被锁定的提交 id；行不存在时为 null（调用方已先做存在性校验）
@@ -56,9 +56,9 @@ public interface AttemptJpaRepository extends JpaRepository<Attempt, String> {
      * 区间内提交数。
      *
      * @param userId 用户 id
-     * @param start 起点
-     * @param end 终点
-     * @return 数量
+     * @param start 区间起点（含）
+     * @param end 区间终点（不含）
+     * @return 区间内提交条数
      */
     long countByUserIdAndCreatedAtGreaterThanEqualAndCreatedAtLessThan(
             Long userId, Instant start, Instant end);
@@ -67,8 +67,8 @@ public interface AttemptJpaRepository extends JpaRepository<Attempt, String> {
      * 区间内全部提交（created_at 升序）。
      *
      * @param userId 用户 id
-     * @param start 起点
-     * @param end 终点
+     * @param start 区间起点（含）
+     * @param end 区间终点（不含）
      * @return 提交列表
      */
     List<Attempt> findByUserIdAndCreatedAtGreaterThanEqualAndCreatedAtLessThanOrderByCreatedAtAsc(

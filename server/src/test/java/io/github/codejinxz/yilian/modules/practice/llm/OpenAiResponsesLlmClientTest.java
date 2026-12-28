@@ -184,7 +184,7 @@ class OpenAiResponsesLlmClientTest {
     /**
      * 构造指向桩服务的端点参数。
      *
-     * @param apiKey 密钥
+     * @param apiKey 未使用，端点固定使用测试密钥 sk-test
      * @return 端点参数
      */
     private LlmEndpoint endpoint(String apiKey) {

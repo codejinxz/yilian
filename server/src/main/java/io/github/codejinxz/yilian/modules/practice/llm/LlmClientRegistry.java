@@ -40,10 +40,25 @@ public interface LlmClientRegistry {
      */
     boolean directoryMode();
 
-    /** 一次可用调用的句柄。 */
+    /**
+     * 一次可用调用的句柄。
+     *
+     * @param client 已装配的对话客户端
+     * @param providerId 生效 provider id（legacy 形态为 {@link #LEGACY_PROVIDER_ID}）
+     * @param model 生效模型名
+     */
     record ChatHandle(LlmChatClient client, String providerId, String model) {}
 
-    /** 管理端生效配置视图（密钥只回 hasKey 布尔——入库可解密或 env 任一，不回读）。 */
+    /**
+     * 管理端生效配置视图（密钥只回 hasKey 布尔——入库可解密或 env 任一，不回读）。
+     *
+     * @param providerId 生效 provider id（legacy 形态为 {@link #LEGACY_PROVIDER_ID}）
+     * @param protocol 协议 wire 值
+     * @param baseUrl 生效端点前缀
+     * @param model 生效模型名
+     * @param hasKey 是否存在可用密钥（入库密文可解密或 env 任一）
+     * @param credentialsComplete 凭证按协议口径是否齐备（anthropic-messages 轨 key 可空）
+     */
     record EffectiveConfig(
             String providerId,
             String protocol,

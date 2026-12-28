@@ -20,7 +20,7 @@ import java.util.function.Consumer;
  * 虚拟线程把写侧与读侧解耦，读侧按行消费，内存占用只与单行长度有关， 不会把 5MB 文件整体读进内存。管道满时生产线程自然阻塞，形成背压。
  *
  * <p>失败语义：读侧消费抛出的异常原样向上传播；存储读失败在消费结束后包装成 {@link IOException} 抛出；任一方向异常都会关闭管道，避免工作线程泄漏。生产线程最多等待 30
- * 秒， 超时视为存储读取异常，批次会被标记 FAILED 并可 resume。
+ * 秒， 超时视为存储读取异常。
  */
 public final class StorageLineReader {
 

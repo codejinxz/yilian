@@ -40,7 +40,7 @@ public interface PracticeService {
     AttemptView submitAttempt(Long userId, AttemptCommand command);
 
     /**
-     * 取一道可练习的题目详情（统一口径：practiceable + 库可见或练习史豁免），供题目答疑 复用同一可见性判定，避免口径分叉。
+     * 取一道可练习的题目详情（统一口径：practiceable + 库可见或练习史豁免），供题目答疑复用同一可见性判定，避免口径分叉。
      *
      * @param userId 当前用户 id
      * @param sentenceId 题目 id
@@ -59,9 +59,10 @@ public interface PracticeService {
     AttemptView getAttempt(Long userId, String attemptId);
 
     /**
-     * 提交批注申诉（「我觉得也对」）：只记录 PENDING 待裁决，LLM 接入为后续增强。
+     * 提交批注申诉（「我觉得也对」）：落 PENDING 行后同步执行一次 LLM 初裁（只产 AI 意见、不改 status；限流/无模型/失败/预算用尽 落 UNAVAILABLE
+     * 占位），仍待人工终审。
      *
-     * <p>提交必须属于当前用户（40403 不存在 / 40300 非本人）；批注 key 必须存在于该提交 最新判分结果的批注列表（40000）；同一 (attempt, key,
+     * <p>提交必须属于当前用户（40403 不存在 / 40300 非本人）；批注 key 必须存在于该提交最新判分结果的批注列表（40000）；同一 (attempt, key,
      * kind) 只能提交一次（40900）。
      *
      * @param userId 当前用户 id
@@ -69,7 +70,7 @@ public interface PracticeService {
      * @param annotationKey 批注键（slot:N / free:0）
      * @param proposedAnswer 用户认为可接受的答案，可空
      * @param reason 理由，可空
-     * @return 申诉回执（status=PENDING）
+     * @return 申诉回执（含初裁 verdict；正常 status=PENDING，窗口内已被终审时为终审态）
      */
     AppealView submitAppeal(
             Long userId,
@@ -94,8 +95,8 @@ public interface PracticeService {
     /**
      * 取下一题：指定句优先，其次错题（errors=1），再次到期复习与新题；无可练题返回 null（客户端显示空状态）。
      *
-     * <p>语义与本地引擎 handleLocalRequest 对齐（API §6.1 D7 参数表）：指定句命中且可练直接返回 （selection=MANUAL，卡不存在则
-     * NEW），找不到退回常规取题；errors=1 走错题池（与错题列表同口径， dueAt 升序取最紧急）；tag 与排除集合在到期与新题召回中都生效。
+     * <p>语义与本地引擎 handleLocalRequest 对齐：指定句命中且可练直接返回（selection=MANUAL，卡不存在则 NEW），找不到退回常规取题； errors=1
+     * 走错题池（与错题列表同口径，dueAt 升序取最紧急）；tag 与排除集合在到期与新题召回中都生效。
      *
      * @param userId 当前用户 id
      * @param query 归一化后的查询参数（bankId/sentenceId/tag/errors/excludeIds）
@@ -199,11 +200,11 @@ public interface PracticeService {
     GuestUpgradeView guestUpgrade(Long userId, GuestUpgradeCommand command);
 
     /**
-     * 模型复核（API §6.13）：对本人的已判分提交追加一条 grader=MODEL 的判分记录（append-only）。
+     * 模型复核：对本人的已判分提交追加一条 grader=MODEL 的判分记录（append-only）。
      *
-     * <p>归属与可见性复用作答详情口径（40403 不存在 / 40300 非本人或句子不可读）；同一 attempt 已有 MODEL
-     * 复核行时幂等返回既有结果，不重复调模型；模型不可用（40400）或调用/解析失败（重试 1 次 后仍败）按答疑同款 50000 语义降级，不落任何新行。复核不改 FSRS
-     * 排程与错题队列（首判口径）， 回看与统计按最新 sequence 自然取复核分。
+     * <p>归属与可见性复用作答详情口径（40403 不存在 / 40300 非本人或句子不可读）；同一 attempt 已有 MODEL 复核行时幂等返回既有结果，
+     * 不重复调模型；模型不可用按 40400 拒绝，预算用尽或调用/解析失败（重试 1 次后仍败）按 50000 语义降级，不落任何新行。复核不改 FSRS
+     * 排程与错题队列（首判口径），回看与统计按最新 sequence 自然取复核分。
      *
      * @param userId 当前用户 id
      * @param attemptId 提交 id
@@ -214,7 +215,7 @@ public interface PracticeService {
     /**
      * 服务端账号导出的练习域切片：读取本人 attempts、全部判分行、申诉/不认同与复习卡。
      *
-     * <p>只读聚合（单表 JPA 查询逐表读取后装配，跨表 JOIN 无聚合语义——§3.1 分工不引入 MyBatis Mapper）；不触碰凭据投影与全局题库内容。append-only
+     * <p>只读聚合（单表 JPA 查询逐表读取后装配，跨表 JOIN 无聚合语义，不引入 MyBatis Mapper）；不触碰凭据投影与全局题库内容。 append-only
      * 表行数单人量级小，整包返回。
      *
      * @param userId 当前用户 id

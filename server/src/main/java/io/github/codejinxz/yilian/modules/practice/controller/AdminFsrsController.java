@@ -30,8 +30,8 @@ import java.util.List;
 /**
  * 管理端 FSRS 权重版本接口（/api/admin/fsrs）：优化产出候选、版本列表、启用。
  *
- * <p>fsrs 属 practice 域（AGENTS 模块内聚），控制器放 practice/controller；权限由 SecurityConfig 对 {@code
- * /api/admin/**} 的服务端 ROLE_ADMIN 规则统一把关，前端隐藏不算权限。
+ * <p>fsrs 属 practice 域，控制器放 practice/controller；权限由 SecurityConfig 对 {@code /api/admin/**} 的服务端
+ * ROLE_ADMIN 规则统一把关，前端隐藏不算权限。
  */
 @Tag(name = "admin/fsrs", description = "FSRS 参数版本：SGD 优化产出候选、版本与训练摘要、启用状态机")
 @RestController
@@ -48,7 +48,7 @@ public class AdminFsrsController {
     }
 
     /**
-     * 触发优化：读指定用户的 review_logs 训练候选权重；样本不足 40000 拒绝。
+     * 触发优化：读指定用户的 review_logs 训练候选权重；样本不足 50 条按 40000 拒绝。
      *
      * @param request 目标用户（必填，单人产品语境：管理员 ≠ 学习者，不隐式绑定当前操作者）
      * @param actor 当前管理员

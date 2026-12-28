@@ -189,7 +189,7 @@ class PickerSentenceQueryDaoIntegrationTest {
                                 .toList())
                 .containsExactly(s4);
 
-        // keyword 命中文档原句（ref LIKE）。
+        // keyword 命中参考译文（ref LIKE）。
         assertThat(
                         pickerSentenceQueryDao
                                 .search(101, null, "Reference 2", null, null, true, 0, 50)

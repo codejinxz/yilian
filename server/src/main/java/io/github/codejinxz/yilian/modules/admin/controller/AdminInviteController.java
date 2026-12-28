@@ -20,7 +20,7 @@ import org.springframework.web.bind.annotation.RestController;
 import java.util.List;
 
 /**
- * 管理端邀请码两端点（/api/admin/invites，API §8.1）：生成与列表。
+ * 管理端邀请码两端点（/api/admin/invites）：生成与列表。
  *
  * <p>明文只随 POST 响应返回一次，库中只存 SHA-256 与展示前缀（hash 算法复用 auth 注册核销链路）； 生成与列表走 system 模块 {@link
  * UserAccountService} 接口，admin 不接触其 dao/entity。

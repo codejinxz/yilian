@@ -3,7 +3,7 @@ package io.github.codejinxz.yilian.modules.admin.service.dto;
 import jakarta.validation.constraints.Size;
 
 /**
- * 管理端部分更新题库请求体（API §8.8）。
+ * 管理端部分更新题库请求体。
  *
  * <p>字段缺省与显式 null 同义，均表示「不修改」（record 反序列化无法区分两者）；需要清空说明时传空串。 reason 供审计：{@code
  * updateAdminBankStatus} 带 reason，通用更新可以不带。

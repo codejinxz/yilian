@@ -19,7 +19,7 @@ import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.ObjectMapper;
 
 /**
- * 查看答题原文实现（API §8.7）：审计行先于响应装配落库，auditId 随视图返回。
+ * 查看答题原文实现：审计行先于响应装配落库，auditId 随视图返回。
  *
  * <p>审计与数据装配在同一个事务里：装配中途失败随事务回滚，不会出现「有审计痕迹却没看成」 或反向的「看成了却无痕」。提交不存在时不落审计行——
  * 该路径没有发生查看，回滚语义下与先行落库终态一致。
@@ -83,7 +83,7 @@ public class AdminAttemptRawServiceImpl implements AdminAttemptRawService {
     }
 
     /**
-     * 库里的 answer/result 由服务端在写路径校验过是合法 JSON；损坏意味着数据被越权改动， 按未知异常收敛成 500 而不是把半截文档吐给管理员。
+     * 库里的 answer/result 由服务端在写路径校验过是合法 JSON；解析失败按内部错误收敛， 不把半截文档吐给管理员。
      *
      * @param json JSON 文本
      * @return 解析后的文档

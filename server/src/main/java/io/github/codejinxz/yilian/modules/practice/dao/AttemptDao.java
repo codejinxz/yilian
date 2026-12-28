@@ -81,7 +81,7 @@ public interface AttemptDao {
     long countByUserBetween(Long userId, Instant start, Instant end);
 
     /**
-     * 用户在时间区间内的全部提交（today/analytics 装配，V1 数据量小走内存聚合）。
+     * 用户在时间区间内的全部提交（today/analytics 装配，当前数据量小走内存聚合）。
      *
      * @param userId 用户 id
      * @param start 起点（含，UTC）

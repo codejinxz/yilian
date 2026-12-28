@@ -84,7 +84,7 @@ public class RateLimitService {
     /**
      * 注入 Redis 模板并从环境解析键前缀中的 {@code {env}}。
      *
-     * @param redisTemplate Spring StringRedisTemplate
+     * @param redisTemplate Spring 提供的 StringRedisTemplate
      * @param environment 环境配置，优先读 {@code yilian.env}，否则取第一个激活 profile
      */
     public RateLimitService(StringRedisTemplate redisTemplate, Environment environment) {
@@ -183,7 +183,7 @@ public class RateLimitService {
     private static final int PROJECTION_MAX_SCAN = 2000;
 
     /**
-     * 投影当前 Redis 限流键的计数与窗口（运维页只读观测，API §8.23）。
+     * 投影当前 Redis 限流键的计数与窗口（运维页只读观测）。
      *
      * <p>用 SCAN（不用 KEYS）避免大键空间阻塞 Redis；每键取 ZCARD 与 TTL，窗口以 TTL−1 近似 （写入时 PEXPIRE=窗口+1s 兜底），阈值不存储在
      * Redis、不返回。Redis 不可用时返回降级投影， 主链路不受影响；键与计数随时可重建。

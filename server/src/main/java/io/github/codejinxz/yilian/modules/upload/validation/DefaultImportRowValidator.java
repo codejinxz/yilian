@@ -16,8 +16,8 @@ import tools.jackson.databind.ObjectMapper;
  * <ul>
  *   <li>空行或仅含空白的行 → 失败；
  *   <li>单行超过 {@value #MAX_LINE_LENGTH} 个字符 → 失败，防止单行耗尽内存；
- *   <li>{@code .json}（JSON Lines）每行必须是合法 JSON 且顶层为对象，数组、标量、非法语法都失败；
- *   <li>{@code .csv} 只做空行与长度检查，列数与字段 schema 留给后续题库校验器。
+ *   <li>JSON 格式的原始行必须是合法 JSON 且顶层为对象，数组、标量、非法语法都失败；
+ *   <li>{@code .csv} 只做空行与长度检查，列数与字段 schema 由解析器与业务校验器处理。
  * </ul>
  *
  * <p>BOM 由行读取层剥离；这里再兜底处理第一行的 {@code \uFEFF}，避免 Windows 编辑器保存的 UTF-8 BOM 让首行 JSON

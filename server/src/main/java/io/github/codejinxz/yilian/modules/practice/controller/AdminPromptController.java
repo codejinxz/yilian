@@ -23,12 +23,11 @@ import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
 /**
- * 管理端 Prompt 版本治理端点（/api/admin/prompts）：版本行检索、登记新版本与 激活换轨——prompt_versions 注册表写路径的应用内入口。
+ * 管理端 Prompt 版本治理端点（/api/admin/prompts）：版本行检索、登记新版本与激活换轨——prompt_versions 注册表写路径的应用内入口。
  *
- * <p>模块归属裁决：prompt_versions 实体/Dao 在 practice 域，治理端点沿用管理端申诉终审先例 （{@code AdminAppealController} 在
- * practice/controller）——controller 只依赖 practice 的 service 接口， 不让 admin 域摸 practice 的
- * dao/entity。管理员权限由 /api/admin/** 路径矩阵 （SecurityConfig hasRole("ADMIN")）服务端保证。无 DELETE
- * 端点（历史快照不删，append-only 语义）。
+ * <p>模块归属：prompt_versions 实体/Dao 在 practice 域，controller 只依赖 practice 的 service 接口，不让 admin 域触及
+ * practice 的 dao/entity；与 {@code AdminAppealController} 同放 practice/controller。管理员权限由 /api/admin/**
+ * 路径矩阵（SecurityConfig hasRole("ADMIN")）服务端保证。无 DELETE 端点（历史快照不删，append-only 语义）。
  */
 @RestController
 @RequestMapping("/api/admin/prompts")

@@ -6,12 +6,12 @@ import java.math.BigDecimal;
 import java.util.Map;
 
 /**
- * 管理端本月用量视图（API §8.17，预算护栏用量观测）：UTC 自然月口径的已用/预算/百分比/三态 与分场景小计。金额展示层换算（微元 → 元，微元精度如实保留），护栏判定语义见
- * {@code BudgetGuardService}。
+ * 管理端本月用量视图（预算护栏用量观测）：UTC 自然月口径的已用/预算/百分比/三态 与分场景小计。金额展示层换算（微元 → 元，微元精度原样保留），护栏判定语义见 {@code
+ * BudgetGuardService}。
  *
  * @param monthUtc 判定月份（UTC 自然月，如 2026-11）
  * @param budgetCny 月度预算（元）；null=未设预算（护栏不生效）
- * @param spentCny 本月已用估算成本（元，微元精度如实保留；只聚合估算值非空的行）
+ * @param spentCny 本月已用估算成本（元，微元精度原样保留；只聚合估算值非空的行）
  * @param percent 已用百分比（四舍五入到整数，可超 100）；未设预算时为 null
  * @param status 三态：UNSET=未设预算；OK=&lt;80%；WARN=≥80% 不拦截只提醒；EXCEEDED=≥100% 强制门生效
  * @param byScene 分场景小计（已知三场景缺省为零值行，其他场景按实返回）

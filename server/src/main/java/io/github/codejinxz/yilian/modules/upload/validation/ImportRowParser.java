@@ -231,7 +231,7 @@ public final class ImportRowParser {
      * 解析 JSON 文本；失败按请求体格式错误处理。
      *
      * @param text JSON 文本
-     * @return 解析结果
+     * @return 解析出的 JSON 节点
      */
     private JsonNode readTree(String text) {
         try {

@@ -25,8 +25,7 @@ public interface LlmUsageJpaRepository extends JpaRepository<LlmUsage, Long> {
     long sumEstimatedCostSince(@Param("since") Instant since);
 
     /**
-     * 按场景聚合用量：token/成本/次数三列一起算（单表 GROUP BY，构造器表达式直出投影； 复杂跨表统计才走 MyBatis，本聚合单表可表达，留 MyBatis
-     * 席位给后续跨表报表）。
+     * 按场景聚合用量：token/成本/次数三列一起算（单表 GROUP BY，构造器表达式直出投影；复杂跨表统计才走 MyBatis，本聚合单表可表达）。
      *
      * @param since 起始时刻（含）
      * @return 每个出现过的场景一行

@@ -47,7 +47,7 @@ import java.util.Optional;
 /**
  * {@link ContentQueryServiceImpl} 的纯单元测试：Mock Dao，不启动 Spring 容器。
  *
- * <p>重点覆盖可见性规则（匿名只看公开、登录附私有）、增量拉取的 tombstone 映射（含 P1-2 DRAFT）、 以及分页/游标参数校验，对应 API §5.1–§5.3 与 §1.6。
+ * <p>重点覆盖可见性规则（匿名只看公开、登录附私有）、增量拉取的 tombstone 映射（含被降级回 DRAFT 的题目）、 以及分页/游标参数校验。
  */
 class ContentQueryServiceImplTest {
 
@@ -312,7 +312,7 @@ class ContentQueryServiceImplTest {
 
     // ---------- 增量拉取 ----------
 
-    /** 增量拉取映射（P1-2）：DRAFT/停用都回 tombstone、已发布回完整内容，游标取本页最大 version。 */
+    /** 增量拉取映射：DRAFT/停用都回 tombstone、已发布回完整内容，游标取本页最大 version。 */
     @Test
     void listSentencesMapsDraftAndDisabledToTombstones() {
         SentenceBank bank = publishedPublicBank(1L, 12);
@@ -515,7 +515,7 @@ class ContentQueryServiceImplTest {
      * 构造已发布公开题库。
      *
      * @param id 题库 id
-     * @param version 银行级版本
+     * @param version 题库级版本
      * @return 已发布题库
      */
     private static SentenceBank publishedPublicBank(long id, long version) {
@@ -542,10 +542,10 @@ class ContentQueryServiceImplTest {
     }
 
     /**
-     * 构造被降级回草稿的题目（历史上曾发布，占用银行级版本）。
+     * 构造被降级回草稿的题目（历史上曾发布，占用题库级版本）。
      *
      * @param id ULID
-     * @param version 银行级版本
+     * @param version 题库级版本
      * @return DRAFT 题目
      */
     private static Sentence demotedDraftSentence(String id, long version) {
@@ -555,10 +555,10 @@ class ContentQueryServiceImplTest {
     }
 
     /**
-     * 构造已停用题目（占用银行级版本，无内容返回）。
+     * 构造已停用题目（占用题库级版本，无内容返回）。
      *
      * @param id ULID
-     * @param version 银行级版本
+     * @param version 题库级版本
      * @return DISABLED 题目
      */
     private static Sentence disabledSentence(String id, long version) {
@@ -574,7 +574,7 @@ class ContentQueryServiceImplTest {
      * <p>pointToVersion 不隐式把 DRAFT 翻成 PUBLISHED，显式发布与导入路径同语义。
      *
      * @param id ULID
-     * @param version 银行级版本
+     * @param version 题库级版本
      * @return PUBLISHED 题目，指向快照 1001
      */
     private static Sentence publishedSentence(String id, long version) {

@@ -7,14 +7,14 @@ import jakarta.validation.constraints.Pattern;
 import jakarta.validation.constraints.Size;
 
 /**
- * 管理端新增 provider 请求体（API §8.15.2）：元数据 + 可选 apiKey。apiKey 是 <strong>写-only 字段</strong>： 非空白 =
- * AES-GCM 加密入库（llm_provider_keys，明文永不入库/入日志/入审计）；空或缺省 = 不录密钥（解析链回退 env {@code
- * YILIAN_LLM_KEY_<大写ID>} / legacy）。响应侧永不回显明文，只回 hasKey 与 keyLast4。
+ * 管理端新增 provider 请求体：元数据 + 可选 apiKey。apiKey 是 <strong>写-only 字段</strong>： 非空白 = AES-GCM
+ * 加密入库（llm_provider_keys，明文永不入库/入日志/入审计）；空或缺省 = 不录密钥（解析链回退 env {@code YILIAN_LLM_KEY_<大写ID>} /
+ * legacy）。响应侧永不回显明文，只回 hasKey 与 keyLast4。
  *
  * @param id 目录内唯一标识；小写字母/数字/连字符（env 变量名按连字符→下划线大写映射），创建后不可改
  * @param name 展示名
  * @param protocol 对话协议 wire 值：anthropic-messages | openai-chat | openai-responses
- * @param baseUrl 协议端点前缀（各协议拼接口径见 API §6.12）
+ * @param baseUrl 协议端点前缀（各协议拼接口径见对应客户端实现类）
  * @param model 模型名
  * @param apiKey 可选 API 密钥（写-only）：空白/缺省不录，非空白加密入库
  */

@@ -42,8 +42,8 @@ class AdminAuditEventServiceImplTest {
     void recordEventAcceptsAllFrontendActions_ac4() {
         List<String> frontendActions =
                 List.of(
-                        // RESET_PASSWORD、EXPORT_USER_DATA 与 SESSION_REVOKE 已迁移到真端点，
-                        // 从演示白名单移除。
+                        // RESET_PASSWORD、EXPORT_USER_DATA 与 SESSION_REVOKE 由真端点的专用审计入口
+                        // 写入，演示入口不接受。
                         "MODEL_CONFIG_UPDATE", "MODEL_TOGGLE", "PROMPT_UPDATE");
         for (String action : frontendActions) {
             service.recordEvent(
@@ -54,8 +54,8 @@ class AdminAuditEventServiceImplTest {
     }
 
     /**
-     * [AC-6a] RESET_PASSWORD 从演示白名单移除：动作已由真端点 POST /api/admin/users/{id}/reset-password
-     * 的 @OperationLog 落审计，演示入口关闭以防同动作双入口污染只增不改的审计表。
+     * [AC-6a] RESET_PASSWORD 由真端点 POST /api/admin/users/{id}/reset-password 的 @OperationLog 落审计，
+     * 演示入口不接受，以防同动作双入口污染只增不改的审计表。
      */
     @Test
     void recordEventRejectsMigratedResetPasswordAction_ac6a() {
@@ -130,7 +130,7 @@ class AdminAuditEventServiceImplTest {
         assertThat(row.getValue().traceId()).isNotBlank();
     }
 
-    /** 查看答题原文（API §8.7）的专用审计入口：动作/对象类型固定、targetId=attemptId、 原因透传，且不经演示白名单。 */
+    /** 查看答题原文的专用审计入口：动作/对象类型固定、targetId=attemptId、原因透传，且不经演示白名单。 */
     @Test
     void recordViewAttemptRawWritesFixedActionRow() {
         service.recordViewAttemptRaw(1L, "admin", "ADMIN", "attempt-uuid", "评分申诉");
@@ -145,8 +145,7 @@ class AdminAuditEventServiceImplTest {
     }
 
     /**
-     * EXPORT_USER_DATA 从演示白名单移除：动作已由真端点 GET /api/admin/users/{id}/export
-     * 的审计先行落库写入，演示入口关闭以防同动作双入口污染只增不改的审计表。
+     * EXPORT_USER_DATA 由真端点 GET /api/admin/users/{id}/export 的审计先行落库写入， 演示入口不接受，以防同动作双入口污染只增不改的审计表。
      */
     @Test
     void recordEventRejectsMigratedExportUserDataAction() {
@@ -168,7 +167,7 @@ class AdminAuditEventServiceImplTest {
         verify(adminAuditEventDao, never()).insert(any());
     }
 
-    /** 导出用户数据（API §8.20）的专用审计入口：动作/对象类型固定、targetId=userId、原因透传。 */
+    /** 导出用户数据的专用审计入口：动作/对象类型固定、targetId=userId、原因透传。 */
     @Test
     void recordExportUserDataWritesFixedActionRow() {
         service.recordExportUserData(1L, "admin", "ADMIN", 7L, "用户申请导出");
@@ -183,8 +182,8 @@ class AdminAuditEventServiceImplTest {
     }
 
     /**
-     * SESSION_REVOKE 从演示白名单移除：动作已由真端点 DELETE /api/admin/ops/sessions/{sessionId}
-     * 的审计先行落库写入，演示入口关闭以防同动作双入口污染只增不改的审计表。
+     * SESSION_REVOKE 由真端点 DELETE /api/admin/ops/sessions/{sessionId} 的审计先行落库写入，
+     * 演示入口不接受，以防同动作双入口污染只增不改的审计表。
      */
     @Test
     void recordEventRejectsMigratedRevokeSessionAction() {
@@ -206,7 +205,7 @@ class AdminAuditEventServiceImplTest {
         verify(adminAuditEventDao, never()).insert(any());
     }
 
-    /** 手动吊销会话（API §8.22）的专用审计入口：动作/对象类型固定、targetId=会话行主键、原因透传。 */
+    /** 手动吊销会话的专用审计入口：动作/对象类型固定、targetId=会话行主键、原因透传。 */
     @Test
     void recordRevokeSessionWritesFixedActionRow() {
         service.recordRevokeSession(1L, "admin", "ADMIN", "primary-uuid", "设备丢失");

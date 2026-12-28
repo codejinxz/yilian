@@ -16,7 +16,7 @@ import org.springframework.web.bind.annotation.RestController;
 import java.util.Map;
 
 /**
- * 管理端审计事件入口（/api/admin/audit-events，API §8.12）：把演示动作写入操作日志。
+ * 管理端审计事件入口（/api/admin/audit-events）：把演示动作写入操作日志。
  *
  * <p>本端点刻意不标 {@code @OperationLog}：它的产出就是一条审计行（action 随请求体动态变化，
  * 注解写不了运行期值），再标一次会产生动作名相同的重复行。白名单校验在服务层， 任意字符串不能污染只增不改的审计表。

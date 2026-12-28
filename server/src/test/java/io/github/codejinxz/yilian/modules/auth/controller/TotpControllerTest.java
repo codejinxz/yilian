@@ -47,8 +47,8 @@ import java.time.Instant;
 import java.util.List;
 
 /**
- * 两步验证自助端点（API §4.10）的 HTTP 层切片测试 [AC-4]：鉴权矩阵（匿名 401）、参数校验、 信封形状与限流注解契约；业务分支（错误密码/错码/密钥
- * 漂移）由集成测试覆盖，此处 Service 用 Mockito 替身。
+ * 两步验证自助端点的 HTTP 层切片测试 [AC-4]：鉴权矩阵（匿名 401）、参数校验、 信封形状与限流注解契约；业务分支（错误密码/错码/密钥 漂移）由集成测试覆盖，此处 Service
+ * 用 Mockito 替身。
  */
 @WebMvcTest(controllers = TotpController.class)
 @Import({
@@ -70,7 +70,7 @@ class TotpControllerTest {
 
     @MockitoBean private ErrorLogRecorder errorLogRecorder;
 
-    /** 当前用户的认证替身（与 AdminUserControllerTest 同款）。 */
+    /** 当前用户的认证替身。 */
     private static Authentication auth() {
         return new TestingAuthenticationToken(USER, null, "ROLE_USER");
     }

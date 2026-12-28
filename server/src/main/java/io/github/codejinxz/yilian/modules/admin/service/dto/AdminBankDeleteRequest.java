@@ -4,7 +4,7 @@ import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.Size;
 
 /**
- * 管理端软删题库请求体（API §8.8）：删除=状态流转进回收站，必须留痕。
+ * 管理端软删题库请求体：删除=状态流转进回收站，必须留痕。
  *
  * @param reason 删除原因，必填 1–255 字符
  */

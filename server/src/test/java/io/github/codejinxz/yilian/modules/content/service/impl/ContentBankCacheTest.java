@@ -248,7 +248,7 @@ class ContentBankCacheTest {
         verify(bankDao, times(1)).findById(BANK_ID);
     }
 
-    /** [AC-3] 负缓存条目以 NullValue 以外的哨兵（Absent 记录）存储并带短 TTL 语义：命中后返回 Absent 而不是空指针。 */
+    /** [AC-3] 负缓存条目以 NullValue 以外的哨兵（Absent 记录）存储：命中后返回 Absent 而不是空指针。 */
     @Test
     void negativeEntriesAreSentinelRecordsNotRawNulls_ac3() {
         when(bankDao.findById(BANK_ID)).thenReturn(Optional.empty());

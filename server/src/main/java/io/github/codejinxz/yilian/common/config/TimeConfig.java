@@ -16,7 +16,7 @@ public class TimeConfig {
     /**
      * 生产时钟：UTC 系统时钟。
      *
-     * @return UTC Clock
+     * @return UTC 时钟
      */
     @Bean
     public Clock systemClock() {

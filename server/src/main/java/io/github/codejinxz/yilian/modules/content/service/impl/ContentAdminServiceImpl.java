@@ -172,7 +172,7 @@ public class ContentAdminServiceImpl implements ContentAdminService {
             String status) {
         SentenceBank bank = requireBank(bankId);
         String normalizedName = name == null ? null : requireName(name);
-        // 契约：null=不改、空串=清空（§8.8）。normalizeDescription 会把空白归一成 null（与「不改」
+        // 契约：null=不改、空串=清空。normalizeDescription 会把空白归一成 null（与「不改」
         // 同形），清空要在归一前截获，以空串穿透到实体层显式置 null。
         String normalizedDescription =
                 description == null
@@ -387,7 +387,7 @@ public class ContentAdminServiceImpl implements ContentAdminService {
             String bankId,
             String status,
             String reason) {
-        // 编辑字段分两类（语义见 API §8.8）：
+        // 编辑字段分两类：
         // - 版本字段 zh/level/tags/note：sentence_versions 不可变（DB 触发器禁止 UPDATE），改内容 = 新增
         //   version_no=最新+1 的版本行并回填指纹，所属题库按「每题递增」推进修订号；
         // - 元字段 bankId/status：只改 sentences 行，移动/状态各自推进修订号。

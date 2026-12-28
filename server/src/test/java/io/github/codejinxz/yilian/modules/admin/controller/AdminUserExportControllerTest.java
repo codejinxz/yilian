@@ -38,7 +38,7 @@ import java.time.Instant;
 import java.util.List;
 
 /**
- * 管理端单用户数据导出端点（API §8.20）的 HTTP 层切片测试：鉴权矩阵（匿名 401 / 非管理员 403）、 裸导出 JSON + Content-Disposition
+ * 管理端单用户数据导出端点的 HTTP 层切片测试：鉴权矩阵（匿名 401 / 非管理员 403）、 裸导出 JSON + Content-Disposition
  * 附件头（信封例外形态）、四切片完整、凭据投影不出现、 目标用户不存在 40400；审计落行与目标存在性断言在 Service 层测试覆盖。
  */
 @WebMvcTest(controllers = AdminUserExportController.class)
@@ -217,7 +217,7 @@ class AdminUserExportControllerTest {
                 .andExpect(jsonPath("$.code").value(ApiCode.NOT_FOUND.code()));
     }
 
-    /** 构造 §8.20 契约形状：账号块 + 每切片一行的导出视图。 */
+    /** 构造导出契约形状：账号块 + 每切片一行的导出视图。 */
     private static AccountExportView exportView() {
         return new AccountExportView(
                 1,

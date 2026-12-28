@@ -5,7 +5,7 @@ import jakarta.validation.constraints.Pattern;
 import jakarta.validation.constraints.Size;
 
 /**
- * 管理端变更角色请求体（API §8.1）。
+ * 管理端变更角色请求体。
  *
  * <p>role 用字符串绑定并在 service 侧解析；管理模块不 import system 的 {@code entity} 包。
  *

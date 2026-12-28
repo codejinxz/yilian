@@ -48,8 +48,8 @@ import java.util.List;
 /**
  * 题库只读接口的 MVC 切片测试：加载真实 {@link SecurityConfig} 验证匿名放行与鉴权边界， Service 用 Mockito 替身。
  *
- * <p>刻意不使用 @SpringBootTest：存量 ImportBatch 实体映射使全上下文无法启动（ddl-auto=validate）， 且这里只需覆盖「路由 + 安全规则 +
- * 信封结构」，可见性判定逻辑由 {@code ContentQueryServiceImplTest} 的纯单元测试负责。
+ * <p>刻意不使用 @SpringBootTest：这里只需覆盖「路由 + 安全规则 + 信封结构」，可见性判定逻辑由 {@code ContentQueryServiceImplTest}
+ * 的纯单元测试负责。
  */
 @WebMvcTest(controllers = BankController.class)
 @Import({
@@ -244,7 +244,7 @@ class BankControllerTest {
                 .andExpect(jsonPath("$.code").value(ApiCode.AUTH_REQUIRED.code()));
     }
 
-    /** 其余规则不变：匿名访问 /api/admin/** 仍被拒。 */
+    /** 匿名访问 /api/admin/** 返回 401 信封。 */
     @Test
     void adminRoutesStayLocked() throws Exception {
         mockMvc.perform(get("/api/admin/banks"))
@@ -275,7 +275,7 @@ class BankControllerTest {
                 "TEM8");
     }
 
-    // ---------- [AC-1] 练习选题句列表（API §5.3.1）可见性矩阵 ----------
+    // ---------- [AC-1] 练习选题句列表可见性矩阵 ----------
 
     /** [AC-1] 匿名取公开库选题句：200 分页信封，练过态两列为 null（「游客=未学」）。 */
     @Test

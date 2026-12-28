@@ -23,11 +23,11 @@ import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
 /**
- * 管理端申诉终审端点（/api/admin/appeals，API §8.16）：分页检索与人工终审。
+ * 管理端申诉终审端点（/api/admin/appeals）：分页检索与人工终审。
  *
- * <p>裁决链路（DATA-MODEL §5.10）：用户申诉提交时 LLM 初裁落「AI 意见」（decision JSON， status 保持
- * PENDING），本端点是人工终审的必经关口——终审才落 ACCEPTED/REJECTED， ACCEPTED 经判分 overlay 参与后续判分。管理员权限由 /api/admin/**
- * 路径矩阵 （SecurityConfig hasRole("ADMIN")）服务端保证。
+ * <p>裁决链路：用户申诉提交时 LLM 初裁落「AI 意见」（decision JSON，status 保持 PENDING），本端点是人工终审的必经关口——终审才落
+ * ACCEPTED/REJECTED，ACCEPTED 经判分 overlay 参与后续判分。管理员权限由 /api/admin/** 路径矩阵（SecurityConfig
+ * hasRole("ADMIN")）服务端保证。
  */
 @RestController
 @RequestMapping("/api/admin/appeals")

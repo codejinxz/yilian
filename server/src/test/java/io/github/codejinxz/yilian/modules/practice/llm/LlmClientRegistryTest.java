@@ -75,7 +75,7 @@ class LlmClientRegistryTest {
         lenient().when(providerCatalog.envKey("zai")).thenReturn("");
         lenient().when(providerCatalog.envKey("zhipu")).thenReturn("sk-zhipu");
         lenient().when(providerCatalog.envKey("oai-responses")).thenReturn("sk-oai");
-        // 密钥解析链：单测里密钥链退化为纯 env 轨（DB 行由集成测试覆盖），保持既有断言语义。
+        // 密钥解析链：单测里密钥链退化为纯 env 轨（DB 行由集成测试覆盖）。
         lenient()
                 .doAnswer(
                         invocation -> {
@@ -232,7 +232,7 @@ class LlmClientRegistryTest {
                             assertThat(config.credentialsComplete()).isTrue();
                         });
 
-        // DB tutor 预留行解密值优先于 env 密钥（覆盖轨密钥链的既有解析口径）。
+        // DB tutor 预留行解密值优先于 env 密钥。
         when(providerKeys.resolveDecrypted(LlmProviderKeys.TUTOR_PROVIDER_ID))
                 .thenReturn(Optional.of("sk-tutor-db"));
         assertThat(registry.chatHandle()).isPresent();
@@ -405,7 +405,7 @@ class LlmClientRegistryTest {
                                         .isEqualTo("https://env.example.com/v4"));
     }
 
-    /** [AC-2] 语义不变：目录非空时覆盖轨休眠——目录未激活仍是 fail-closed（不回落覆盖/env）。 */
+    /** [AC-2] 目录非空时覆盖轨休眠——目录未激活即 fail-closed（不回落覆盖/env）。 */
     @Test
     void overrideRailDormantWhenDirectoryExists_ac2() {
         legacyProperties =

@@ -5,7 +5,7 @@ import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Size;
 
 /**
- * 管理端启停账号请求体（API §8.1）。
+ * 管理端启停账号请求体。
  *
  * @param enabled true 恢复、false 停用
  * @param reason 审计原因，必填 1–255 字符

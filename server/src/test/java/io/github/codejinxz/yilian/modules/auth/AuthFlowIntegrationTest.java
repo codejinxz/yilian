@@ -42,8 +42,8 @@ import java.util.stream.Collectors;
  * bootstrap 凭据由入库的 {@code application-test.yml} 按环境变量 {@code YILIAN_TEST_DB_*} 提供，类初始化时经 {@link
  * TestDatabases#ensureDatabase()} 幂等建库。
  *
- * <p><strong>前置条件</strong>：可用的 MySQL 8 实例与 {@code YILIAN_TEST_DB_PASSWORD} 等环境 变量（见
- * docs/BOOTSTRAP.md §5）。不满足时本类会显式失败，而不是像 Testcontainers 那样跳过。
+ * <p><strong>前置条件</strong>：可用的 MySQL 8 实例与 {@code YILIAN_TEST_DB_PASSWORD} 等环境变量。不满足时本类会显式失败，而不是像
+ * Testcontainers 那样跳过。
  *
  * <p>每个用例开始前清理 {@code spring_session}、{@code spring_session_ATTRIBUTES} 以及除 bootstrap 管理员 {@code
  * admin} 之外的应用账号，并把 {@code admin} 的密码重置为测试值、首登改密标记 置为已改密、角色修正为 {@code
@@ -88,7 +88,7 @@ class AuthFlowIntegrationTest {
      * 记录随机端口并清理上一个用例留下的会话、临时账号与管理员凭据，保证测试可重复执行。
      *
      * <p>{@code yilian_test} 会跨次运行保留数据；若只保留 admin 不修复其凭据，上一次运行 遗留的哈希会让登录用例失败，遗留的「首登未改密」标记则会让业务接口被
-     * 40303 拦下（CI 全新库首次暴露）。因此这里把 admin 的密码重置为测试值、 改密标记置为已改密，并确保其启用且为管理员角色，但不删除该账号（bootstrap 负责创建它）。
+     * 40303 拦下。因此这里把 admin 的密码重置为测试值、 改密标记置为已改密，并确保其启用且为管理员角色，但不删除该账号（bootstrap 负责创建它）。
      */
     @BeforeEach
     void setUp() {
@@ -104,9 +104,8 @@ class AuthFlowIntegrationTest {
         // V5 已把 V1 的 app_user 改名为 users，清理与补数都必须走新表名。
         jdbcTemplate.update("DELETE FROM users WHERE username <> ?", ADMIN_USERNAME);
 
-        // password_changed 一并置位（CI 全新库口径）：CI 每次都是全新库，bootstrap admin
-        // 停留在「首登未改密」态，业务接口会被 PasswordChangeRequiredInterceptor 以 40303
-        // 拦下（ac3 停用吊销用例首次暴露）；本机持久测试库被历史运行置位后掩盖了该差异。
+        // password_changed 一并置位：bootstrap admin 初始处于「首登未改密」态，
+        // 业务接口会被 PasswordChangeRequiredInterceptor 以 40303 拦下。
         // 40303 拦截语义由 MeControllerTest#putSettingsRequiresPasswordChangeWith40303
         // 单独覆盖，这里统一收敛为「健康管理员」夹具。
         int adminUpdated =
@@ -137,7 +136,7 @@ class AuthFlowIntegrationTest {
         assertThat(response.body()).contains("\"enabled\":false");
     }
 
-    /** 未知异常记录器确实把记录写入 error_log，而不是只调用 mock。 */
+    /** 未知异常记录器确实把记录写入 error_log 表。 */
     @Test
     void unexpectedExceptionIsPersistedToErrorLog() {
         MDC.put("traceId", "it-error-log");
@@ -267,8 +266,8 @@ class AuthFlowIntegrationTest {
     }
 
     /**
-     * 过期 access token 的反向测试：用与生产同源的 HS256 编码器自签一个 exp 已过的合法 结构 token（签名有效、只是过期），解码器必须按 JwtException
-     * 拒绝 → 401。 伪造/损坏 token 用例只证明「解析失败」被拒；本条补上「签名有效但过期」同样被拒。
+     * 过期 access token 的反向测试：用与生产同源的 HS256 编码器自签一个 exp 已过的合法结构 token（签名有效、只是过期），解码器必须按 JwtException
+     * 拒绝 → 401；伪造/损坏 token 用例只证明「解析失败」被拒，本用例覆盖「签名有效但过期」同样被拒。
      */
     @Test
     void expiredAccessTokenIsUnauthorized_023ac2() throws Exception {

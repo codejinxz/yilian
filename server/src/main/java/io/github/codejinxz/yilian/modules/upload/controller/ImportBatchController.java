@@ -76,7 +76,7 @@ public class ImportBatchController {
     }
 
     /**
-     * 回滚已提交批次：题目 RECYCLED 软删 + 银行修订号递增下发 tombstone。
+     * 回滚已提交批次：题目 RECYCLED 软删 + 题库修订号递增下发 tombstone。
      *
      * @param batchId 批次 id
      * @param request 回滚原因

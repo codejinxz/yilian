@@ -5,7 +5,7 @@ import io.swagger.v3.oas.annotations.media.Schema;
 import java.time.Instant;
 
 /**
- * 模型复核结果（API §6.13）。
+ * 模型复核结果。
  *
  * @param score 复核分（0–100，已钳制）
  * @param reason 模型复核理由（中文，≤200 字）

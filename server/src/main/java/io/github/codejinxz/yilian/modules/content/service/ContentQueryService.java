@@ -60,7 +60,7 @@ public interface ContentQueryService {
             long bankId, long sinceVersion, int limit, Long userId, boolean admin);
 
     /**
-     * 练习选题句列表（API §5.3.1）：题库内按页浏览 + 当前用户练过态。
+     * 练习选题句列表：题库内按页浏览 + 当前用户练过态。
      *
      * <p>与 {@link #listSentences(long, long, int, Long, boolean)} 刻意不同形：增量端点服务 PWA 离线缓存（版本游标 +
      * tombstone）， 本端点服务练习页选题面板（页码分页 + keyword/level/status 筛选 + 逐行练过态）。可见性与题库详情同口径： 不存在/未发布/已软删回

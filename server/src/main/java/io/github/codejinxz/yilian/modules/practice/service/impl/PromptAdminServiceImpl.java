@@ -22,7 +22,7 @@ import java.util.List;
 import java.util.Set;
 
 /**
- * 管理端 Prompt 版本治理实现（API §8.18）：检索走只读查询，登记与激活走定向 UPDATE 面 + 注册表缓存失效。
+ * 管理端 Prompt 版本治理实现：检索走只读查询，登记与激活走定向 UPDATE 面 + 注册表缓存失效。
  *
  * <p>append-only 纪律的落地点：登记只 INSERT（版本号服务端分配）；激活只经 {@link PromptVersionDao#updateLabel} 的定向
  * UPDATE（SET 面只有 label 一列，行内容三列在 SQL 面不可达）；激活的降级/升级/缓存失效在同一 {@code @Transactional}
@@ -33,7 +33,7 @@ public class PromptAdminServiceImpl implements PromptAdminService {
 
     private static final Logger log = LoggerFactory.getLogger(PromptAdminServiceImpl.class);
 
-    /** 每页条数缺省值（统一分页口径同款）。 */
+    /** 每页条数缺省值（统一分页口径）。 */
     static final int DEFAULT_PAGE_SIZE = 20;
 
     /** 每页条数上限；前端可传更大值，越界归 100 而不是报错。 */
@@ -151,7 +151,7 @@ public class PromptAdminServiceImpl implements PromptAdminService {
     }
 
     /**
-     * 场景名归一：空白视为未过滤；非法取值按 40000 拒绝（与申诉检索筛选同口径，静默归全会让 管理员误以为筛选生效）。
+     * 场景名归一：空白视为未过滤；非法取值按 40000 拒绝（与申诉检索筛选同口径，静默归全会让管理员误以为筛选生效）。
      *
      * @param value 原始参数，可空
      * @return 归一后的场景名；不过滤为 null
@@ -187,10 +187,8 @@ public class PromptAdminServiceImpl implements PromptAdminService {
     }
 
     /**
-     * 实体 → 视图。
-     *
      * @param version 版本行
-     * @return 视图
+     * @return Prompt 版本视图
      */
     private static PromptVersionView toView(PromptVersion version) {
         return new PromptVersionView(

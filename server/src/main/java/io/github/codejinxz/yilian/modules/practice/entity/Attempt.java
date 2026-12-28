@@ -138,8 +138,8 @@ public class Attempt {
      * @param sentenceId 题目 ULID
      * @param sentenceVersionId 版本行 id
      * @param questionVersion 题面版本
-     * @param mode 模式
-     * @param kind 提交类型
+     * @param mode 作答模式（CLOZE / FREE）
+     * @param kind 提交类型（FIRST / RETRY / REVEAL）
      * @param retryOfId 重打来源 attempt，仅 RETRY 时非空
      * @param answer 答案 JSON 文本
      * @param answerHash 载荷哈希
@@ -198,7 +198,7 @@ public class Attempt {
     /**
      * 主键。
      *
-     * @return UUID
+     * @return 提交 UUID
      */
     public String getId() {
         return id;
@@ -252,7 +252,7 @@ public class Attempt {
     /**
      * 版本行 id。
      *
-     * @return 版本 id
+     * @return 版本行 id
      */
     public Long getSentenceVersionId() {
         return sentenceVersionId;
@@ -261,7 +261,7 @@ public class Attempt {
     /**
      * 题面版本。
      *
-     * @return 版本号
+     * @return 题面版本号
      */
     public int getQuestionVersion() {
         return questionVersion;
@@ -270,7 +270,7 @@ public class Attempt {
     /**
      * 模式。
      *
-     * @return 模式
+     * @return CLOZE / FREE
      */
     public AttemptMode getMode() {
         return mode;
@@ -279,7 +279,7 @@ public class Attempt {
     /**
      * 提交类型。
      *
-     * @return 类型
+     * @return FIRST / RETRY / REVEAL
      */
     public AttemptKind getKind() {
         return kind;
@@ -288,7 +288,7 @@ public class Attempt {
     /**
      * 答案 JSON 文本。
      *
-     * @return JSON
+     * @return 答案 JSON 文本
      */
     public String getAnswer() {
         return answer;
@@ -297,7 +297,7 @@ public class Attempt {
     /**
      * 载荷哈希。
      *
-     * @return SHA-256
+     * @return 载荷 SHA-256 哈希
      */
     public String getAnswerHash() {
         return answerHash;
@@ -315,7 +315,7 @@ public class Attempt {
     /**
      * 耗时毫秒。
      *
-     * @return 可空
+     * @return 耗时毫秒，可空
      */
     public Integer getDurationMs() {
         return durationMs;
@@ -324,7 +324,7 @@ public class Attempt {
     /**
      * 创建时间。
      *
-     * @return UTC
+     * @return UTC 时间戳
      */
     public Instant getCreatedAt() {
         return createdAt;

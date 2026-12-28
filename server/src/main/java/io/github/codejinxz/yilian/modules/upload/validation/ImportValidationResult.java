@@ -24,7 +24,7 @@ public record ImportValidationResult(boolean valid, String reason) {
     /**
      * 通过校验。
      *
-     * @return 成功结果
+     * @return 通过结果，reason 为 null
      */
     public static ImportValidationResult ok() {
         return new ImportValidationResult(true, null);
@@ -34,7 +34,7 @@ public record ImportValidationResult(boolean valid, String reason) {
      * 校验失败。
      *
      * @param reason 面向管理员的中文原因，允许为 null（会兜底为「校验未通过」）
-     * @return 失败结果
+     * @return 失败结果；reason 为空白时归一化为「校验未通过」
      */
     public static ImportValidationResult invalid(String reason) {
         return new ImportValidationResult(false, reason);

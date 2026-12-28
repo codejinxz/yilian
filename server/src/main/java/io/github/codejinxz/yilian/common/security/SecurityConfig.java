@@ -91,8 +91,9 @@ public class SecurityConfig {
     /**
      * 定义过滤器链顺序与路径权限。
      *
-     * <p>只有 CSRF 播种、登录、刷新、登出与健康检查公开；接口文档仅在 local profile（且未 同时激活 prod）放行，其他 profile 即使误开 springdoc
-     * 也会落到认证规则；{@code /api/admin/**} 要求 {@code ROLE_ADMIN}，其余接口一律需要认证。登录与刷新虽是公开端点，但仍受 CSRF 校验保护。
+     * <p>公开路径限于 CSRF 播种、登录（含第二步验证）、刷新、登出、注册、图形验证码、公开题库读与健康检查；接口文档仅在 local profile（且未 同时激活
+     * prod）放行，其他 profile 即使误开 springdoc 也会落到认证规则；{@code /api/admin/**} 要求 {@code
+     * ROLE_ADMIN}，其余接口一律需要认证。公开写端点（登录、刷新、登出等）仍受 CSRF 校验保护。
      *
      * @param http Spring Security 构建器
      * @param environment 用于判断接口文档是否仅在 local 放行

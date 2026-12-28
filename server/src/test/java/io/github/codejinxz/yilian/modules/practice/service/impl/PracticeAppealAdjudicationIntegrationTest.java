@@ -47,8 +47,7 @@ import java.util.UUID;
 import java.util.concurrent.atomic.AtomicInteger;
 
 /**
- * 申诉初裁与 overlay 判分集成测试（真实 MySQL）[AC-2]/[AC-4]/[AC-5]/[AC-6]（[AC-4] 补充项：占位回执 verdict=UNAVAILABLE
- * 可达）。
+ * 申诉初裁与 overlay 判分集成测试（真实 MySQL）[AC-2]/[AC-4]/[AC-5]/[AC-6]：覆盖占位回执 verdict=UNAVAILABLE 可达。
  *
  * <p>初裁（[AC-2]）：APPEAL 落库后同步调 LLM，成功落 decision/decision_reason/decided_by=LLM/
  * decided_at/model_snapshot/prompt_version_id 而 status 保持 PENDING；失败/非法输出（重试 1 次）与限流（429 语义）落
@@ -56,8 +55,7 @@ import java.util.concurrent.atomic.AtomicInteger;
  * ACCEPTED 后，本句后续 attempt 以 proposed_answer 作答该槽判对；PENDING/REJECTED
  * 不影响。prompt_version_id（[AC-6]）：初裁行与 MODEL 复核行落 PromptRegistry 的版本 id。
  *
- * <p>LLM 用可编程桩客户端经桩注册表注入；限流用脚本化限流器锁「超限跳过初裁」的完整语义 （与 {@code PracticeModelReviewIntegrationTest}
- * 同款基建）。
+ * <p>LLM 用可编程桩客户端经桩注册表注入；限流用脚本化限流器锁「超限跳过初裁」的完整语义。
  */
 @SpringBootTest(
         webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT,
@@ -355,7 +353,7 @@ class PracticeAppealAdjudicationIntegrationTest {
 
     /**
      * [AC-4] 「初裁不可用」回执态真实可达：占位路径回执 verdict=UNAVAILABLE 且与 decision 列的 {"verdict":"UNAVAILABLE"}
-     * 同源——前端「AI 初裁暂不可用」分支对真实服务端有效， 用户端不再退化为兜底文案「申诉已记录」。
+     * 同源——前端「AI 初裁暂不可用」分支对真实服务端有效，用户端据此展示占位文案。
      */
     @Test
     @DisplayName("[AC-4] 占位回执 verdict=UNAVAILABLE 与存储 decision JSON 同源")
@@ -596,7 +594,7 @@ class PracticeAppealAdjudicationIntegrationTest {
         /**
          * 桩注册表（初裁/复核/答疑共用注入点）。
          *
-         * @return 桩注册表
+         * @return 替换真实客户端注册表的桩注册表实例
          */
         @Bean
         @Primary
@@ -607,7 +605,7 @@ class PracticeAppealAdjudicationIntegrationTest {
         /**
          * 脚本化限流器（默认全量放行）。
          *
-         * @return 脚本化限流器
+         * @return 替换 Redis 限流器的脚本化限流器实例
          */
         @Bean
         @Primary

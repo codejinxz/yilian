@@ -12,7 +12,7 @@ public interface LlmChatClient {
     /**
      * 单次回复输出 token 上限（三协议同源）：思考模型的 thinking 计入 max_tokens（实测 max_tokens=32 时输出全被 thinking
      * 吃掉、stop_reason=max_tokens），768 档会被思考型模型挤占殆尽，提到 2048 保证 thinking 之后仍有正文余量；约 1000+ 汉字，仍覆盖答疑 300
-     * 字上限（PRD §5.4）的成本护栏。
+     * 字上限的成本护栏。
      */
     int MAX_OUTPUT_TOKENS = 2048;
 

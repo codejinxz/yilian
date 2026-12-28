@@ -68,7 +68,7 @@ class SelfAccountLifecycleIntegrationTest {
 
     private String baseUrl;
 
-    /** 清理会话、审计与临时账号；本人域学习记录按用户清理（先摘 append-only 触发器再删行，删后复原——e2e 先例）。 */
+    /** 清理会话、审计与临时账号；本人域学习记录按用户清理（先摘 append-only 触发器再删行，删后复原）。 */
     @BeforeEach
     void setUp() {
         baseUrl = "http://localhost:" + environment.getProperty("local.server.port");
@@ -83,7 +83,7 @@ class SelfAccountLifecycleIntegrationTest {
         jdbcTemplate.update("DELETE FROM spring_session");
         jdbcTemplate.update("DELETE FROM admin_audit_log");
         jdbcTemplate.update("DELETE FROM user_2fa_recovery_codes");
-        // 学习记录按用户清理：上一轮用例的临时账号行与本轮用例的确定性断言互不污染。
+        // 学习记录按用户清理：上一用例的临时账号行与当前用例的确定性断言互不污染。
         jdbcTemplate.update(
                 "DELETE FROM attempt_gradings WHERE attempt_id IN"
                         + " (SELECT id FROM (SELECT id FROM attempts WHERE user_id <> ?) t)",
@@ -330,7 +330,7 @@ class SelfAccountLifecycleIntegrationTest {
         assertThat(row.get("deleted_at")).isNotNull();
     }
 
-    // ------------------------------------------------------------------ helpers
+    // ---------- 辅助方法 ----------
 
     /**
      * 注册并登录，返回 access token 与用户名。
@@ -362,7 +362,7 @@ class SelfAccountLifecycleIntegrationTest {
      * 查询用户 id。
      *
      * @param username 用户名
-     * @return id
+     * @return 用户 id
      */
     private Long userIdOf(String username) {
         return jdbcTemplate.queryForObject(
@@ -370,7 +370,7 @@ class SelfAccountLifecycleIntegrationTest {
     }
 
     /**
-     * 以既有账号登录，返回 access token。
+     * 以已注册账号登录，返回 access token。
      *
      * @param client HTTP 客户端
      * @param username 用户名
@@ -447,7 +447,7 @@ class SelfAccountLifecycleIntegrationTest {
      * @param accessToken access token
      * @param password 当前密码
      * @param totpCode 动态码，可空
-     * @return 响应
+     * @return 删号请求的 HTTP 响应（含状态码与响应体）
      */
     private HttpResponse<String> deleteAccount(
             HttpClient client, String accessToken, String password, String totpCode)

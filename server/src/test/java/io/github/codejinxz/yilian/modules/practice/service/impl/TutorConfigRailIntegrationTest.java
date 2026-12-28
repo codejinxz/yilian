@@ -415,7 +415,7 @@ class TutorConfigRailIntegrationTest {
     @Test
     @DisplayName("[AC-5] 预算未用尽（含 80%+ WARN）护栏直通")
     void ac5_askPassesWhenBudgetNotExhausted() {
-        // 预算 100 元，已用 10 元（10%）→ OK 直通；WARN 边界语义另由 BudgetGuardServiceTest 锁定。
+        // 预算 100 元，已用 10 元（10%）→ OK 直通；WARN 边界语义另由预算护栏单测覆盖。
         seedBudget(100L, 10_000_000L);
 
         // 直通后的落点：本类未开答疑（三态门之二 40304）——预算门没有把请求拦在 40306，

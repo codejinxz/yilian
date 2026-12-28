@@ -38,9 +38,9 @@ import java.time.Instant;
 import java.util.List;
 
 /**
- * 管理端 Prompt 版本治理端点（API §8.18）的 HTTP 层切片测试：管理员 200 与 PageResponse 形状、 筛选参数透传、登记请求校验（name
- * 白名单/content 非空与长度）、激活透传与幂等/冲突口径、鉴权矩阵 （匿名 401 / 非管理员 403）、审计上下文写入（PROMPT_REGISTER/PROMPT_ACTIVATE
- * 的动态对象 id）。 Service 内部分支（版本分配/降级/缓存失效）由集成测试覆盖。
+ * 管理端 Prompt 版本治理端点的 HTTP 层切片测试：管理员 200 与 PageResponse 形状、 筛选参数透传、登记请求校验（name 白名单/content
+ * 非空与长度）、激活透传与幂等/冲突口径、鉴权矩阵 （匿名 401 / 非管理员 403）、审计上下文写入（PROMPT_REGISTER/PROMPT_ACTIVATE 的动态对象 id）。
+ * Service 内部分支（版本分配/降级/缓存失效）由集成测试覆盖。
  */
 @WebMvcTest(controllers = AdminPromptController.class)
 @Import({

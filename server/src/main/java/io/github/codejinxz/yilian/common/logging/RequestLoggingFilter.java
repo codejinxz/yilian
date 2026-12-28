@@ -20,7 +20,7 @@ import java.util.Map;
 import java.util.regex.Pattern;
 
 /**
- * 补齐 AGENTS.md 要求的结构化日志字段：traceId、脱敏 userId、clientIp、module、action 与 durationMs。 请求体（因此也包括密码）永不写日志。
+ * 补齐结构化日志字段：traceId、脱敏 userId、clientIp、module、action 与 durationMs。 请求体（因此也包括密码）永不写日志。
  *
  * <p>该过滤器只处理自己写入 MDC/日志的内容，并在写入前调用 {@link LogMasking#sanitize(String)} 做兜底遮盖；这只是最后一道防线，
  * 调用方仍不得主动把密码、token、Authorization 头等敏感字段写进日志。

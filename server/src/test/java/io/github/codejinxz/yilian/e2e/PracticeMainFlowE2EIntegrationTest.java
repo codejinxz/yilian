@@ -37,11 +37,10 @@ import java.util.stream.Collectors;
 /**
  * 「登录 → 拉题 → 提交 → 批改」主链路端到端集成测试（DoD 硬性项）。
  *
- * <p>此前认证链路（{@code AuthFlowIntegrationTest}，真实 HTTP）与练习链路 （{@code PracticeFlowIntegrationTest}，直调
- * service）互不相连，controller ↔ 鉴权 ↔ 幂等切面 ↔ 真实判分/排程的组合从未在一条链路里验证过。本类在同一进程、同一真实 MySQL（yilian_test） 上用真实
- * HTTP 完成全链路，并断言幂等重放与落库证据。
+ * <p>本类在同一进程、同一真实 MySQL（yilian_test）上通过真实 HTTP 验证 controller ↔ 鉴权 ↔ 幂等切面 ↔
+ * 真实判分/排程的组合链路，并断言幂等重放与落库证据。
  *
- * <p>前置条件与其他集成测试一致：可用 MySQL 与 {@code YILIAN_TEST_DB_*} 环境变量 （docs/BOOTSTRAP.md §5）；不满足时显式失败，不 skip。
+ * <p>前置条件与其他集成测试一致：可用 MySQL 与 {@code YILIAN_TEST_DB_*} 环境变量；不满足时显式失败，不 skip。
  */
 @ActiveProfiles("test")
 @SpringBootTest(
@@ -177,7 +176,7 @@ class PracticeMainFlowE2EIntegrationTest {
         assertThat(count("attempt_gradings", "attempt_id", attemptId)).isEqualTo(1);
     }
 
-    // ---------- HTTP 辅助（AuthFlow 同款） ----------
+    // ---------- HTTP 辅助 ----------
 
     private HttpClient newClient() {
         // test profile 下 XSRF-TOKEN 带 Secure 下发（SecurityConfig 仅对 local 关闭），

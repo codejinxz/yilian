@@ -17,7 +17,7 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
 /**
- * 管理端出题导入（/api/admin/generation/import，API §8.11）：AI 生成句子整批入库。
+ * 管理端出题导入（/api/admin/generation/import）：AI 生成句子整批入库。
  *
  * <p>写路径走 {@link AdminGenerationService}（内部复用 content 导入接缝）；admin 模块不接触 content 的 dao/entity。审计
  * action=GENERATION_IMPORT，对象是合成的批次 id（upload 侧无批次记录，仅作溯源分组）。

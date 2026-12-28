@@ -32,8 +32,8 @@ import java.util.Set;
 /**
  * {@link ContentImportService} 落库链路集成测试 [AC-4]：真实 MySQL + 悲观锁事务。
  *
- * <p>覆盖：逐行落库（PUBLISHED + 快照回填）、银行修订号「每题递增」（P1-1）、 200 行 limit=50 拉满 4 页无丢行（分页回归）、指纹批内重复整批回滚、 DRAFT
- * tombstone（P1-2，经增量流断言）。测试库 yilian_test，每用例清空内容三表。
+ * <p>覆盖：逐行落库（PUBLISHED + 快照回填）、银行修订号「每题递增」、 200 行 limit=50 拉满 4 页无丢行（分页回归）、指纹批内重复整批回滚、 DRAFT
+ * tombstone（经增量流断言）。测试库 yilian_test，每用例清空内容三表。
  */
 @SpringBootTest(
         properties = {
@@ -173,7 +173,7 @@ class ContentImportServiceIntegrationTest {
         assertThat(bankCount).isZero();
     }
 
-    /** [AC-4] 分页回归（P1-1）：200 行导入后 limit=50 拉满 4 页无丢行；DRAFT 回 tombstone（P1-2）。 */
+    /** [AC-4] 分页回归：200 行导入后 limit=50 拉满 4 页无丢行；DRAFT 回 tombstone。 */
     @Test
     @DisplayName("[AC-4] 200 行 limit=50 拉满 4 页无丢行；DRAFT 回 tombstone")
     void ac4_paginationRegressionAndDraftTombstone() {
@@ -189,7 +189,7 @@ class ContentImportServiceIntegrationTest {
         seedImportBatch("batch-it-0003-0000-0000-000000000003");
         contentImportService.importSentences(
                 bankId, "batch-it-0003-0000-0000-000000000003", rows, 9L, T0.toInstant());
-        // 最后一行降级为 DRAFT：增量流应回 tombstone 而不是内容或跳过（P1-2）。
+        // 最后一行降级为 DRAFT：增量流应回 tombstone 而不是内容或跳过。
         String draftSentenceId =
                 jdbcTemplate.queryForObject(
                         "SELECT id FROM sentences WHERE bank_id = ? AND external_key = ?",
@@ -217,7 +217,7 @@ class ContentImportServiceIntegrationTest {
             }
             sinceVersion = page.nextSinceVersion();
         }
-        // hasMore 以「取满 limit」近似：200 行整除 50 时会多拉一次空页自然终止（API §1.6 语义）。
+        // hasMore 以「取满 limit」近似：200 行整除 50 时会多拉一次空页自然终止。
         assertThat(pages).isBetween(4, 5);
         assertThat(seen).hasSize(200);
         assertThat(draftTombstoneStatus).isEqualTo("DRAFT");

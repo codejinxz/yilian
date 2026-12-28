@@ -4,7 +4,7 @@ import io.github.codejinxz.yilian.modules.content.service.vo.SentenceDetail;
 import io.swagger.v3.oas.annotations.media.Schema;
 
 /**
- * 取下一题响应（API §6.1）：优先到期复习，其次新题；无可练题时整个 data 为 null。
+ * 取下一题响应：优先到期复习，其次新题；无可练题时整个 data 为 null。
  *
  * @param sentence 题目内容
  * @param review 复习卡投影；新题时为 null

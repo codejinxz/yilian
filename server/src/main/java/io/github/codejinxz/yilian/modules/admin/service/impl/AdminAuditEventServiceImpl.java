@@ -29,18 +29,12 @@ import java.util.Set;
 @Service
 public class AdminAuditEventServiceImpl implements AdminAuditEventService {
 
-    /**
-     * 动作白名单：前端 appendAuditEvent 的实际调用点（UsersPage/OpsPage/ModelsPage）。
-     * 未来动作上线专属写端点后，从这里移除并改走对应的 @OperationLog。
-     */
+    /** 动作白名单：演示入口允许写入的动作集合；有专属写端点的动作不在其中，避免同动作双入口。 */
     static final Set<String> ALLOWED_ACTIONS =
             Set.of(
-                    // RESET_PASSWORD 已迁移到真端点 POST /api/admin/users/{id}/reset-password
-                    // （@OperationLog 落审计），从演示白名单移除，防同动作双入口。
-                    // EXPORT_USER_DATA 已迁移到真端点 GET /api/admin/users/{id}/export
-                    // （审计先行落库），从演示白名单移除，防同动作双入口。
-                    // SESSION_REVOKE 已迁移到真端点 DELETE /api/admin/ops/sessions/{sessionId}
-                    // （审计先行落库），从演示白名单移除，防同动作双入口。
+                    // RESET_PASSWORD 由 POST /api/admin/users/{id}/reset-password 专属端点落审计。
+                    // EXPORT_USER_DATA 由 GET /api/admin/users/{id}/export 专属端点先行落审计。
+                    // SESSION_REVOKE 由 DELETE /api/admin/ops/sessions/{sessionId} 专属端点先行落审计。
                     // ModelsPage：模型目录与 Prompt 模板演示动作
                     "MODEL_CONFIG_UPDATE", "MODEL_TOGGLE", "PROMPT_UPDATE");
 
@@ -153,7 +147,7 @@ public class AdminAuditEventServiceImpl implements AdminAuditEventService {
     /**
      * 文本归一：去空白、空白归 null、按列宽截断（与 JdbcOperationLogRecorder.auditText 同语义）。
      *
-     * @param value 入参，可空
+     * @param value 待归一的文本，可空
      * @param maxLength 列宽
      * @return 归一值
      */
@@ -164,7 +158,7 @@ public class AdminAuditEventServiceImpl implements AdminAuditEventService {
     /**
      * 动作名归一：去空白，空白归 null。
      *
-     * @param value 入参，可空
+     * @param value 待归一的动作名，可空
      * @return 归一值
      */
     private static String normalize(String value) {

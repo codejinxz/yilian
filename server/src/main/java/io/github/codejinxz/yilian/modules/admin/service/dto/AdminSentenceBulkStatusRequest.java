@@ -7,7 +7,7 @@ import jakarta.validation.constraints.Size;
 import java.util.List;
 
 /**
- * 管理端批量变更题目状态请求体（API §8.8）：一次操作写一条审计。
+ * 管理端批量变更题目状态请求体：一次操作写一条审计。
  *
  * @param ids 题目 id 列表，1–500 条
  * @param status 目标状态 DRAFT/PUBLISHED/DISABLED/RECYCLED/ARCHIVED

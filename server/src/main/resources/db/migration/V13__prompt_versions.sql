@@ -1,4 +1,4 @@
--- V13：prompt_versions 最小注册表（DATA-MODEL §5.19；申诉 LLM 初裁的裁决依据登记）。
+-- V13：prompt_versions 最小注册表（判分与申诉初裁的提示词版本快照）。
 --
 -- 背景：答疑、模型复核、申诉初裁三条 LLM 链路的系统提示此前散落在
 -- 代码常量里；本迁移建最小注册表，把三条首版 prompt 内容登记为版本快照，运行时经
@@ -13,8 +13,8 @@
 --   c) label 取值 ACTIVE|CANDIDATE，CHECK 约束兜底；同一 name 约定至多一个 ACTIVE
 --      （应用层纪律，注册表只按「name + ACTIVE、version 倒序取一」读取，数据多 ACTIVE 时
 --      取最高 version，不做跨行约束）。
---   d) content 为 TEXT：三条首版均 <1KB，TEXT 上限 64KB 足够；prompt 是版本快照非密钥
---      （版本快照非密钥），无敏感数据。
+--   d) content 为 TEXT：三条首版均 <1KB，TEXT 上限 64KB 足够；prompt 是版本快照非密钥，
+--      无敏感数据。
 --   e) 零物理外键（仓库纪律）；无 append-only 触发器——label 的 ACTIVE/CANDIDATE 流转
 --      本来就是 UPDATE 语义，行内容（name/version/content）以「不改写」为纪律、由唯一键
 --      与代码路径保证。
@@ -22,7 +22,7 @@
 --      重复执行不产生第二行、不报错（Flyway 正常只跑一次，此处防手工重放）。
 --   g) 种子内容与代码内兜底常量逐字一致（TutorServiceImpl.systemPrompt、
 --      ModelReviewPromptBuilder.systemPrompt、AppealAdjudicationPromptBuilder.systemPrompt）：
---      注册表读取失败/缺行时代码回退到同文常量，主链路降级不中断（AGENTS §2.2）。
+--      注册表读取失败/缺行时代码回退到同文常量，主链路降级不中断。
 -- 回滚：DROP TABLE prompt_versions；三条链路回退到代码常量（调用方已按缺行降级设计）。
 
 CREATE TABLE prompt_versions (

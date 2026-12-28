@@ -3,9 +3,9 @@ package io.github.codejinxz.yilian.modules.practice.service;
 import io.github.codejinxz.yilian.modules.practice.service.vo.AdminAttemptRawView;
 
 /**
- * 管理端查看答题原文用例（API §8.7）：原文默认不可见红线的唯一豁免口。
+ * 管理端查看答题原文用例：原文默认不可见红线的唯一豁免口。
  *
- * <p>每次查看必须带原因并先落审计行，auditId 随视图返回；不提供任何批量形态。 判分取最新行（模型复核追加的高序号行），原文回放不做裁剪。
+ * <p>每次查看必须带原因并先落审计行，auditId 随视图返回；不提供任何批量形态。判分取最新行（模型复核追加的高序号行）， 原文回放不做裁剪。
  */
 public interface AdminAttemptRawService {
 

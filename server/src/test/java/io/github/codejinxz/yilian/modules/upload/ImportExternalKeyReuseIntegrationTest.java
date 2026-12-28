@@ -29,12 +29,11 @@ import java.time.LocalDateTime;
 import java.util.List;
 
 /**
- * external_key 唯一键双入口回归：真实 MySQL yilian_test。
+ * external_key 唯一键双入口约束：真实 MySQL yilian_test。
  *
- * <p>回归背景：若 external_key 固定 {@code gen_%04d} 行号，行号每请求重排，同库第二次导入 必撞唯一键：内容不同 → DataIntegrityViolation
- * 冒 500；内容相同 → 本应按指纹 40904。回滚批次后文件重导同文件也会撞被回收行仍占用的 key。现 AI 导入 的 key 带批次前缀（按请求隔离）；文件路径在唯一键兜底冲突时翻译为
- * 40904。 V11 起 {@code uk_sentence_active_external} 仅约束活跃行（回收行键占用释放），重导放行； 活跃行互斥由生成列唯一键 +
- * 导入事务锁（bankDao.lockById 串行化同库导入）承接，并发兜底不回归。
+ * <p>AI 导入的 key 带批次前缀（按请求隔离），同库第二次导入不同内容不撞唯一键，同内容按指纹 40904；文件路径在唯一键兜底冲突时翻译为 40904。V11 起 {@code
+ * uk_sentence_active_external} 仅约束活跃行（回收行键占用释放），重导放行；活跃行互斥由生成列唯一键 + 导入事务锁（bankDao.lockById
+ * 串行化同库导入）承接。
  */
 @SpringBootTest(
         properties = {
@@ -109,7 +108,7 @@ class ImportExternalKeyReuseIntegrationTest {
         assertThat(activeSentenceCount(bankId)).isEqualTo(1);
     }
 
-    /** [AC-3] 同库两次 AI 导入不同内容：external_key 按批次隔离，两次都成功（修复前第二次 500）。 */
+    /** [AC-3] 同库两次 AI 导入不同内容：external_key 按批次隔离，两次都成功。 */
     @Test
     @DisplayName("[AC-3] AI 导入不同内容两次 → 均成功且 key 唯一")
     void ac3_aiImportDifferentContentTwiceSucceedsWithUniqueKeys() {
@@ -195,8 +194,8 @@ class ImportExternalKeyReuseIntegrationTest {
     }
 
     /**
-     * [AC-5] 活跃行互斥回归：两个活跃行同 (bank_id, external_key) —— 唯一键兜底冲突翻译为 40904（V11
-     * 后并发导入防护的数据库层验证；回收行不挡、活跃行照挡）。
+     * [AC-5] 活跃行互斥：两个活跃行同 (bank_id, external_key) —— 唯一键兜底冲突翻译为 40904（V11
+     * 起并发导入防护的数据库层验证；回收行不挡、活跃行照挡）。
      */
     @Test
     @DisplayName("[AC-5] 活跃行同键第二批次 → 40904 整批失败")
@@ -240,8 +239,8 @@ class ImportExternalKeyReuseIntegrationTest {
     }
 
     /**
-     * [AC-5] 并发导入兜底不回归：两线程同时提交同键不同内容的两批，行锁串行化后 恰好一批 COMMITTED、另一批撞 {@code
-     * uk_sentence_active_external} 收敛为 FAILED （事务体由 causedByDataIntegrityViolation 翻译为 40904）。
+     * [AC-5] 并发导入兜底：两线程同时提交同键不同内容的两批，行锁串行化后恰好一批 COMMITTED、另一批撞 {@code uk_sentence_active_external}
+     * 收敛为 FAILED（事务体由 causedByDataIntegrityViolation 翻译为 40904）。
      */
     @Test
     @DisplayName("[AC-5] 并发同键导入 → 恰一批成功")

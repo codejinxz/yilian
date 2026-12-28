@@ -33,7 +33,7 @@ public interface ImportBatchService {
     ImportBatchViewResponse commit(String batchId, YilianUserPrincipal actor);
 
     /**
-     * 回滚已提交批次：题目 RECYCLED 软删 + 银行修订号逐题递增（增量流下发 tombstone）； 已回滚批次幂等返回。
+     * 回滚已提交批次：题目 RECYCLED 软删 + 题库修订号逐题递增（增量流下发 tombstone）； 已回滚批次幂等返回。
      *
      * @param batchId 批次 id
      * @param reason 回滚原因（审计必填）

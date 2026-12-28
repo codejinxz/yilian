@@ -32,10 +32,8 @@ import java.util.List;
 import java.util.UUID;
 
 /**
- * 游客升级集成测试（真实 MySQL yilian_test）[AC-7]：≤100 条校验、同载荷 skip、 异载荷 40903 整体回滚、retryOfId 链可迁移、迁移不触发 FSRS
+ * 游客升级集成测试（真实 MySQL yilian_test）[AC-7]：≤100 条校验、同载荷 skip、异载荷 40903 整体回滚、retryOfId 链可迁移、迁移不触发 FSRS
  * 排程。
- *
- * <p>Spring 上下文与 {@code PracticeFlowIntegrationTest} 同配置，复用缓存；自清口径一致。
  */
 @SpringBootTest(
         properties = {
@@ -224,7 +222,7 @@ class GuestUpgradeIntegrationTest {
     /**
      * 触发器定义：名称/表/事件/文案。
      *
-     * @return 定义列表
+     * @return 触发器定义数组（名称/表/事件/文案）
      */
     private String[][] triggerDefs() {
         return new String[][] {
@@ -317,10 +315,10 @@ class GuestUpgradeIntegrationTest {
     /**
      * 构造 CLOZE FIRST 提交。
      *
-     * @param target 目标题目
-     * @param slot 槽值
+     * @param target 目标题目及其版本
+     * @param slot 槽位答案
      * @param retryOfId 重打来源，可空
-     * @return 提交命令
+     * @return 带固定作答耗时的 CLOZE FIRST 提交命令
      */
     private AttemptCommand clozeFirst(
             ImportedSentence target, AnswerPayload.Slot slot, String retryOfId) {
@@ -341,7 +339,7 @@ class GuestUpgradeIntegrationTest {
      * 正确槽值。
      *
      * @param ref 参考译文
-     * @return 槽
+     * @return 填参考译文的槽位答案
      */
     private AnswerPayload.Slot correctSlot(String ref) {
         return new AnswerPayload.Slot(0, ref);
@@ -351,7 +349,7 @@ class GuestUpgradeIntegrationTest {
      * 表行数（白名单内调用）。
      *
      * @param table 表名
-     * @return 行数
+     * @return 表的当前行数
      */
     private long count(String table) {
         Long value = jdbcTemplate.queryForObject("SELECT COUNT(*) FROM " + table, Long.class);
@@ -361,7 +359,7 @@ class GuestUpgradeIntegrationTest {
     /**
      * A 题错误槽值（80 分）。
      *
-     * @return 槽
+     * @return 与 A 题参考译文仅两词不同的槽位答案
      */
     private AnswerPayload.Slot wrongSlotA() {
         return new AnswerPayload.Slot(0, "He is paying less and less attention to this matter.");
@@ -370,7 +368,7 @@ class GuestUpgradeIntegrationTest {
     /**
      * B 题错误槽值（部分命中）。
      *
-     * @return 槽
+     * @return 比 B 题参考译文多一词的槽位答案
      */
     private AnswerPayload.Slot wrongSlotB() {
         return new AnswerPayload.Slot(0, "The meeting was held as scheduled yesterday.");

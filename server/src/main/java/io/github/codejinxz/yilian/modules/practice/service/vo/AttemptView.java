@@ -6,7 +6,7 @@ import io.swagger.v3.oas.annotations.media.Schema;
 import java.time.Instant;
 
 /**
- * 提交/详情响应（API §6.2 / §6.3 同构）。
+ * 提交/详情响应。
  *
  * @param attemptId 幂等键
  * @param sentenceId 题目 ULID

@@ -12,10 +12,10 @@ import java.util.List;
 import java.util.Set;
 
 /**
- * 导入行业务校验器：逐行产出 DATA-MODEL §6.7 结构的字段级错误。
+ * 导入行业务校验器：逐行产出字段级错误。
  *
  * <p>校验口径（zh 4–60 字、ref 8–300、note 20–300、 chunks 非空且每块至少一个非空答案、blank 下标必须命中语块、chunks[].answers[0]
- * 按序拼接 normalize 后与 ref 一致），并补充设计文档要求的 tags 1–5 个。 指纹去重（批内 + 题库）由服务层叠加为 DUPLICATE_SENTENCE，不在本器职责内。
+ * 按序拼接 normalize 后与 ref 一致），并校验 tags 为 1–5 个。 指纹去重（批内 + 题库）由服务层叠加为 DUPLICATE_SENTENCE，不在本器职责内。
  */
 @Component
 public final class ImportBusinessValidator {
@@ -122,7 +122,7 @@ public final class ImportBusinessValidator {
      * 规范化文本用于拼接比对（与指纹/判分的 norm 口径一致：小写、折叠空白）。
      *
      * @param value 原文
-     * @return 规范化结果
+     * @return strip、转小写并折叠空白后的文本
      */
     private String normalize(String value) {
         return value.strip().toLowerCase().replaceAll("\\s+", " ");

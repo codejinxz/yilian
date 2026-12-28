@@ -105,8 +105,7 @@ class LikeEscapeIntegrationTest {
         assertThat(exact.getTotalElements()).isEqualTo(1L);
         assertThat(exact.getContent().getFirst().getName()).isEqualTo("全场0%_折扣专场");
 
-        // 未转义的 % 作为通配符的老语义不再成立：传入带裸 % 的字符串只按字面量找（这里转义后同上，
-        // 而「0」作为子串能命中的行也必须是包含字面 0%_折 的那一行才对——用转义后的关键字双重确认）。
+        // 转义后的关键字按字面量匹配：子串关键字只命中名称里含该片段的那一行。
         var substring =
                 bankDao.searchVisible(
                         null, StringUtils.escapeLike("折扣"), null, PageRequest.of(0, 20));
@@ -151,7 +150,7 @@ class LikeEscapeIntegrationTest {
         assertThat(exact.getTotalElements()).isEqualTo(1L);
         assertThat(exact.getContent().getFirst().getUsername()).isEqualTo("user_x_y");
 
-        // 裸 _ 若仍是通配符，「user」+ 任意两字符会误命中；转义后按字面量找不到。
+        // 按字面量匹配：转义后的子串 user 命中 user_x_y。
         var literalOnly =
                 appUserDao.search(
                         StringUtils.escapeLike("user"),

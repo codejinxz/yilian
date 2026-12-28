@@ -54,7 +54,10 @@ import java.time.Instant;
 import java.time.LocalDate;
 import java.util.List;
 
-/** 练习接口的 MVC 切片测试：真实 {@link SecurityConfig} 验证鉴权边界与信封结构， Service 用 Mockito 替身；覆盖限流注解口径（60/min）。 */
+/**
+ * 练习接口的 MVC 切片测试：真实 {@link SecurityConfig} 验证鉴权边界与信封结构， Service 用 Mockito 替身；覆盖限流注解口径（提交 60/min、复核
+ * 5/min）。
+ */
 @WebMvcTest(controllers = PracticeController.class)
 @Import({
     SecurityConfig.class,
@@ -382,7 +385,7 @@ class PracticeControllerTest {
     }
 
     /**
-     * next 成功：bankId/excludeSentenceId 透传（归一化为 excludeIds 集合），mode 仅做取值校验不参与选题（Q1 一句一卡），信封承载
+     * next 成功：bankId/excludeSentenceId 透传（归一化为 excludeIds 集合），mode 仅做取值校验不参与选题（一句一卡），信封承载
      * sentence/review/selection。
      */
     @Test

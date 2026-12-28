@@ -95,9 +95,9 @@ public class FsrsParameterVersion {
     /**
      * 优化器产出的全局候选权重行。
      *
-     * @param weightsJson 21 维 FSRS-6 权重 JSON（DATA-MODEL §6.8）
+     * @param weightsJson 21 维 FSRS-6 权重 JSON
      * @param sampleCount 训练样本数
-     * @param metricsJson 训练指标 JSON（DATA-MODEL §6.9：logLoss/rmse/optimizer/optimizerVersion）
+     * @param metricsJson 训练指标 JSON（logLoss/rmse/optimizer/optimizerVersion）
      * @param createdBy 触发优化的管理员 id
      * @param now 服务端时钟
      * @param reason 落库理由（谁在何时优化了谁的数据）
@@ -161,7 +161,7 @@ public class FsrsParameterVersion {
     /**
      * 训练样本数（种子行为 0）。
      *
-     * @return 样本数
+     * @return 训练样本数
      */
     public int getSampleCount() {
         return sampleCount;
@@ -177,7 +177,7 @@ public class FsrsParameterVersion {
     }
 
     /**
-     * 训练指标 JSON 原文（DATA-MODEL §6.9），种子行为 null。
+     * 训练指标 JSON 原文（logLoss/rmse/optimizer/optimizerVersion），种子行为 null。
      *
      * @return JSON 字符串，可空
      */
@@ -215,7 +215,7 @@ public class FsrsParameterVersion {
     /**
      * 创建时间。
      *
-     * @return UTC
+     * @return UTC 时间戳
      */
     public Instant getCreatedAt() {
         return createdAt;

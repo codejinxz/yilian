@@ -77,7 +77,7 @@ public class JdbcOperationLogRecorder implements OperationLogRecorder {
     }
 
     /**
-     * 旧注解可能仍写 auth/import；落库前映射到 DATA-MODEL §7 允许的模块，避免违反 CHECK 约束。
+     * 旧注解可能仍写 auth/import；落库前映射到数据库 CHECK 约束允许的模块。
      *
      * @param module 注解模块名
      * @return 合法模块名

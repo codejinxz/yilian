@@ -10,7 +10,7 @@ import java.util.Map;
  * <p>口径固定：{@code 成本(元) = 输入token × inputPerMillionCny / 1e6 + 输出token × outputPerMillionCny / 1e6}，
  * 微元 = 成本(元) × 1e6，即 <strong>输入单价 × 输入token + 输出单价 × 输出token</strong>（除以与乘回 1e6 相消， 全 BigDecimal
  * 无浮点误差），合计后 <strong>整体一次</strong> ROUND_HALF_UP 取整——先分后舍，不做逐项舍入，
- * 保证同一输入在任何调用点得到同一个整数。模型无定价（未配置/条目无效）返回 null=不计入预算 （fail-open：护栏只对已定价模型生效，定价缺失不拦调用只记 NULL，如实免费语义）。
+ * 保证同一输入在任何调用点得到同一个整数。模型无定价（未配置/条目无效）返回 null=不计入预算 （fail-open：护栏只对已定价模型生效，定价缺失不拦调用只记 NULL）。
  *
  * <p>本类不做 I/O、不持有状态：三处记账点（答疑/复核/初裁）在落库前各调一次，输入完全决定输出。
  */

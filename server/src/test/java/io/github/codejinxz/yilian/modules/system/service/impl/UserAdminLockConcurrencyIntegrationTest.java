@@ -160,7 +160,7 @@ class UserAdminLockConcurrencyIntegrationTest {
     /**
      * 统计启用且未删除的管理员数量。
      *
-     * @return 数量
+     * @return 启用且未删除的管理员数量
      */
     private int activeAdminCount() {
         Integer count =

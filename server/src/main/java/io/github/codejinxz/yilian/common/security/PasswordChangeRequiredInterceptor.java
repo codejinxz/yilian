@@ -20,7 +20,7 @@ import java.util.Set;
 @Component
 public class PasswordChangeRequiredInterceptor implements HandlerInterceptor {
 
-    /** 首次登录仍可调用的认证端点；与 API §1.4 保持一致。 */
+    /** 首次登录仍可调用的认证端点。 */
     private static final Set<String> ALLOWED_PATHS =
             Set.of("/api/auth/me", "/api/auth/password", "/api/auth/logout", "/api/auth/csrf");
 

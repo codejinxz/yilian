@@ -30,13 +30,13 @@ import java.util.Map;
  *
  * <p>AC-1：登记分配「现存最大 +1」且 label=CANDIDATE（不自动激活）；校验拒绝（name 白名单、content 空白/超长）零落库；列表检索过滤与统一 分页口径；激活的
  * 40400（不存在）口径。 AC-2：激活后注册表（真实 PromptRegistryImpl + Caffeine L1）即时取新版本（prompt_version_id
- * 换轨的语义基础）；evictAll 接线后重复读不回旧值；旧 ACTIVE 行降 CANDIDATE（重启旧版本=回滚语义是合法治理动作）；对已 ACTIVE 行重复激活幂等返回。
+ * 换轨的语义基础）；evictAll 清理缓存使重复读不回旧值；旧 ACTIVE 行降 CANDIDATE（重启旧版本=回滚语义是合法治理动作）；对已 ACTIVE 行重复激活幂等返回。
  *
  * <p>真实注册表（无桩）：走 CacheConfig 的 Caffeine 缓存全链路——「激活前缓存旧值、激活后换新值」 只有在 evictAll 真正接线时才成立，桩注册表测不出这条。
  * 本类独立 Spring 上下文（properties 单独成键），缓存从空开始。
  *
- * <p>跨套件纪律：V13 schema 套件断言 prompt_versions 恰含三条种子行——本类每个用例前后都把表恢复为 V13 种子状态（DELETE 全表 + 按三个兜底常量逐字回插
- * v1 ACTIVE；常量与 V13 种子同文由 V13 套件的 同文断言保证），避免删种子行让后跑的套件看到空表。
+ * <p>跨套件纪律：V13 schema 断言 prompt_versions 恰含三条种子行——本类每个用例前后都把表恢复为 V13 种子状态（DELETE 全表 + 按三个兜底常量逐字回插
+ * v1 ACTIVE），避免删种子行让后跑的套件看到空表。
  */
 @SpringBootTest(
         webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT,
@@ -60,7 +60,7 @@ class PromptRegistryWritePathIntegrationTest {
         restoreSeedRows();
     }
 
-    /** 用例后把表恢复为 V13 种子状态（后跑的套件如 V13 schema 断言种子行恰在）。 */
+    /** 用例后把表恢复为 V13 种子状态，保证后续套件看到种子行。 */
     @AfterEach
     void restoreSeedAfter() {
         restoreSeedRows();
@@ -116,7 +116,7 @@ class PromptRegistryWritePathIntegrationTest {
     @Test
     @DisplayName("[AC-2] 激活后注册表即时换轨且旧值不再可见")
     void ac2_activationSwapsRegistryEntryAndDemotesPreviousActive() {
-        // 旧值即种子 v1（读端真相：内容与兜底常量同文，V13 套件锁定）。
+        // 旧值即种子 v1（读端真相：内容与兜底常量同文）。
         long v1Id = seedRowId("review");
         String v1Content = ModelReviewPromptBuilder.systemPrompt();
         PromptRegistry.Entry beforeRegister = promptRegistry.load("review");
@@ -141,7 +141,7 @@ class PromptRegistryWritePathIntegrationTest {
         assertThat(activated.label()).isEqualTo("ACTIVE");
         assertThat(activated.version()).isEqualTo(2);
 
-        // 激活即时换轨：注册表取新版本（prompt_version_id 换轨的语义基础），evictAll 接线后重复读不回旧值。
+        // 激活即时换轨：注册表取新版本（prompt_version_id 换轨的语义基础），evictAll 清理缓存后重复读不回旧值。
         for (int read = 0; read < 3; read++) {
             PromptRegistry.Entry entry = promptRegistry.load("review");
             assertThat(entry)
@@ -226,10 +226,7 @@ class PromptRegistryWritePathIntegrationTest {
                         error -> assertThat(error.apiCode()).isEqualTo(ApiCode.VALIDATION_FAILED));
     }
 
-    /**
-     * 把 prompt_versions 恢复为 V13 种子状态：清全表后按三个兜底常量逐字回插 v1 ACTIVE （常量与 V13 种子同文由 V13 schema
-     * 套件的同文断言保证）。
-     */
+    /** 把 prompt_versions 恢复为 V13 种子状态：清全表后按三个兜底常量逐字回插 v1 ACTIVE（常量与 V13 种子同文）。 */
     private void restoreSeedRows() {
         jdbcTemplate.update("DELETE FROM prompt_versions");
         insertSeedRow("ask", TutorServiceImpl.ASK_SYSTEM_PROMPT_FALLBACK);
@@ -271,7 +268,7 @@ class PromptRegistryWritePathIntegrationTest {
      * 按 id 读版本行（行真相断言用）。
      *
      * @param id 版本行 id
-     * @return 行数据
+     * @return prompt_versions 行快照
      */
     private Map<String, Object> loadPromptRow(long id) {
         List<Map<String, Object>> rows =

@@ -34,7 +34,7 @@ import java.time.Instant;
 import java.util.List;
 
 /**
- * 邀请码两端点（API §8.1）的 HTTP 层切片测试 [AC-4]：POST 返回一次性明文与展示前缀、GET 只给前缀 （hash 不可逆不给明文），鉴权矩阵（匿名 401 / 非管理员
+ * 邀请码两端点的 HTTP 层切片测试 [AC-4]：POST 返回一次性明文与展示前缀、GET 只给前缀 （hash 不可逆不给明文），鉴权矩阵（匿名 401 / 非管理员
  * 403）[AC-1]；码的随机性与哈希落库由 {@code UserAccountServiceImplTest} 覆盖，此处 Service 用 Mockito 替身。
  */
 @WebMvcTest(controllers = AdminInviteController.class)

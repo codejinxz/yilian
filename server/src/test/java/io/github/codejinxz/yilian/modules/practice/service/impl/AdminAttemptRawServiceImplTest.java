@@ -27,7 +27,7 @@ import tools.jackson.databind.json.JsonMapper;
 
 import java.time.Instant;
 
-/** 查看答题原文服务单测（API §8.7）：原因必填、提交存在性、审计先行落库拿 auditId、 原文 JSON 与最新判分的装配、重复查看各落一条审计。 */
+/** 查看答题原文服务单测：原因必填、提交存在性、审计先行落库拿 auditId、原文 JSON 与最新判分的装配、重复查看各落一条审计。 */
 class AdminAttemptRawServiceImplTest {
 
     private static final String ATTEMPT_ID = "3f0e5c1a-0000-0000-0000-000000000001";

@@ -3,7 +3,7 @@ package io.github.codejinxz.yilian.modules.admin.service.dto;
 import io.swagger.v3.oas.annotations.media.Schema;
 
 /**
- * 审计事件请求体（API §8.12）：演示动作的通用审计入口。
+ * 审计事件请求体：演示动作的通用审计入口。
  *
  * @param action 审计动作，必填且必须在白名单内
  * @param targetType 对象类型，可空

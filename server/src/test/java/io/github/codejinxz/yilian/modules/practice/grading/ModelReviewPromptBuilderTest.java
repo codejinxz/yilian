@@ -105,7 +105,7 @@ class ModelReviewPromptBuilderTest {
         assertThat(prompt).contains("（未填写）");
     }
 
-    /** 合法 JSON：分数如实、理由如实。 */
+    /** 合法 JSON：分数与理由原样解析。 */
     @Test
     @DisplayName("解析合法 JSON 输出")
     void parsesValidJson() {

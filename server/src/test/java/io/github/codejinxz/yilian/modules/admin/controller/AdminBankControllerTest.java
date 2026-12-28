@@ -42,7 +42,7 @@ import org.springframework.test.web.servlet.MockMvc;
 import java.util.List;
 
 /**
- * 题库域六端点（API §8.8）的 HTTP 层切片测试 [AC-5]：检索分页、新建、详情、部分更新、软删与题库内题目列表的 绑定/校验/审计上下文，以及鉴权矩阵（匿名 401 / 非管理员
+ * 题库域六个端点的 HTTP 层切片测试 [AC-5]：检索分页、新建、详情、部分更新、软删与题库内题目列表的 绑定/校验/审计上下文，以及鉴权矩阵（匿名 401 / 非管理员
  * 403）[AC-1]； 生命周期与批量语义分支由 {@code ContentAdminServiceImplTest} 覆盖，此处 Service 用 Mockito 替身。
  */
 @WebMvcTest(controllers = AdminBankController.class)

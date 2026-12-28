@@ -3,7 +3,7 @@ package io.github.codejinxz.yilian.modules.admin.service.vo;
 import io.swagger.v3.oas.annotations.media.Schema;
 
 /**
- * 运维页限流计数投影单条（API §8.23）。
+ * 运维页限流计数投影单条。
  *
  * <p>来源是 Redis {@code ratelimit} 键（ZSET 滑动窗口）的只读投影，不是 SQL 数据； 限流阈值不存储在 Redis，因此只回计数与窗口近似值。
  *

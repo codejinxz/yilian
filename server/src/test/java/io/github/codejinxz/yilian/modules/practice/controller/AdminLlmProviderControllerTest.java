@@ -44,8 +44,8 @@ import org.springframework.test.web.servlet.MockMvc;
 import java.util.List;
 
 /**
- * 管理端 provider 目录端点（API §8.15）的 HTTP 层切片测试 [AC-2]：鉴权矩阵（匿名 401 / 非管理员 403）、GET 形状 （hasKey/active、无
- * apiKey 字段）、POST/PUT/DELETE/activate 透传与审计注解口径（四个写操作标 LLM_CONFIG_UPDATE、 读不标）、POST id 形态 Bean
+ * 管理端 provider 目录端点的 HTTP 层切片测试 [AC-2]：鉴权矩阵（匿名 401 / 非管理员 403）、GET 形状 （hasKey/active、无 apiKey
+ * 字段）、POST/PUT/DELETE/activate 透传与审计注解口径（四个写操作标 LLM_CONFIG_UPDATE、 读不标）、POST id 形态 Bean
  * Validation；服务层分支由 {@code LlmProviderAdminServiceImplTest} 覆盖。
  */
 @WebMvcTest(controllers = AdminLlmProviderController.class)

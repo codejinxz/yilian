@@ -40,8 +40,8 @@ import java.util.concurrent.TimeUnit;
 /**
  * 导入批次五端点服务层集成测试 [AC-1/2/3/5]：真实 MySQL + 真实本地对象存储。
  *
- * <p>覆盖 ACCEPTANCE #10（50 行 3 错 → 3 行标红 47 入库）、重复 commit 幂等、 回滚后增量流 tombstone + 银行修订号递增、指纹重复
- * DUPLICATE_SENTENCE 与 commit 阶段唯一索引冲突（批次 FAILED + 40904）。测试库 yilian_test。
+ * <p>覆盖 50 行 3 错 → 3 行标红 47 入库、重复 commit 幂等、回滚后增量流 tombstone + 银行修订号递增、指纹重复 DUPLICATE_SENTENCE 与
+ * commit 阶段唯一索引冲突（批次 FAILED + 40904）。测试库 yilian_test。
  */
 @SpringBootTest(
         properties = {
@@ -74,7 +74,7 @@ class ImportBatchServiceIntegrationTest {
         TestDatabases.ensureDatabase();
     }
 
-    /** 用例后清掉批次与内容表，避免残留行污染其他集成套件（AuthFlow 清 users）。 */
+    /** 用例后清掉批次与内容表，避免残留行污染其他集成套件。 */
     @AfterEach
     void cleanAfter() {
         jdbcTemplate.update("UPDATE sentences SET current_version_id = NULL");
@@ -112,7 +112,7 @@ class ImportBatchServiceIntegrationTest {
                         + " ON DUPLICATE KEY UPDATE enabled = TRUE");
     }
 
-    /** [AC-1] ACCEPTANCE #10：50 行 3 错 → 3 行标红 47 入库；bank.version 逐题递增。 */
+    /** [AC-1] 50 行 3 错 → 3 行标红 47 入库；bank.version 逐题递增。 */
     @Test
     @DisplayName("[AC-1] 50 行 3 错 → 47 入库（ACCEPTANCE #10）")
     void ac1_preview50RowsWith3InvalidThenCommit47() {
@@ -299,7 +299,7 @@ class ImportBatchServiceIntegrationTest {
         assertThat(importBatchService.detail(batchA, 1, 20, null).batch().status())
                 .isEqualTo("FAILED");
 
-        // 场景 2：旧版部分提交遗产——题目已入库、行已 IMPORTED、状态停在 COMMITTING → 补 COMMITTED。
+        // 场景 2：半提交残留——题目已入库、行已 IMPORTED、状态停在 COMMITTING → 补 COMMITTED。
         String batchB = previewAndCommit(bankId, fileJson(2, 0));
         jdbcTemplate.update(
                 "UPDATE import_batches SET status = 'COMMITTING', committed_at = NULL WHERE id = ?",
@@ -432,7 +432,7 @@ class ImportBatchServiceIntegrationTest {
                 "SELECT version FROM sentence_banks WHERE id = ?", Long.class, bankId);
     }
 
-    /** [AC-3] CSV 导入含逗号 chunks：RFC4180 解析后整批可预览可提交，不再 CHUNKS_EMPTY。 */
+    /** [AC-3] CSV 导入含逗号 chunks：RFC4180 解析后整批可预览可提交。 */
     @Test
     @DisplayName("[AC-3] CSV 含逗号 chunks 可预览可提交")
     void ac3_csvImportWithCommaChunksCommits() {
@@ -497,7 +497,7 @@ class ImportBatchServiceIntegrationTest {
      * 构造 multipart 文件。
      *
      * @param filename 文件名
-     * @param json 内容
+     * @param json JSON 内容
      * @return multipart 文件
      */
     private static MockMultipartFile multipart(String filename, String json) {

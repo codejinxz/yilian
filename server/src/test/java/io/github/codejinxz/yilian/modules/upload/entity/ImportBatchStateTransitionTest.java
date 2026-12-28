@@ -11,8 +11,8 @@ import java.time.Instant;
 /**
  * 导入批次状态机单测 [AC-3]：合法迁移字段落位、非法迁移一律拒绝。
  *
- * <p>preview→commit 契约下批次不允许绕过状态机改 {@code status}；这里把设计文档 §4.2 的迁移表逐条固化，防止后续实现回退到旧
- * upload→PROCESSING→resume 语义。 用例名以 {@code ac3_} 前缀对应验收标准 AC-3。
+ * <p>preview→commit 契约下批次不允许绕过状态机改 {@code status}；这里把状态机迁移表逐条固化，防止后续实现回退到旧 upload→PROCESSING→resume
+ * 语义。用例名以 {@code ac3_} 前缀对应验收标准 AC-3。
  */
 class ImportBatchStateTransitionTest {
 
@@ -84,7 +84,7 @@ class ImportBatchStateTransitionTest {
                 .isInstanceOf(IllegalStateException.class);
     }
 
-    /** [AC-3] 超期清扫针对未提交的批次（DATA-MODEL §5.6：超 24 小时未提交即 EXPIRED），COMMITTING 起拒绝。 */
+    /** [AC-3] 超期清扫针对未提交的批次（超 24 小时未提交即 EXPIRED），COMMITTING 起拒绝。 */
     @Test
     @DisplayName("[AC-3] EXPIRED 仅限未提交状态进入")
     void ac3_expireOnlyBeforeCommitting() {
@@ -123,7 +123,7 @@ class ImportBatchStateTransitionTest {
         previewed.markPreviewed(1, 1, 0, null, T1);
         assertThatThrownBy(() -> previewed.markPreviewed(2, 2, 0, null, T2))
                 .isInstanceOf(IllegalStateException.class);
-        // PREVIEWED → EXPIRED 现为合法迁移（超期未提交清扫），在 ac3_expireOnlyBeforeCommitting 单独覆盖。
+        // PREVIEWED → EXPIRED 是合法迁移（超期未提交清扫），在 ac3_expireOnlyBeforeCommitting 单独覆盖。
         assertThat(previewed.getStatus()).isEqualTo(ImportBatchStatus.PREVIEWED);
 
         ImportBatch committed = newPreviewingBatch();

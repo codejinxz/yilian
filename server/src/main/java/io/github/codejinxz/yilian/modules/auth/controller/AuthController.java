@@ -408,8 +408,8 @@ public class AuthController {
     /**
      * 取当前登录用户。
      *
-     * @param principal 当前 principal
-     * @return 当前用户
+     * @param principal 当前请求的认证主体
+     * @return 当前用户视图（id、登录名、角色、是否已改初始密码）
      */
     @Operation(
             summary = "获取当前登录用户",
@@ -444,7 +444,7 @@ public class AuthController {
      *
      * @param command 迁移命令（≤100 条）
      * @param principal 当前用户
-     * @return 迁移结果
+     * @return 迁入、跳过与冲突条数
      */
     @Operation(
             summary = "游客升级：迁入本地提交",

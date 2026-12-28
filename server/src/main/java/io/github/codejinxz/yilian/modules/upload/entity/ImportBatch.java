@@ -16,7 +16,7 @@ import java.time.Instant;
 import java.util.Objects;
 
 /**
- * 导入批次实体，对应 {@code import_batches} 表（DATA-MODEL §5.6，V6 迁移）。
+ * 导入批次实体，对应 {@code import_batches} 表（V6 迁移）。
  *
  * <p>preview→commit 契约下的批次聚合根：preview 同步逐行校验后落 {@code PREVIEWED}， 行级结果在 {@link
  * ImportBatchRow}；commit 在单事务内把 VALID 行写为题目。批次本身不保存文件内容， 原文件留在对象存储（{@code storage_key}）供审计下载。
@@ -68,7 +68,7 @@ public class ImportBatch {
     @Column(name = "imported_rows", nullable = false)
     private long importedRows;
 
-    /** 批次级错误摘要（§6.6 结构的 JSON 文本）；仅服务端可控摘要，不落原文。 */
+    /** 批次级错误摘要 JSON 文本；仅服务端可控摘要，不落原文。 */
     @JdbcTypeCode(SqlTypes.JSON)
     @Column(name = "error_summary")
     private String errorSummary;
@@ -216,7 +216,7 @@ public class ImportBatch {
     }
 
     /**
-     * 进入提交事务；由 commit 入口在写题目之前调用，作为并发重复提交的乐观兜底。
+     * 进入提交事务；由 commit 入口在锁内复检状态后、写题目之前调用。
      *
      * @param now 提交开始时间
      * @throws IllegalStateException 批次不处于 {@link ImportBatchStatus#PREVIEWED} 时抛出
@@ -265,9 +265,9 @@ public class ImportBatch {
     }
 
     /**
-     * 标记整批失败。预览/提交任一步的不可恢复异常都落这里；FAILED 为终态，重新导入需新批次。
+     * 标记整批失败。提交失败或对账确认未入库时调用；FAILED 为终态，重新导入需新批次。
      *
-     * @param errorSummary 失败摘要 JSON 文本，超过合理长度由调用方截断
+     * @param errorSummary 失败摘要 JSON 文本
      * @param now 失败时间
      * @throws IllegalStateException 批次已处于终态或已提交时抛出
      */
@@ -280,8 +280,7 @@ public class ImportBatch {
     }
 
     /**
-     * 清扫超期未提交的批次（DATA-MODEL §5.6：超过 24 小时未提交即 EXPIRED）； PREVIEWING 与 PREVIEWED
-     * 都属于未提交，当前只登记状态，清扫任务尚未实现。
+     * 把超期未提交的批次标记为 EXPIRED；PREVIEWING 与 PREVIEWED 都属于未提交状态。
      *
      * @param now 清扫时间
      * @throws IllegalStateException 批次已进入提交事务或终态时抛出

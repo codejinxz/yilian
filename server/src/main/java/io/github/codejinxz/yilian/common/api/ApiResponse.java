@@ -131,7 +131,7 @@ public final class ApiResponse<T> {
     /**
      * 业务数据。
      *
-     * @return 数据；无数据或失败时为 null
+     * @return 响应载荷；无数据或失败时为 null
      */
     public T getData() {
         return data;

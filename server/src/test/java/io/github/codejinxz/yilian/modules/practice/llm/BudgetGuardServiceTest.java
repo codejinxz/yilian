@@ -109,7 +109,7 @@ class BudgetGuardServiceTest {
         assertThat(guard.gate()).isEqualTo(BudgetGuardService.Status.EXCEEDED);
     }
 
-    /** [AC-4] snapshot 百分比四舍五入：79.99% → 80；超支如实给 120 且状态 EXCEEDED。 */
+    /** [AC-4] snapshot 百分比四舍五入：79.99% → 80；超支不封顶，给 120 且状态 EXCEEDED。 */
     @Test
     @DisplayName("[AC-4] 百分比取整与超支如实")
     void snapshotPercentRounds_ac4() {

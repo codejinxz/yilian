@@ -56,7 +56,7 @@ public class AdminLogServiceImpl implements AdminLogService {
     private final ZoneId dayZone;
 
     /**
-     * 注入只读 Dao、UTC 时钟与日界时区；时钟测试用反射固定（先例同 {@code AdminOverviewServiceImpl}）。
+     * 注入只读 Dao 与日界时区；UTC 时钟在构造时创建，测试用反射固定。
      *
      * @param adminAuditLogQueryDao 操作日志查询 Dao
      * @param adminErrorLogQueryDao 异常日志查询 Dao
@@ -178,7 +178,7 @@ public class AdminLogServiceImpl implements AdminLogService {
     /**
      * 解析 YYYY-MM-DD 为当日 UTC 零点（窗口起点，含）。
      *
-     * @param value 入参，可空
+     * @param value YYYY-MM-DD 日期字符串，可空
      * @param field 字段名，错误提示用
      * @return 窗口起点；null 表示未提供
      * @throws BusinessException 格式非法（40000）
@@ -199,7 +199,7 @@ public class AdminLogServiceImpl implements AdminLogService {
     /**
      * 解析 YYYY-MM-DD 为次日日界零点（窗口终点，不含），使「to=当日」包含整天（时区见 {@link #dayZone}）。
      *
-     * @param value 入参，可空
+     * @param value YYYY-MM-DD 日期字符串，可空
      * @param field 字段名，错误提示用
      * @return 窗口终点；null 表示未提供
      * @throws BusinessException 格式非法（40000）
@@ -248,7 +248,7 @@ public class AdminLogServiceImpl implements AdminLogService {
     /**
      * 解析 actorId 过滤参数。
      *
-     * @param actorId 入参，可空
+     * @param actorId 操作者 id 过滤参数，可空
      * @return 过滤值；null 表示不过滤
      * @throws BusinessException 非数字（40000）
      */
@@ -267,7 +267,7 @@ public class AdminLogServiceImpl implements AdminLogService {
     /**
      * 文本归一：去空白，空白归 null（不过滤）。
      *
-     * @param value 入参，可空
+     * @param value 待归一的文本，可空
      * @return 归一值；空白输入返回 null
      */
     private static String normalizeText(String value) {
@@ -281,7 +281,7 @@ public class AdminLogServiceImpl implements AdminLogService {
      * 关键字 LIKE 转义：统一走 {@link StringUtils#escapeLike}（反斜杠、%、_ 前置反斜杠， 配合 SQL 的 ESCAPE '\\' 让检索语义等于纯
      * contains，不暴露通配符）。
      *
-     * @param keyword 入参，可空
+     * @param keyword 原始关键字，可空
      * @return 转义后的关键字；空白输入返回 null
      */
     private static String escapeLike(String keyword) {

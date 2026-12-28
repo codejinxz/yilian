@@ -34,7 +34,7 @@ public class JpaLlmProviderKeyDao implements LlmProviderKeyDao {
 
     /**
      * upsert（见 Dao 接口）：方法级事务保证「先查到的既有行在本事务内保持受管」——脏检查在 提交时 flush 出 UPDATE；若不加事务，findById
-     * 的只读事务结束后实体已分离，applyUpdate 的修改会静默丢失（集成测试抓到过：第二次 upsert 后密文/时间不变）。
+     * 的只读事务结束后实体已分离，applyUpdate 的修改会静默丢失（第二次 upsert 后密文/时间不变）。
      */
     @Override
     @Transactional

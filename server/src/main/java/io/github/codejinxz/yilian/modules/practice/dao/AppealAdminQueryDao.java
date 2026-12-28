@@ -7,7 +7,7 @@ import java.util.List;
 /**
  * 管理端申诉只读查询 Dao（MyBatis 实现）：列表 JOIN 题目摘要与申诉人，零物理外键下按逻辑关联取数。
  *
- * <p>complex query 归 MyBatis（§3.1）：分页 + 双 JOIN + JSON 列抽取；写路径（终审）仍走 JPA 的定向 UPDATE。
+ * <p>complex query 归 MyBatis：分页 + 双 JOIN + JSON 列抽取；写路径（终审）仍走 JPA 的定向 UPDATE。
  */
 public interface AppealAdminQueryDao {
 

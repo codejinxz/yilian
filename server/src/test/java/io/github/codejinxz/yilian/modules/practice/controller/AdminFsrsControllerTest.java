@@ -42,8 +42,8 @@ import java.util.List;
 import java.util.Map;
 
 /**
- * 管理端 FSRS 端点（API §8.x）的 HTTP 层切片测试 [AC-3]：鉴权矩阵（匿名 401 / 非管理员 403）、 信封形状、样本不足 40000 与非候选启用 40000
- * 的透传、审计注解口径； 优化器数学与启用状态机分别由 {@code FsrsOptimizerTest} 与 {@code FsrsAdminIntegrationTest} 覆盖。
+ * 管理端 FSRS 端点的 HTTP 层切片测试 [AC-3]：鉴权矩阵（匿名 401 / 非管理员 403）、 信封形状、样本不足 40000 与非候选启用 40000 的透传、审计注解口径；
+ * 优化器数学与启用状态机分别由 {@code FsrsOptimizerTest} 与 {@code FsrsAdminIntegrationTest} 覆盖。
  */
 @WebMvcTest(controllers = AdminFsrsController.class)
 @Import({
@@ -215,7 +215,7 @@ class AdminFsrsControllerTest {
                 .andExpect(jsonPath("$.data[0].status").value("CANDIDATE"))
                 .andExpect(jsonPath("$.data[0].weights.length()").value(21))
                 .andExpect(jsonPath("$.data[1].status").value("ACTIVE"))
-                // 种子行是对象形 {"w":[18 维]}:视图如实输出 18 维 w 数组,不是 21 维(曾掩盖 D-2 根因)。
+                // 种子行是对象形 {"w":[18 维]}：视图输出 18 维 w 数组，不是 21 维。
                 .andExpect(jsonPath("$.data[1].weights.length()").value(18))
                 .andExpect(jsonPath("$.data[1].metrics").doesNotExist());
         verify(fsrsAdminService).listParameters();

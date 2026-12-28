@@ -6,7 +6,7 @@ import io.swagger.v3.oas.annotations.media.Schema;
 import java.math.BigDecimal;
 
 /**
- * 用户设置视图，对应 API §4.9。
+ * 用户设置视图。
  *
  * @param timezone IANA 时区
  * @param dailyGoal 每日目标

@@ -99,7 +99,7 @@ class JdbcOperationLogRecorderTest {
         assertThat(values[9]).isNull();
     }
 
-    /** 旧注解的 {@code import} 模块必须在落库前映射为 §7 枚举值 {@code content}，否则会违反 CHECK 约束或落入 system。 */
+    /** 旧注解的 {@code import} 模块必须在落库前归一为 {@code content}：直接落库会违反 CHECK 约束，走默认回落会归入 system。 */
     @Test
     void mapsLegacyImportModuleToContent() {
         MDC.put("traceId", "trace-import");

@@ -11,7 +11,7 @@ import org.springframework.context.annotation.Configuration;
 import java.time.Duration;
 
 /**
- * 目前只启用 L1（Caffeine）缓存。L2（Redis）依赖已引入但尚未接入业务缓存或限流； refresh 会话由 Spring Session JDBC 保存，不使用
+ * 目前只启用 L1（Caffeine）缓存。L2（Redis）尚未接入业务缓存，Redis 当前用于限流计数； refresh 会话由 Spring Session JDBC 保存，不使用
  * Redis。真正需要跨实例热点缓存时再组合两级缓存， 避免多重缓存带来的一致性问题。
  *
  * <p>缓存名契约：只接受本类显式登记的缓存名清单，禁用运行期动态隐式建缓存—— 防止误用方法名建缓存、共享到不合适的统一 spec。命名 {@code
@@ -28,7 +28,7 @@ public class CacheConfig {
     /** 题库列表缓存（匿名公开读）；末段 v1 为键结构版本（键 = 筛选参数指纹，见 BankMetadataCache#listCacheKey）。 */
     public static final String CACHE_BANK_LIST = "content:bank:list:v1";
 
-    /** Prompt 版本缓存（DATA-MODEL §5.19）；键 = 场景名（ask/review/appeal），写路径 evictAll 整体失效。 */
+    /** Prompt 版本缓存；键 = 场景名（ask/review/appeal），写路径 evictAll 整体失效。 */
     public static final String CACHE_PROMPT_VERSION = "practice:prompt:v1";
 
     /** 元数据基准 TTL：写后失效负责主动清，TTL 只是自愈兜底（元数据基准 5–15 分钟）。 */

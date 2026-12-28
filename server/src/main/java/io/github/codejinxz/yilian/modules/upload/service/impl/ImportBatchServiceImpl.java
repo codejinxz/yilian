@@ -60,9 +60,9 @@ import java.util.UUID;
 /**
  * 导入批次服务实现（preview→commit→rollback 编排）。
  *
- * <p>事务边界：preview 的「批次 + 行」单事务落库（对象存储写入在事务窗口内但非事务资源，落库失败清孤儿文件补偿）； commit 是**一个**原子事务—— 「锁批次行 → 复检状态
- * → 内容快照/题目落库（{@code ContentImportService} 同事务加入）→ 行回写 → COMMITTED」， 任一步失败整体回滚并补记 FAILED，
- * 不再出现「题目已入库而批次停在 COMMITTING」的死锁状态； rollback 同理为单事务（锁批次行 + 锁内复检 + recycle 同事务）。残留的 COMMITTING 批次由
+ * <p>事务边界：preview 的「批次 + 行」单事务落库（对象存储写入在事务窗口内但非事务资源，落库失败清孤儿文件补偿）； commit 是一个原子事务—— 「锁批次行 → 复检状态 →
+ * 内容快照/题目落库（{@code ContentImportService} 同事务加入）→ 行回写 → COMMITTED」， 任一步失败整体回滚并补记 FAILED，
+ * 避免出现「题目已入库而批次停在 COMMITTING」的死锁状态； rollback 同理为单事务（锁批次行 + 锁内复检 + recycle 同事务）。残留的 COMMITTING 批次由
  * {@link #reconcileCommittingBatches()} 按行数据对账收敛。
  */
 @Service
@@ -283,8 +283,8 @@ public class ImportBatchServiceImpl implements ImportBatchService {
                 toRethrow =
                         new BusinessException(ApiCode.IMPORT_NOT_COMMITTABLE, "题库已存在相同题目（唯一键冲突）");
             }
-            // 事务已整体回滚：题目与行回写均未生效。批次仍在 PREVIEWED 时补记 FAILED（终态，
-            // 已知取舍：原文件留在对象存储，storage_key 仍挂在批次行上可审计，不构成孤儿）；
+            // 事务已整体回滚：题目与行回写均未生效。批次仍在 PREVIEWED 时补记 FAILED（终态；
+            // 原文件留在对象存储，storage_key 仍挂在批次行上可审计，不构成孤儿）；
             // 状态已被他人改写（对账/并发收敛）则原样上抛，不覆盖别人的状态。
             ImportBatch failed = requireBatch(batchId);
             if (failed.getStatus()
@@ -320,7 +320,7 @@ public class ImportBatchServiceImpl implements ImportBatchService {
             throw new BusinessException(ApiCode.IMPORT_NOT_COMMITTABLE, "当前批次不可提交");
         }
         // 状态机仍走 PREVIEWED→COMMITTING→COMMITTED，但 COMMITTING 只存在于本事务内部，
-        // 不再作为「提前落库的乐观兜底」暴露给其他事务。
+        // 不作为「提前落库的乐观兜底」暴露给其他事务。
         batch.markCommitting(Instant.now());
 
         List<ImportBatchRow> validRows =
@@ -349,8 +349,8 @@ public class ImportBatchServiceImpl implements ImportBatchService {
     @Override
     public int reconcileCommittingBatches() {
         int reconciled = 0;
-        // COMMITTING 残留只可能来自旧版本「分事务提交」的历史数据：新 commit 的 COMMITTING
-        // 轨迹仅存在于未提交事务内，对其他事务不可见。逐批独立事务收敛，单批失败不影响其余。
+        // COMMITTING 轨迹仅存在于未提交事务内，对其他事务不可见；这里只处理数据中
+        // 残留的 COMMITTING 批次。逐批独立事务收敛，单批失败不影响其余。
         for (ImportBatch stale :
                 importBatchDao.findByStatus(
                         io.github.codejinxz.yilian.modules.upload.entity.ImportBatchStatus
@@ -365,7 +365,7 @@ public class ImportBatchServiceImpl implements ImportBatchService {
     }
 
     /**
-     * 收敛单个 COMMITTING 残留批次（独立事务，锁批次行后再裁决）。
+     * 收敛单个 COMMITTING 残留批次（独立事务，锁批次行后再判定）。
      *
      * <p>按行数据判定：行已关联题目 → 内容确已入库，补齐行状态并 markCommitted；行未关联题目 → 提交事务未完成、什么都没入库， 标记
      * FAILED（终态，管理员重新导入新批次）。
@@ -401,7 +401,7 @@ public class ImportBatchServiceImpl implements ImportBatchService {
             for (ImportBatchRow row : linkedRows) {
                 if (row.getStatus() == ImportBatchRowStatus.VALID
                         && row.getSentenceVersionId() != null) {
-                    // 旧版部分回写残留：行已拿到题目 id 但状态仍 VALID，这里补齐。
+                    // 部分回写残留：行已拿到题目 id 但状态仍 VALID，这里补齐。
                     row.markImported(
                             row.getSentenceId(), row.getSentenceVersionId(), Instant.now());
                     importBatchRowDao.save(row);
@@ -419,9 +419,9 @@ public class ImportBatchServiceImpl implements ImportBatchService {
     @Override
     public ImportBatchViewResponse rollback(
             String batchId, String reason, YilianUserPrincipal actor) {
-        // 与 commit 同构的单原子事务：recycle（content 侧自带事务独立提交）
-        // 若与批次状态写入拆成两个事务，中途失败会出现「题目已回收、批次仍 COMMITTED」的撕裂态，
-        // 再次回滚会对同一批题二次推进银行修订号；并发双击回滚也各自 recycle 一遍。
+        // 与 commit 同构的单原子事务：若 recycle 与批次状态写入拆成两个事务，中途失败会出现
+        // 「题目已回收、批次仍 COMMITTED」的撕裂态，再次回滚会对同一批题二次推进题库修订号；
+        // 并发双击回滚也各自 recycle 一遍。
         ImportBatch rolled =
                 transactionTemplate.execute(status -> rollbackAtomically(batchId, reason, actor));
         return toView(rolled);
@@ -524,7 +524,7 @@ public class ImportBatchServiceImpl implements ImportBatchService {
         List<String> fingerprints = contentImportService.fingerprintsOf(validContents);
         Set<String> existing =
                 contentImportService.findExistingFingerprints(bankId, new HashSet<>(fingerprints));
-        // §4.3：批内重复与命中题库的行「均标 INVALID」（不静默保留首行，由管理员决定去留）。
+        // 批内重复与命中题库的行「均标 INVALID」（不静默保留首行，由管理员决定去留）。
         Map<String, List<Integer>> grouped = new LinkedHashMap<>();
         for (int index = 0; index < fingerprints.size(); index++) {
             grouped.computeIfAbsent(fingerprints.get(index), key -> new ArrayList<>())
@@ -733,8 +733,8 @@ public class ImportBatchServiceImpl implements ImportBatchService {
     /**
      * 判断异常链上是否存在数据完整性冲突（唯一键/外键的 DB 兜底层）。
      *
-     * <p>约束冲突可能由仓储直接抛出，也可能在事务提交阶段被包装为 {@code TransactionSystemException}，所以沿 cause
-     * 链整条检查；防循环引用只在链上走一遍。
+     * <p>约束冲突可能由仓储直接抛出，也可能在事务提交阶段被包装为 {@code TransactionSystemException}，所以沿 cause 链整条检查；遇到自引用
+     * cause 时终止，避免死循环。
      *
      * @param exception 捕获到的异常
      * @return 链上任一层为 {@link DataIntegrityViolationException} 时为 true

@@ -6,7 +6,7 @@ import io.github.codejinxz.yilian.modules.upload.dto.ImportBatchViewResponse;
 import java.util.List;
 
 /**
- * 出题导入用例（API §8.11）：AI 生成句子经校验后整批入库。
+ * 出题导入用例：AI 生成句子经校验后整批入库。
  *
  * <p>入库复用 content 模块 {@code ContentImportService} 接缝（指纹去重、每题递增银行修订号）， 不创建 upload
  * 批次——批次视图是给前端的形状，可据此在「最近导入」展示， 但 upload 侧没有对应批次记录可回滚（删除走题目状态流转）。

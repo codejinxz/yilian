@@ -20,7 +20,7 @@ import java.util.concurrent.atomic.AtomicInteger;
 /**
  * 测试用内存对象存储，避免导入测试依赖本地磁盘或云服务。
  *
- * <p>只实现 get/put/stat/delete/exists；分片上传与预签名不属于导入链路，直接抛 {@link UnsupportedOperationException}。
+ * <p>只实现 get/put/stat/delete/exists 与空预签名；分片上传直接抛 {@link UnsupportedOperationException}。
  */
 public final class InMemoryObjectStorage implements ObjectStorage {
 
@@ -55,7 +55,7 @@ public final class InMemoryObjectStorage implements ObjectStorage {
      * @param key 对象键
      * @param target 目标流
      * @return 对象元数据
-     * @throws IOException 对象不存在时抛出
+     * @throws IOException 对象不存在或写入目标流失败时抛出
      */
     @Override
     public StorageObject get(String key, OutputStream target) throws IOException {
@@ -95,7 +95,7 @@ public final class InMemoryObjectStorage implements ObjectStorage {
      *
      * @param key 对象键
      * @param validity 有效期
-     * @return 空
+     * @return 始终返回 {@link Optional#empty()}
      */
     @Override
     public Optional<String> presign(String key, Duration validity) {
@@ -107,7 +107,8 @@ public final class InMemoryObjectStorage implements ObjectStorage {
      *
      * @param key 对象键
      * @param contentType MIME 类型
-     * @return 不会返回
+     * @return 无正常返回值
+     * @throws UnsupportedOperationException 始终抛出
      */
     @Override
     public MultipartUpload initiateMultipart(String key, String contentType) {
@@ -121,7 +122,8 @@ public final class InMemoryObjectStorage implements ObjectStorage {
      * @param partNumber 分片号
      * @param content 分片内容
      * @param contentLength 分片长度
-     * @return 不会返回
+     * @return 无正常返回值
+     * @throws UnsupportedOperationException 始终抛出
      */
     @Override
     public MultipartUpload.Part uploadPart(
@@ -134,7 +136,8 @@ public final class InMemoryObjectStorage implements ObjectStorage {
      *
      * @param uploadId 会话 id
      * @param parts 分片列表
-     * @return 不会返回
+     * @return 无正常返回值
+     * @throws UnsupportedOperationException 始终抛出
      */
     @Override
     public StorageObject completeMultipart(String uploadId, List<MultipartUpload.Part> parts) {
@@ -145,6 +148,7 @@ public final class InMemoryObjectStorage implements ObjectStorage {
      * 内存实现不支持分片上传。
      *
      * @param uploadId 会话 id
+     * @throws UnsupportedOperationException 始终抛出
      */
     @Override
     public void abortMultipart(String uploadId) {

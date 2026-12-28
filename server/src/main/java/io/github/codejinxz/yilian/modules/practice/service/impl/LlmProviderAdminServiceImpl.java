@@ -34,8 +34,6 @@ public class LlmProviderAdminServiceImpl implements LlmProviderAdminService {
     private final LlmProviderKeys providerKeys;
 
     /**
-     * 注入依赖。
-     *
      * @param catalog provider 目录存取
      * @param providerKeys 条目密钥解析链与入库存取
      */
@@ -120,8 +118,8 @@ public class LlmProviderAdminServiceImpl implements LlmProviderAdminService {
             throw new BusinessException(ApiCode.NOT_FOUND, "provider 不存在：" + id);
         }
         if (id.equals(snapshot.activeId())) {
-            // 激活中的条目是答疑等 AI 功能的当前数据源：先切再删，避免答疑瞬间失去数据源（三态降级兜底
-            // 之外，管理端操作应显式无歧义）。
+            // 激活中的条目是答疑等 AI 功能的当前数据源：拒绝直接删除，须先激活其他 provider
+            // （三态降级兜底之外，管理端操作应显式无歧义）。
             throw new BusinessException(
                     ApiCode.VALIDATION_FAILED, "激活中的 provider 不能删除，请先激活其他 provider");
         }
@@ -164,12 +162,11 @@ public class LlmProviderAdminServiceImpl implements LlmProviderAdminService {
     }
 
     /**
-     * 目录条目 → 管理端视图：hasKey 走解析链新口径（入库可解密或 env 任一），keyLast4 只在 有入库密钥行时给值（env 态不显示
-     * last4）；明文密钥任何路径不进本视图。
+     * 目录条目 → 管理端视图：hasKey 走解析链（入库可解密或 env 任一），keyLast4 只在有入库密钥行时给值（env 态不显示 last4）；明文密钥任何路径不进本视图。
      *
      * @param descriptor 目录条目
      * @param activeId 当前激活 id
-     * @return 条目视图
+     * @return 管理端 provider 视图（含 hasKey 与 keyLast4 投影）
      */
     private LlmProviderView toView(LlmProviderDescriptor descriptor, String activeId) {
         return new LlmProviderView(

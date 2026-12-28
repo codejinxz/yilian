@@ -38,8 +38,7 @@ import java.util.UUID;
  * FSRS 管理链路集成测试（真实 MySQL yilian_test）[AC-3/AC-5]：优化器从真实 review_logs 产出
  * CANDIDATE、启用状态机（CANDIDATE→ACTIVE、旧 ACTIVE→RETIRED）、调度消费启用后的权重 （同一四分支公式换参数），以及样本不足/非法状态的服务端拒绝。
  *
- * <p>自清模式与 {@code PracticeFlowIntegrationTest} 同口径；fsrs_parameter_versions 不在常规清空 范围（V9
- * 种子要存活），本测试用 @AfterEach 恢复种子 ACTIVE 并删除用例创建的候选行。
+ * <p>fsrs_parameter_versions 不在常规清空范围（V9 种子要存活），本测试用 @AfterEach 恢复种子 ACTIVE 并删除用例创建的候选行。
  */
 @SpringBootTest(
         properties = {
@@ -138,7 +137,7 @@ class FsrsAdminIntegrationTest {
         assertThat(candidate.metrics().get("optimizer")).isEqualTo("java-sgd-m2.1");
         assertThat(((Number) candidate.metrics().get("sampleCount")).intValue()).isEqualTo(60);
         assertThat(candidate.metrics().get("logLoss")).isInstanceOf(Number.class);
-        // D-1 回归防线：训练必须真的发生——损失事件 = 样本数 − 卡数（60 条日志同一张卡 → 59）；
+        // 训练必须真的发生——损失事件 = 样本数 − 卡数（60 条日志同一张卡 → 59）；
         // 若误用日志行主键分组，每条日志自成一组全部沦为「首评」，lossEvents=0、零梯度、权重不动。
         assertThat(((Number) candidate.metrics().get("lossEvents")).intValue())
                 .as("损失事件数（首评除外）")
@@ -185,7 +184,7 @@ class FsrsAdminIntegrationTest {
         assertThat(((Number) candidate.metrics().get("lossEvents")).intValue()).isEqualTo(49);
     }
 
-    /** [AC-3] 版本列表：V9 种子（对象形 weights）必须能解码返回而不是 500（D-2 回归防线）。 */
+    /** [AC-3] 版本列表：V9 种子（对象形 weights）必须能解码返回而不是 500。 */
     @Test
     @DisplayName("[AC-3] listParameters 兼容 V9 种子对象形 weights")
     void ac3_listParametersDecodesPrototypeSeed() {
@@ -403,7 +402,7 @@ class FsrsAdminIntegrationTest {
         createTriggers();
     }
 
-    /** 摘除 append-only 触发器。 */
+    /** 摘除 append-only 与 sentence_versions 触发器（清理期允许 DELETE）。 */
     private void dropTriggers() {
         jdbcTemplate.update("DROP TRIGGER IF EXISTS trg_attempts_no_update");
         jdbcTemplate.update("DROP TRIGGER IF EXISTS trg_attempts_no_delete");
@@ -415,7 +414,7 @@ class FsrsAdminIntegrationTest {
         jdbcTemplate.update("DROP TRIGGER IF EXISTS trg_sentence_versions_no_delete");
     }
 
-    /** 重建 append-only 触发器（与 V8/V7 定义一致）。 */
+    /** 重建 append-only 与 sentence_versions 触发器（与 V8/V7 定义一致）。 */
     private void createTriggers() {
         jdbcTemplate.update(
                 "CREATE TRIGGER trg_attempts_no_update BEFORE UPDATE ON attempts"

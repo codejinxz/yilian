@@ -34,9 +34,7 @@ import org.springframework.session.Session;
 import java.math.BigDecimal;
 import java.util.Optional;
 
-/**
- * 登录时序侧信道防护（review-verify-2 03#01，AC-1）的单测：不启动 Spring，直接驱动服务实现， 用 mock 编码器验证「两分支都调 BCrypt」的分支语义。
- */
+/** 登录时序侧信道防护 [AC-1] 的单测：不启动 Spring，直接驱动服务实现， 用 mock 编码器验证「两分支都调 BCrypt」的分支语义。 */
 class AuthServiceImplTest {
 
     private final UserAccountService userAccountService = mock(UserAccountService.class);

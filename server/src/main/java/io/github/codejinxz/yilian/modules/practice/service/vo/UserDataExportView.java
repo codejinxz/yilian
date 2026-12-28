@@ -8,8 +8,8 @@ import java.util.List;
 /**
  * 服务端账号导出的练习域切片：本人 attempts、全部判分行、申诉/不认同与复习卡的只读投影。
  *
- * <p>字段名与 DATA-MODEL §5.8–5.11 的列一一对应（camelCase 投影）；answer 以解析后的 JSON 嵌入 （落库即校验过，异常时降级为原文
- * TextNode，保证导出永不因脏数据中断）。不含他人数据， 不含密码哈希/TOTP 材料等凭据投影（那些在 users 表，由 auth 侧组装账户块）。
+ * <p>字段名与库表列一一对应（camelCase 投影）；answer 以解析后的 JSON 嵌入 （落库即校验过，异常时降级为原文 TextNode，保证导出永不因脏数据中断）。不含他人数据，
+ * 不含密码哈希/TOTP 材料等凭据投影（那些在 users 表，由 auth 侧组装账户块）。
  *
  * @param attempts 本人答题提交（created_at 升序）
  * @param attemptGradings 本人提交关联的全部判分行（含复核追加的高序号行）

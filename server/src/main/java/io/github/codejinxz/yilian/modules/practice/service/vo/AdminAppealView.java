@@ -5,7 +5,7 @@ import io.swagger.v3.oas.annotations.media.Schema;
 import java.time.Instant;
 
 /**
- * 管理端申诉列表/详情行（API §8.16）：终审需要的全部上下文——被申诉批注、用户主张、 AI 意见与题目摘要。
+ * 管理端申诉列表/详情行：终审需要的全部上下文——被申诉批注、用户主张、 AI 意见与题目摘要。
  *
  * <p>题目摘要（sentenceZh）与申诉人（username）由查询 JOIN 补齐；题目已删除时摘要为 null， 列表行仍可见（申诉不脱离提交）。decisionVerdict 从
  * decision JSON 抽取 ({@code $.verdict})， 为 UNAVAILABLE 或 null 时表示无有效 AI 意见。

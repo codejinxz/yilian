@@ -5,9 +5,9 @@ import io.swagger.v3.oas.annotations.media.Schema;
 import java.time.Instant;
 
 /**
- * 练习选题句列表行（API §5.3.1）：题库内按页浏览的可练句 + 当前用户的练过态。
+ * 练习选题句列表行：题库内按页浏览的可练句 + 当前用户的练过态。
  *
- * <p>与 §5.3 的增量同步视图刻意不同形：选题面板只需要展示与跳转的最小字段， 不携带语块/参考译文等完整内容（点选后由 §6.1 next?sentenceId= 取全量）。
+ * <p>与增量同步视图刻意不同形：选题面板只需要展示与跳转的最小字段， 不携带语块/参考译文等完整内容（点选后由 next?sentenceId= 取全量）。
  *
  * @param id 题目 ULID
  * @param zh 中文原句（当前快照；快照缺失行在 JOIN 中丢弃）

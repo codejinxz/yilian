@@ -202,7 +202,7 @@ class IdempotencyAspectTest {
                 .getAnnotation(Idempotent.class);
     }
 
-    /** 模拟答题提交请求；后续 attempts 表落地后可直接复用 attemptId。 */
+    /** 模拟答题提交请求；attemptId 用作幂等键。 */
     record AttemptRequest(String attemptId, String answer) {}
 
     /** 供反射读取注解的测试载体。 */

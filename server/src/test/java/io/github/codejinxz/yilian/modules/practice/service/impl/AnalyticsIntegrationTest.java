@@ -35,8 +35,6 @@ import java.util.UUID;
 /**
  * 统计集成测试（真实 MySQL yilian_test）[AC-6]：accuracy（totalAttempts/correctRate/
  * averageScore/byMode/daily14/recent）与 error-tags（dispute 排除）。
- *
- * <p>Spring 上下文与 {@code PracticeFlowIntegrationTest} 同配置，复用缓存；自清口径一致。
  */
 @SpringBootTest(
         properties = {
@@ -337,9 +335,9 @@ class AnalyticsIntegrationTest {
     /**
      * 构造 CLOZE FIRST 提交。
      *
-     * @param target 目标题目
-     * @param slot 槽值
-     * @return 提交命令
+     * @param target 目标题目及其版本
+     * @param slot 槽位答案
+     * @return 带固定作答耗时的 CLOZE FIRST 提交命令
      */
     private AttemptCommand clozeFirst(ImportedSentence target, AnswerPayload.Slot slot) {
         return new AttemptCommand(
@@ -359,7 +357,7 @@ class AnalyticsIntegrationTest {
      * 正确槽值。
      *
      * @param ref 参考译文
-     * @return 槽
+     * @return 填参考译文的槽位答案
      */
     private AnswerPayload.Slot correctSlot(String ref) {
         return new AnswerPayload.Slot(0, ref);
@@ -368,7 +366,7 @@ class AnalyticsIntegrationTest {
     /**
      * 错误槽值（8/10 词命中 → 80 分）。
      *
-     * @return 槽
+     * @return 与参考译文仅两词不同的槽位答案
      */
     private AnswerPayload.Slot wrongSlotA() {
         return new AnswerPayload.Slot(0, "He is paying less and less attention to this matter.");

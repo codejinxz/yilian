@@ -3,8 +3,8 @@ package io.github.codejinxz.yilian.modules.admin.dao;
 import java.util.List;
 
 /**
- * 运维页会话查询 Dao（API §8.21/§8.22）：{@code spring_session} 是 Spring Session JDBC 的托管表， 无业务实体映射，按 admin 域
- * JdbcTemplate Dao 先例直查；吊销=删除会话行（Spring Session 原生语义）。
+ * 运维页会话查询 Dao：{@code spring_session} 是 Spring Session JDBC 的托管表，无业务实体映射，直接走 JdbcTemplate
+ * 查询；吊销=删除会话行（Spring Session 原生语义）。
  */
 public interface AdminOpsSessionDao {
 

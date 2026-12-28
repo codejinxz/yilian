@@ -70,7 +70,7 @@ public class JdbcAdminAuditEventDao implements AdminAuditEventDao {
     }
 
     /**
-     * 可空参数绑定；null 显式置 SQL NULL，避免 String 重载歧义。
+     * 可空参数绑定；null 显式按 VARCHAR 置 SQL NULL。
      *
      * @param statement 预编译语句
      * @param index 参数序号（1 基）

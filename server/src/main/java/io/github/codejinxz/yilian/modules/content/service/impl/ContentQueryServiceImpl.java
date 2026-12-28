@@ -40,9 +40,8 @@ import java.util.Optional;
 /**
  * 内容只读查询实现：题库列表、详情、按银行级版本增量拉题。
  *
- * <p>可见性规则（对应 API §5.1–§5.3）：题库可读集合恒为「已发布且未软删」，匿名只看 PUBLIC， 登录用户额外可读自己的私有题库；私有题库对匿名统一按不可见处理，
- * 登录后非所有者才回 40300， 增量拉取对匿名回 40100 以提示「登录后可能可见」。未发布（DRAFT）题目对非管理端完全跳过， 停用/回收/归档题目按 tombstone
- * 返回，客户端据此清理本地缓存。
+ * <p>可见性规则：题库可读集合恒为「已发布且未软删」，匿名只看 PUBLIC， 登录用户额外可读自己的私有题库；私有题库对匿名统一按不可见处理， 登录后非所有者才回 40300，
+ * 增量拉取对匿名回 40100 以提示「登录后可能可见」。未发布（DRAFT）题目对非管理端完全跳过， 停用/回收/归档题目按 tombstone 返回，客户端据此清理本地缓存。
  */
 @Service
 public class ContentQueryServiceImpl implements ContentQueryService {
@@ -53,7 +52,7 @@ public class ContentQueryServiceImpl implements ContentQueryService {
     /** 页码上限；与内容管理端口径一致（MAX_PAGE=10_000），防止深页码 offset 溢出。 */
     private static final int MAX_PAGE = 10_000;
 
-    /** 增量拉取单页条数上限，对应 API §1.6 的 limit 1–200。 */
+    /** 增量拉取单页条数上限 200。 */
     private static final int MAX_LIMIT = 200;
 
     private final BankDao bankDao;
@@ -146,7 +145,7 @@ public class ContentQueryServiceImpl implements ContentQueryService {
     /**
      * 题库详情。
      *
-     * <p>私有题库对匿名按「不存在」返回（40401），避免向未登录探测者泄露题库存在性； 登录后非所有者回 40300，与 API §5.2 的错误码约定一致。
+     * <p>私有题库对匿名按「不存在」返回（40401），避免向未登录探测者泄露题库存在性； 登录后非所有者回 40300。
      *
      * <p>匿名请求走 L1 缓存：正缓存返回视图，负缓存（不存在/不可见）转 40401， 语义与直查库完全一致；登录/管理端维持直查库，理由见 {@link
      * BankMetadataCache} 类注释。
@@ -185,8 +184,8 @@ public class ContentQueryServiceImpl implements ContentQueryService {
      * <p>不可练状态（DRAFT/DISABLED/RECYCLED/ARCHIVED）对练习端一律返回 tombstone——增量流不变式： 任何不可练状态都给
      * tombstone，客户端据此清理本地缓存；从未发布过的 DRAFT 行多给一条 tombstone 对客户端无害（未知 id 直接忽略）。
      *
-     * <p>游标语义遵循 API §1.6：{@code version > sinceVersion}，升序返回； {@code nextSinceVersion} 取本页最大
-     * version，无数据时等于 {@code sinceVersion}； {@code hasMore} 以「取满 limit」近似，客户端拉到空页自然终止。
+     * <p>游标语义：{@code version > sinceVersion}，升序返回； {@code nextSinceVersion} 取本页最大 version，无数据时等于
+     * {@code sinceVersion}； {@code hasMore} 以「取满 limit」近似，客户端拉到空页自然终止。
      *
      * @param bankId 题库 id
      * @param sinceVersion 起始版本
@@ -241,7 +240,7 @@ public class ContentQueryServiceImpl implements ContentQueryService {
     }
 
     /**
-     * 练习选题句列表（API §5.3.1）。
+     * 练习选题句列表。
      *
      * <p>可见性复用 {@link #requireVisibleBank(long, Long, boolean, boolean)}（匿名私有回 40100、 非所有者回
      * 40300、不存在/未发布/已软删回 40401）；练过态在 SQL 内 LEFT JOIN 当前用户复习卡取得， 匿名与未练过行两列为
@@ -352,7 +351,7 @@ public class ContentQueryServiceImpl implements ContentQueryService {
     }
 
     /**
-     * 校验题库对当前用户可见（practice.next 显式 bankId 过滤的前置校验，API §6.1 错误表 40401）。
+     * 校验题库对当前用户可见（practice.next 显式 bankId 过滤的前置校验）。
      *
      * <p>登录用户直查库（不走匿名缓存）：练习端恒带登录态，缓存条目不覆盖「他人私有库」等分支； 校验失败抛出的错误码与 {@link #getBank(long, Long,
      * boolean)} 完全一致。

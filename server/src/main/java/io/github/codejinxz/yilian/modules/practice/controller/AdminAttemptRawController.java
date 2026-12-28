@@ -16,7 +16,7 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
 /**
- * 管理端查看答题原文入口（/api/admin/attempts/{attemptId}/raw，API §8.7）。
+ * 管理端查看答题原文入口（/api/admin/attempts/{attemptId}/raw）。
  *
  * <p>本端点刻意不标 {@code @OperationLog}：审计行（action=VIEW_ATTEMPT_RAW）在服务事务内 先行落库，auditId
  * 要随响应返回给调用方；再挂切面会落一条重复的查看痕迹。

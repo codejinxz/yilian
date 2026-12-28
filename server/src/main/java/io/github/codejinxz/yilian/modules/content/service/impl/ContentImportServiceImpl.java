@@ -30,8 +30,8 @@ import java.util.Set;
 /**
  * 导入落库实现：单事务逐行写「内容快照 → 题目身份 → 银行修订号」。
  *
- * <p>银行修订号按「每题递增」推进（P1-1）：同一批次内每行拿到独立 version， 增量游标 {@code version > sinceVersion} 分页永不重版本分组。指纹为
- * {@code SHA-256(normalize(zh)|normalize(ref)|规范化 chunks JSON)}，批内与库内 重复一律 {@link
+ * <p>银行修订号按「每题递增」推进：同一批次内每行拿到独立 version， 增量游标 {@code version > sinceVersion} 分页永不重版本分组。指纹为 {@code
+ * SHA-256(normalize(zh)|normalize(ref)|规范化 chunks JSON)}，批内与库内 重复一律 {@link
  * ApiCode#IMPORT_NOT_COMMITTABLE} 整批回滚；commit 阶段的并发漏检 由唯一索引 {@code
  * uk_sentence_bank_active_fingerprint} 兜底。
  */
@@ -260,7 +260,7 @@ public class ContentImportServiceImpl implements ContentImportService {
     }
 
     /**
-     * 序列化为 JSON 文本；空集合写 null 以对齐列可空性。
+     * 序列化为 JSON 文本。
      *
      * @param value 待序列化对象
      * @return JSON 文本；入参 null 时返回 null

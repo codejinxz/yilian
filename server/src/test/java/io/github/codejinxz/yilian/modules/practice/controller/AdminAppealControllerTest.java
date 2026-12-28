@@ -36,8 +36,8 @@ import java.time.Instant;
 import java.util.List;
 
 /**
- * 管理端申诉终审端点（API §8.16）的 HTTP 层切片测试 [AC-3]：管理员 200 与 PageResponse 形状、 筛选参数透传、终审请求校验（status 枚举/reason
- * 必填）、非 PENDING 40900、鉴权矩阵（匿名 401 / 非管理员 403）；终审审计注解的存在性与操作日志上下文由切面测试与集成验证覆盖。
+ * 管理端申诉终审端点的 HTTP 层切片测试 [AC-3]：管理员 200 与 PageResponse 形状、 筛选参数透传、终审请求校验（status 枚举/reason 必填）、非
+ * PENDING 40900、鉴权矩阵（匿名 401 / 非管理员 403）；终审审计注解的存在性与操作日志上下文由切面测试与集成验证覆盖。
  */
 @WebMvcTest(controllers = AdminAppealController.class)
 @Import({

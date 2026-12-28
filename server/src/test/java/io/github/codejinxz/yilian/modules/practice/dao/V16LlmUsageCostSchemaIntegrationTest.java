@@ -22,7 +22,7 @@ import java.util.Map;
 /**
  * V16 迁移落库形状与 llm_usage 成本列读写聚合集成测试（真实 MySQL，Flyway V1→V16 自动跑）[AC-1]。
  *
- * <p>锁定：estimated_cost_micro_cny 列形状（BIGINT/可空）、Dao 落库读回（成本随行落列，NULL 如实）、 月度 SUM 的 UTC
+ * <p>锁定：estimated_cost_micro_cny 列形状（BIGINT/可空）、Dao 落库读回（成本随行落列，NULL 原样保留）、 月度 SUM 的 UTC
  * 月初过滤下界（上月落库行不计=跨月自然重置，[AC-4] 数据层证据）、按场景聚合投影 （token/成本/次数三列，NULL 兜零）。
  */
 @SpringBootTest(
@@ -65,7 +65,7 @@ class V16LlmUsageCostSchemaIntegrationTest {
         assertThat(column.get("IS_NULLABLE")).isEqualTo("YES");
     }
 
-    /** [AC-1] Dao 落库读回：成本随行落列读回；NULL 成本行如实存 NULL（不落 0）。 */
+    /** [AC-1] Dao 落库读回：成本随行落列读回；NULL 成本行存 NULL（不落 0）。 */
     @Test
     @DisplayName("[AC-1] 成本列落库读回与 NULL 如实")
     void ac1_costPersistsAndStaysNullWhenAbsent() {

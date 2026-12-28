@@ -179,7 +179,7 @@ public class AttemptGrading {
     /**
      * 判分结果 JSON 文本。
      *
-     * @return JSON
+     * @return 判分结果 JSON 文本
      */
     public String getResult() {
         return result;
@@ -188,7 +188,7 @@ public class AttemptGrading {
     /**
      * 判分器。
      *
-     * @return LOCAL
+     * @return LOCAL / MODEL
      */
     public String getGrader() {
         return grader;
@@ -197,7 +197,7 @@ public class AttemptGrading {
     /**
      * 归一化版本。
      *
-     * @return norm-1
+     * @return 归一化版本号（如 norm-1）
      */
     public String getNormalizerVersion() {
         return normalizerVersion;
@@ -206,7 +206,7 @@ public class AttemptGrading {
     /**
      * 评分口径版本。
      *
-     * @return rubric-1
+     * @return 评分口径版本，可为 null
      */
     public String getRubricVersion() {
         return rubricVersion;
@@ -251,7 +251,7 @@ public class AttemptGrading {
     /**
      * 创建时间。
      *
-     * @return UTC
+     * @return UTC 时间戳
      */
     public Instant getCreatedAt() {
         return createdAt;

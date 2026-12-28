@@ -82,7 +82,7 @@ public class FsrsAdminServiceImpl implements FsrsAdminService {
                                         new FsrsOptimizer.Sample(
                                                 // 必须带 review_id（复习卡）：优化器按卡分组重放记忆状态，
                                                 // 每卡首评不进损失；若传日志行主键，每条日志自成一组、
-                                                // 全部沦为「首评」→ 0 损失事件 → 零梯度 → 恒 no-op（D-1）。
+                                                // 全部沦为「首评」→ 0 损失事件 → 零梯度 → 恒 no-op。
                                                 logRow.getReviewId(),
                                                 logRow.getReviewAt(),
                                                 logRow.getRating()))
@@ -121,7 +121,7 @@ public class FsrsAdminServiceImpl implements FsrsAdminService {
                         .findById(versionId)
                         .orElseThrow(() -> new BusinessException(ApiCode.NOT_FOUND, "权重版本不存在"));
         if (!FsrsParameterVersion.STATUS_CANDIDATE.equals(candidate.getStatus())) {
-            // 状态机边界：ACTIVE 重复启用与 RETIRED 回滚都不在本端点（回滚=把旧候选重新训练/管理流程另议）。
+            // 状态机边界：仅 CANDIDATE 可启用，ACTIVE 重复启用与 RETIRED 回滚都不在本端点。
             throw new BusinessException(ApiCode.VALIDATION_FAILED, "仅 CANDIDATE 状态可启用");
         }
         // 同一事务：先把旧 ACTIVE 即时退役（bulk UPDATE 立即落库），再激活候选——
@@ -142,10 +142,10 @@ public class FsrsAdminServiceImpl implements FsrsAdminService {
     }
 
     /**
-     * 训练摘要（DATA-MODEL §6.9 形状 + SGD 超参，便于复现）。
+     * 训练摘要（含 SGD 超参，便于复现）。
      *
-     * @param result 优化结果
-     * @return metrics 对象
+     * @param result 优化器输出（权重、样本数与损失指标）
+     * @return 写入 metrics 列的摘要映射
      */
     private Map<String, Object> metricsOf(FsrsOptimizer.Result result) {
         Map<String, Object> metrics = new LinkedHashMap<>();
@@ -166,7 +166,7 @@ public class FsrsAdminServiceImpl implements FsrsAdminService {
      * 实体 → 视图（weights/metrics 解码；解码失败按内部错误拒绝，不吞脏数据）。
      *
      * @param version 版本行
-     * @return 视图
+     * @return 解码 weights/metrics 后的参数版本视图
      */
     private FsrsParameterVersionView toView(FsrsParameterVersion version) {
         List<Double> weights = new ArrayList<>();
@@ -193,8 +193,8 @@ public class FsrsAdminServiceImpl implements FsrsAdminService {
     /**
      * weights JSON → 数组（双形态：优化器行 21 维纯数组 / V9 种子对象形取 "w"）。
      *
-     * <p>解码统一走 {@link FsrsScheduleParams#weightsArray}——只认纯数组形会让 V9 种子行 （对象形）在版本列表永远 500（D-2
-     * 的根因）；解析失败按内部错误拒绝，不吞脏数据。
+     * <p>解码统一走 {@link FsrsScheduleParams#weightsArray}——只认纯数组形会让 V9 种子行 （对象形）在版本列表永远 500；
+     * 解析失败按内部错误拒绝，不吞脏数据。
      *
      * @param weightsJson JSON 原文
      * @return 权重数组

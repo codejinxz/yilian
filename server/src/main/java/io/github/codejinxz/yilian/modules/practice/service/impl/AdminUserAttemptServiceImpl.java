@@ -22,13 +22,13 @@ import java.util.stream.Collectors;
 /**
  * 用户练习记录汇总实现：指标/热区日界用目标用户的 IANA 时区（与练习端 today 同源）。
  *
- * <p>用户存在性与时区经 system 模块 {@link UserAccountService} 取得——用户不存在时该调用 抛 40400「用户不存在」，与既有管理端用户端点同口径；
- * 已删用户的记录按只读语义仍可查看（答题记录只增不改）。streak 与热区共用 60 天窗口的一次区间读， 复用练习端 streakDays 的聚合方式。
+ * <p>用户存在性与时区经 system 模块 {@link UserAccountService} 取得——用户不存在时该调用抛 40400「用户不存在」，与既有管理端用户端点同口径；
+ * 已删用户的记录按只读语义仍可查看（答题记录只增不改）。streak 与热区共用 60 天窗口的一次区间读，复用练习端 streakDays 的聚合方式。
  */
 @Service
 public class AdminUserAttemptServiceImpl implements AdminUserAttemptService {
 
-    /** 抽屉「最近练习」固定展示条数，与前端演示契约一致。 */
+    /** 抽屉「最近练习」固定展示条数。 */
     private static final int RECENT_LIMIT = 8;
 
     /** streak 回看窗口（60 天）：与练习端 streakDays 相同，防止长区间全量扫描。 */

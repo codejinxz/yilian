@@ -24,7 +24,7 @@ import java.util.Map;
  * 审计/异常日志的分区维护：预建未来月份，按保留期 DROP PARTITION。
  *
  * <p>两张表按 {@code created_at} 月分区；应用层不做行级 DELETE。任务可重入：分区已存在时跳过，
- * 单表失败只记日志，不阻塞调度。保留期按“整月粒度”执行：只有分区上界早于截止日才删除。
+ * 单表失败只记日志，不阻塞调度。保留期按“整月粒度”执行：只有分区上界不晚于截止日才删除。
  *
  * <p>过期幂等占位记录的清理也并入本类：{@code idempotency_record} 未分区， 只能行级 DELETE；复用同一调度入口避免另起炉灶。
  *
@@ -32,7 +32,7 @@ import java.util.Map;
  *
  * <p>spring_session_ATTRIBUTES 的孤儿 BLOB 回收也并入（V11）：V10 删除其物理外键（含 ON DELETE
  * CASCADE）后，会话行被删而属性行残留时无自动回收。清理是反连接 DELETE （属性行 LEFT JOIN 会话行，无命中即孤儿），可重入、失败只记日志；索引无需新增—— 属性行 PK
- * 左前缀即驱动侧扫描键，会话行 PK 即被探测侧等值键（V11 迁移注释有裁决）。
+ * 左前缀即驱动侧扫描键，会话行 PK 即被探测侧等值键。
  */
 @Component
 public class PartitionMaintenanceJob {
@@ -275,7 +275,7 @@ public class PartitionMaintenanceJob {
     }
 
     /**
-     * 删除上界早于保留截止日的整月分区；不做行级 DELETE。
+     * 删除上界不晚于保留截止日的整月分区；不做行级 DELETE。
      *
      * @param table 表名
      * @param partitions 已有分区

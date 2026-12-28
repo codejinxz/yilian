@@ -14,7 +14,7 @@ import java.time.Instant;
 /**
  * FSRS 排程日志（review_logs 表，append-only）；attempt 幂等由 uk_review_log_attempt 保证。
  *
- * <p>reset 不写本表（无评分语义）；weights_version_id 指向 V9 种子的 GLOBAL 原型权重行。
+ * <p>reset 不写本表（无评分语义）；weights_version_id 指向本次排程使用的 GLOBAL ACTIVE 权重版本行。
  */
 @Entity
 @Table(name = "review_logs")
@@ -139,9 +139,9 @@ public class ReviewLog {
      *
      * @param review 新建的复习卡
      * @param attemptId 提交 id
-     * @param rating 评分
+     * @param rating 评分（1–4）
      * @param durationMs 耗时，可空
-     * @param weightsVersionId 权重版本行
+     * @param weightsVersionId 本次排程使用的权重版本行 id
      * @param now 服务端时钟
      * @return 未持久化日志
      */
@@ -185,9 +185,9 @@ public class ReviewLog {
      * @param difficultyBefore 变更前难度
      * @param elapsedDays 距上次复习天数
      * @param attemptId 提交 id
-     * @param rating 评分
+     * @param rating 评分（1–4）
      * @param durationMs 耗时，可空
-     * @param weightsVersionId 权重版本行
+     * @param weightsVersionId 本次排程使用的权重版本行 id
      * @param now 服务端时钟
      * @return 未持久化日志
      */
@@ -238,7 +238,7 @@ public class ReviewLog {
     /**
      * 提交 id。
      *
-     * @return UUID
+     * @return 提交 UUID
      */
     public String getAttemptId() {
         return attemptId;
@@ -256,7 +256,7 @@ public class ReviewLog {
     /**
      * 复习发生时间（优化器训练集的时间轴）。
      *
-     * @return UTC
+     * @return UTC 时间戳
      */
     public Instant getReviewAt() {
         return reviewAt;

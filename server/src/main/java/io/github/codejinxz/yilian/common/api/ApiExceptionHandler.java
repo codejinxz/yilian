@@ -40,7 +40,7 @@ import java.util.Map;
  * <p>这样前端既能用 HTTP 状态做粗分类，也能用 {@code code} 做细分支；未知异常只回通用文案， 堆栈仅落服务端日志，避免泄漏内部细节。
  *
  * <p>常见请求侧 4xx 必须在这里显式收敛为业务码，不能落到 {@code Exception} 兜底分支： 否则客户端拿到的会是 500，既误导用户，也让监控把正常的参数错误当成服务故障。
- * 但越权（{@link AccessDeniedException}）与 CSRF 仍走原有安全链路口径，不在此处改写。
+ * 过滤器链中的认证、越权与 CSRF 由安全链路的 handler 输出统一信封；方法级安全抛出的越权（{@link AccessDeniedException}）在此收敛为 403。
  */
 @RestControllerAdvice
 public class ApiExceptionHandler {
@@ -240,7 +240,7 @@ public class ApiExceptionHandler {
     }
 
     /**
-     * 方法级安全与 CSRF 之外的越权统一回 403。
+     * 方法级安全抛出的越权统一回 403。
      *
      * @param exception 访问被拒绝异常
      * @return 403 + {@code ACCESS_DENIED}

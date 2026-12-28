@@ -82,7 +82,7 @@ class FsrsScheduleParamsTest {
         double[] array =
                 FsrsScheduleParams.weightsArray(toJson(FsrsOptimizerDefaults.FSRS6), objectMapper);
         assertThat(array).containsExactly(FsrsOptimizerDefaults.FSRS6);
-        // 对象形（V9 种子）：取 "w" 数组原值（18 维，不伪造补齐到 21）——管理端版本列表曾因此 500。
+        // 对象形（V9 种子）：取 "w" 数组原值（18 维，不伪造补齐到 21）。
         String seedJson =
                 "{\"schemaVersion\": 1, \"w\": [0.4, 1.2, 2.4, 5.3, 3.2, 0.8, 0.6, 2.0, 1.5,"
                         + " 0.3, 1.0, 2.0, 40.0, 0.6, 3.0, 5.1, 0.9, 0.4],"

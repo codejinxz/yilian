@@ -16,8 +16,7 @@ import java.util.Base64;
 
 /**
  * {@link SecretCipher} 单测 [AC-2]：跨模块共享加密基建的行为契约——AES-256-GCM 往返、 错主密钥解密失败、密文篡改失败、IV 唯一性、主密钥解析
- * （hex/base64/原始口令）与 prod fail-fast 纪律。provider 域薄委托 {@code ProviderKeyCrypto}
- * 的兼容性由其既有测试锁定，此处锁定新家的行为。
+ * （hex/base64/原始口令）与 prod fail-fast 纪律。
  */
 class SecretCipherTest {
 

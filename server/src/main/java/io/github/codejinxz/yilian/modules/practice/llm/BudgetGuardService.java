@@ -14,11 +14,11 @@ import java.time.ZoneOffset;
 import java.time.ZonedDateTime;
 
 /**
- * 月度预算护栏判定（PRD §17）：把本月已用估算成本对比管理端配置的月度预算，产出三态 {@code OK / WARN(≥80%) / EXCEEDED(≥100%)}。月度口径 =
- * <strong>UTC 自然月</strong>（AGENTS §3 全 UTC 存储：{@code created_at >= UTC 月初} 起算，跨月自然重置——上月落库行不再计入）。
+ * 月度预算护栏判定：把本月已用估算成本对比管理端配置的月度预算，产出三态 {@code OK / WARN(≥80%) / EXCEEDED(≥100%)}。月度口径 = <strong>UTC
+ * 自然月</strong>（全 UTC 存储：{@code created_at >= UTC 月初} 起算，跨月自然重置——上月落库行不再计入）。
  *
- * <p>判定走直查不缓存：三个调用点（答疑/复核/申诉初裁）均为用户低频操作，查询开销可忽略； L2 缓存属分层预留不接线。软护栏语义：pre-call 判定不持锁，并发同窗多笔调用 可微量越过
- * 100%（PRD 未要求硬会计，不做分布式锁）。未设预算键=护栏不生效（现行为）： 直通且不触用量表。
+ * <p>判定走直查不缓存：三个调用点（答疑/复核/申诉初裁）均为用户低频操作，查询开销可忽略。软护栏语义：pre-call 判定不持锁，并发同窗多笔调用 可微量越过
+ * 100%（不做分布式锁）。未设预算键=护栏不生效（现行为）： 直通且不触用量表。
  *
  * <p>WARN 不拦截只留痕：≥80% 时记结构化 WARN 日志 + 管理端用量视图状态可见（无邮件/推送渠道，提醒语义以留痕与后台可见实现）。
  */
@@ -27,7 +27,7 @@ public class BudgetGuardService {
 
     private static final Logger log = LoggerFactory.getLogger(BudgetGuardService.class);
 
-    /** WARN 阈值：用量达预算 80%（PRD §17「到 80% 提醒管理员」）。 */
+    /** WARN 阈值：用量达预算 80%。 */
     static final BigDecimal WARN_RATIO = new BigDecimal("0.8");
 
     private final LlmBudgetSettings settings;

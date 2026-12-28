@@ -3,9 +3,9 @@ package io.github.codejinxz.yilian.modules.admin.service;
 import io.github.codejinxz.yilian.modules.auth.vo.AccountExportView;
 
 /**
- * 管理端单用户数据导出用例（API §8.20）：目标用户的账号块与练习域四切片整包一次装配。
+ * 管理端单用户数据导出用例：目标用户的账号块与练习域四切片整包一次装配。
  *
- * <p>与本人导出（§4.11）完全同构，复用同一导出视图；差异只在数据范围按管理员指定的目标用户 过滤，且动作落管理端审计。凭据投影（密码哈希/TOTP 材料/恢复码）不进导出文件。
+ * <p>与本人导出完全同构，复用同一导出视图；差异只在数据范围按管理员指定的目标用户 过滤，且动作落管理端审计。凭据投影（密码哈希/TOTP 材料/恢复码）不进导出文件。
  */
 public interface AdminUserExportService {
 

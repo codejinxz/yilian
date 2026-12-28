@@ -1,5 +1,5 @@
 -- 操作日志表：只记录显式标注 @OperationLog 的写操作。
--- 不记录参数/请求体/返回值；user_id 为脱敏值，operation 表保留 1 年。
+-- 不记录参数/请求体/返回值；user_id 为脱敏值，本表保留 1 年。
 CREATE TABLE operation_log (
     id             BIGINT       NOT NULL AUTO_INCREMENT,
     trace_id       VARCHAR(64)  NOT NULL,

@@ -7,13 +7,14 @@ import io.github.codejinxz.yilian.modules.practice.service.vo.LlmProviderView;
 import java.util.List;
 
 /**
- * provider 目录管理用例：CC Switch 式多 provider 元数据 CRUD 与激活切换（激活唯一）。密钥不入目录——按 provider id 走环境变量 {@code
- * YILIAN_LLM_KEY_<大写ID>}，所有写操作由控制器审计 {@code LLM_CONFIG_UPDATE}。
+ * provider 目录管理用例：CC Switch 式多 provider 元数据 CRUD 与激活切换（激活唯一）。明文密钥不入目录——按 provider id 存
+ * llm_provider_keys 密文或环境变量 {@code YILIAN_LLM_KEY_<大写ID>}（入库密文优先于环境变量）；所有写操作由控制器审计 {@code
+ * LLM_CONFIG_UPDATE}。
  */
 public interface LlmProviderAdminService {
 
     /**
-     * 列出全部 provider（保持目录顺序），每项含 hasKey（env 索引）与激活态。
+     * 列出全部 provider（保持目录顺序），每项含 hasKey（入库可解密或 env 任一）、keyLast4（仅入库密钥行）与激活态。
      *
      * @return 目录条目列表
      */
@@ -39,7 +40,7 @@ public interface LlmProviderAdminService {
     LlmProviderView update(String id, LlmProviderUpdateRequest request, Long operatorId);
 
     /**
-     * 从目录移除 provider；激活中的 provider 不可删（先激活其他条目）——只移除目录元数据，env 密钥不改动， 激活态与答疑开关不受影响（删非激活条目）。
+     * 从目录移除 provider；激活中的 provider 不可删（先激活其他条目）——只移除目录条目与其入库密钥行，环境变量密钥不改动， 激活态与答疑开关不受影响。
      *
      * @param id 目标 provider id
      * @param operatorId 操作管理员 id

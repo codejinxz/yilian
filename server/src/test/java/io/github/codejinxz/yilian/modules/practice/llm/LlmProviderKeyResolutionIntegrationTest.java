@@ -23,7 +23,7 @@ import java.util.Optional;
  * legacy</strong>—— UI 入库值生效优先于同名 env；删除入库值（目录条目删除同事务删密钥行）回退 env； 密文损坏按「密钥不存在」回退 env 不阻塞目录读；hasKey
  * =「DB 或 env 任一」； credentialsComplete 与 chatHandle 按 hasKey 新口径联动（anthropic 轨 key 可空语义保留）。
  *
- * <p>legacy 轨（目录空回退 YILIAN_LLM_* 三件套）语义不变，由 {@code LlmClientRegistryTest} 单测锁定； 密文损坏用例不断言 registry
+ * <p>legacy 轨（目录空回退 YILIAN_LLM_* 三件套）由 {@code LlmClientRegistryTest} 单测锁定； 密文损坏用例不断言 registry
  * 缓存句柄——缓存指纹只含正常写路径可观测的状态（目录 + updated_at）， 直接改库旁路失效信号属预期行为。
  */
 @SpringBootTest(

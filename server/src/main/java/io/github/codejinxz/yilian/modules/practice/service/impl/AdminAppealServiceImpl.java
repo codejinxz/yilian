@@ -19,13 +19,13 @@ import java.util.Set;
 /**
  * 管理端申诉终审实现：检索走 MyBatis 只读查询，终审走 JPA 定向 UPDATE（只碰裁决列）。
  *
- * <p>裁决口径（DATA-MODEL §5.10）：仅 PENDING 可终审；ACCEPTED 的 APPEAL 由判分 overlay 消费， REJECTED 不回写题目；初裁
- * decision JSON（AI 意见）保留不覆盖。status 流转只有 PENDING→(ACCEPTED|REJECTED)， 无 WITHDRAWN 入口（登记 backlog）。
+ * <p>裁决口径：仅 PENDING 可终审；ACCEPTED 的 APPEAL 由判分 overlay 消费，REJECTED 不回写题目；初裁 decision JSON（AI
+ * 意见）保留不覆盖。status 流转只有 PENDING→(ACCEPTED|REJECTED)，无 WITHDRAWN 入口。
  */
 @Service
 public class AdminAppealServiceImpl implements AdminAppealService {
 
-    /** 每页条数缺省值（统一分页口径同款）。 */
+    /** 每页条数缺省值（统一分页口径）。 */
     static final int DEFAULT_PAGE_SIZE = 20;
 
     /** 每页条数上限；前端可传更大值，越界归 100 而不是报错。 */
@@ -103,7 +103,7 @@ public class AdminAppealServiceImpl implements AdminAppealService {
     }
 
     /**
-     * 过滤参数归一：空白视为不过滤；非法取值按 40000 拒绝（与练习端 state 解析同口径， 静默归全会让管理员误以为筛选生效）。
+     * 过滤参数归一：空白视为不过滤；非法取值按 40000 拒绝（与练习端 state 解析同口径，静默归全会让管理员误以为筛选生效）。
      *
      * @param value 原始参数，可空
      * @param allowed 合法取值

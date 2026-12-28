@@ -111,8 +111,7 @@ public class PracticeServiceImpl implements PracticeService {
     private static final int PUSH_LIMIT = 5;
 
     /**
-     * 顺延天数：统一为 3 天。本地引擎是 golden 基准——{@code engine.ts postponeOverdue(days)} 参数化且调用方传
-     * 3（与原型一致），服务端按同一口径对齐。
+     * 顺延天数：统一为 3 天。本地引擎是 golden 基准——{@code engine.ts postponeOverdue(days)} 参数化且调用方传 3，服务端按同一口径对齐。
      */
     private static final int POSTPONE_DAYS = 3;
 
@@ -140,23 +139,23 @@ public class PracticeServiceImpl implements PracticeService {
     /** 初裁占位 decision JSON：失败/超时/限流统一落「初裁不可用」，读端按 verdict 识别。 */
     static final String APPEAL_ADJUDICATION_UNAVAILABLE_JSON = "{\"verdict\":\"UNAVAILABLE\"}";
 
-    /** 初裁占位理由：不外抛堆栈与供应商信息，与答疑降级同款口径。 */
+    /** 初裁占位理由：不外抛堆栈与供应商信息，与答疑降级同口径。 */
     static final String APPEAL_ADJUDICATION_UNAVAILABLE_REASON = "AI 初裁暂不可用，等待人工终审";
 
     /** 初裁预算门占位 decision JSON：预算用尽跳过初裁，reason=BUDGET 区分于通用不可用（读端可归因）。 */
     static final String APPEAL_ADJUDICATION_BUDGET_JSON =
             "{\"verdict\":\"UNAVAILABLE\",\"reason\":\"BUDGET\"}";
 
-    /** 初裁预算门占位理由：与通用占位同款不外抛供应商信息，只点明预算原因。 */
+    /** 初裁预算门占位理由：与通用占位一致，不外抛供应商信息，只点明预算原因。 */
     static final String APPEAL_ADJUDICATION_BUDGET_REASON = "本月模型预算已用尽，AI 初裁暂不可用，等待人工终审";
 
     /** 模型复核输出解析的最大调用次数：首次 + 解析失败重试 1 次，仍败即降级。 */
     private static final int MODEL_REVIEW_MAX_ATTEMPTS = 2;
 
-    /** 模型复核降级文案：与答疑同款固定话术，不外抛堆栈与供应商信息。 */
+    /** 模型复核降级文案：与答疑一致的固定话术，不外抛堆栈与供应商信息。 */
     static final String MODEL_REVIEW_DEGRADE_MESSAGE = "模型复核暂时不可用，请稍后再试";
 
-    /** 模型复核预算门降级文案：走既有 50000 降级语义（不调模型不落行），文案点明预算原因。 */
+    /** 模型复核预算门降级文案：走 50000 降级语义（不调模型不落行），文案点明预算原因。 */
     static final String MODEL_REVIEW_BUDGET_MESSAGE = "模型复核暂时不可用：本月模型预算已用尽，请下月再试或联系管理员调整预算";
 
     private final AttemptDao attemptDao;
@@ -386,7 +385,7 @@ public class PracticeServiceImpl implements PracticeService {
      * 幂等重放/详情共用装配：从落库的判分 JSON 还原结果，复习卡取当前投影。
      *
      * @param attempt 已落库提交
-     * @return 响应视图
+     * @return 含判分与复习卡投影的提交视图
      */
     private AttemptView buildReplayView(Attempt attempt) {
         AttemptGrading grading =
@@ -425,7 +424,7 @@ public class PracticeServiceImpl implements PracticeService {
             String proposedAnswer,
             String reason) {
         // 刻意不加 @Transactional：落库（Dao 自身事务提交）之后要同步调 LLM 初裁（最长 15s 外呼），
-        // 持着写事务外呼会占死数据库连接（模型复核 reviewAttempt 同款裁决）；初裁结果的落库由
+        // 持着写事务外呼会占死数据库连接（与模型复核 reviewAttempt 同一取舍）；初裁结果的落库由
         // Dao 定向 UPDATE 自身事务提交，两段之间崩溃只留下「无 AI 意见」的 PENDING 行，可终审。
         Appeal appeal =
                 saveAppeal(
@@ -1021,7 +1020,7 @@ public class PracticeServiceImpl implements PracticeService {
      * @param review 复习卡，可能为 null
      * @param rating 本轮评分，无排程时为 0（视图里以 null 呈现）
      * @param replayed 是否重放
-     * @return 响应视图
+     * @return 提交结果响应视图
      */
     private AttemptView buildView(
             Attempt attempt,
@@ -1193,8 +1192,8 @@ public class PracticeServiceImpl implements PracticeService {
     /**
      * 按提交类型分流判分：REVEAL 不计分，FREE 整句覆盖，CLOZE 逐槽。
      *
-     * <p>CLOZE 判分前装配申诉 overlay（DATA-MODEL §5.10）：本句已 ACCEPTED 的 APPEAL 把用户 主张的写法追加为该槽额外可接受答案（与
-     * answers[] 同归一化口径，经 Grader 统一命中判定）。 overlay 只在服务端判分生效，游客（本地引擎）不受影响。
+     * <p>CLOZE 判分前装配申诉 overlay：本句已 ACCEPTED 的 APPEAL 把用户主张的写法追加为该槽额外可接受答案（与 answers[] 同归一化口径，经
+     * Grader 统一命中判定）。overlay 只在服务端判分生效，游客（本地引擎）不受影响。
      *
      * @param detail 题目详情
      * @param command 提交命令
@@ -1317,7 +1316,7 @@ public class PracticeServiceImpl implements PracticeService {
                     .findByUserIdAndSentenceId(attempt.getUserId(), attempt.getSentenceId())
                     .orElse(null);
         }
-        // 只有 FIRST 与「没有 FIRST 的 REVEAL」触发排程（DATA-MODEL §8.2）。
+        // 只有 FIRST 与「没有 FIRST 的 REVEAL」触发排程。
         boolean schedulable =
                 attempt.getKind() == Attempt.AttemptKind.FIRST
                         || !attemptDao.existsByUserAndSentenceAndModeAndKind(
@@ -1365,7 +1364,7 @@ public class PracticeServiceImpl implements PracticeService {
                     // 唯一键冲突同时证明赢家事务已提交（InnoDB 对未提交行的重复键插入会等待，
                     // 等到的是对方 commit），独立新事务的新快照必能读到卡：读回后原样复用，
                     // 输家本次不再重复计一次失败（同一作答动因重复 applyFailed 会双计 lapse），
-                    // 双方收敛到一张卡；输家的 review_logs 缺行是该设计的已知代价。
+                    // 双方收敛到一张卡；代价是输家的 review_logs 缺行。
                     return freshTxTemplate.execute(
                             status ->
                                     reviewDao
@@ -1527,8 +1526,8 @@ public class PracticeServiceImpl implements PracticeService {
     }
 
     /**
-     * 四档评分派生（DATA-MODEL §8.2 / engine.ts deriveRating）： REVEAL、无分、&lt;60 → 1；&lt;100 → 2；全对有提示 →
-     * 3；全对无提示 ≤60s → 4，否则 3。
+     * 四档评分派生（与 engine.ts deriveRating 同口径）：REVEAL、无分、&lt;60 → 1；&lt;100 → 2；全对有提示 → 3；全对无提示 ≤60s →
+     * 4，否则 3。
      *
      * @param score 判分；REVEAL 为 null
      * @param hintsUsed 提示次数
@@ -1610,7 +1609,7 @@ public class PracticeServiceImpl implements PracticeService {
 
     @Override
     public NextPracticeView next(Long userId, NextQuery query) {
-        // 显式 bankId 过滤的前置校验（API §6.1 错误表）：库不存在/不可见回 40401，
+        // 显式 bankId 过滤的前置校验：库不存在/不可见回 40401，
         // 不吞成「无可练题」空态让客户端误判为该库无题；
         // 库可见但无题仍返回 data=null 空态。
         if (query.bankId() != null) {
@@ -1641,7 +1640,7 @@ public class PracticeServiceImpl implements PracticeService {
                         card == null ? "NEW" : "MANUAL");
             }
         }
-        // 今日页「错题」chip（errors=1）：只在错题池里取，口径与错题列表一致（§6.6），
+        // 今日页「错题」chip（errors=1）：只在错题池里取，口径与错题列表一致，
         // bankId/tag/exclude 是显式筛选需要尊重；按 dueAt 升序取最紧急；mode 不过滤——
         // 错题是句子级召回，练习模式由页面当前选择决定。空池返回 null（HTTP 200 空态）。
         if (query.errors()) {
@@ -1733,7 +1732,7 @@ public class PracticeServiceImpl implements PracticeService {
     }
 
     /**
-     * 错题池：LEARNING 卡 + 首判未全对 + 题库/考点过滤（API §6.6）。
+     * 错题池：LEARNING 卡 + 首判未全对 + 题库/考点过滤。
      *
      * <p>错题列表（wrongQuestions）与 errors=1 取题（next）共用同一口径，避免「今日页错题 chip
      * 推的题不在错题列表里」的割裂。行级语义：最近一次提交的**首判**未全对（REVEAL 的 null 分也算 未全对）——读 sequence=1
@@ -1796,7 +1795,7 @@ public class PracticeServiceImpl implements PracticeService {
                                     .stream()
                                     .filter(annotation -> !annotation.correct())
                                     .toList();
-            // 批注全部被排除且无其他错误的题不出现在错题列表（API §6.6）；
+            // 批注全部被排除且无其他错误的题不出现在错题列表；
             // includeDisputed=true 时被排除批注仍可见，故只要求存在错批注。
             boolean hasVisibleAnnotation =
                     wrongAnnotations.stream()
@@ -1868,7 +1867,7 @@ public class PracticeServiceImpl implements PracticeService {
     public PostponeView postpone(Long userId, String reason) {
         List<Review> due = reviewDao.findDue(userId, Instant.now());
         long postponed = 0;
-        // 推送上限内的最早卡保留今日，其余整体顺延（降载口径；天数对齐原型 3 天，见 POSTPONE_DAYS）。
+        // 推送上限内的最早卡保留今日，其余整体顺延（降载口径；天数见 POSTPONE_DAYS）。
         for (int index = PUSH_LIMIT; index < due.size(); index++) {
             Review card = due.get(index);
             card.postponeDays(POSTPONE_DAYS);
@@ -2166,7 +2165,7 @@ public class PracticeServiceImpl implements PracticeService {
     @Transactional(isolation = Isolation.READ_COMMITTED)
     public ModelReviewView reviewAttempt(Long userId, String attemptId) {
         // 整个复核在一个 READ_COMMITTED 事务内。模型外呼在事务里持着
-        // attempts 行锁与一条连接（最长约 31.5s）——这是已批准计划的明示取舍：复核低频
+        // attempts 行锁与一条连接（最长约 31.5s）——这是明示取舍：复核低频
         // （5 次/分钟限流），行级锁只串行化同一 attempt 的复核，不碰其他提交的并发；
         // 换来的是幂等闸、sequence 计算、MODEL 行落库三步的原子性，并发复核不再可能落两条
         // MODEL 行并双份消耗 token。READ_COMMITTED 而非默认 RR：后到者在行锁上等到先到者提交后，
@@ -2293,8 +2292,8 @@ public class PracticeServiceImpl implements PracticeService {
             // uk_grading_attempt_sequence 兜底（幂等以数据库唯一约束为准）：attempt 行锁 +
             // RC 快照已让并发复核在锁上串行化、后到者幂等回读，正常路径撞不到该唯一键；
             // 一旦命中即是数据异常（如 sequence 被外部改写）。撞键后本事务的持久化上下文
-            // 不再可信（提交阶段可能重放失败的 INSERT），按既有先例（提交链撞幂等键后不
-            // 继续本事务）抛业务异常整体回滚，而不是在脏会话上继续读，也不把堆栈外抛。
+            // 不再可信（提交阶段可能重放失败的 INSERT），与提交链撞幂等键后一致——不继续
+            // 本事务，抛业务异常整体回滚，而不是在脏会话上继续读，也不把堆栈外抛。
             log.warn(
                     "model_review sequence 冲突降级 attemptId={} error={}",
                     attemptId,
@@ -2304,7 +2303,7 @@ public class PracticeServiceImpl implements PracticeService {
     }
 
     /**
-     * 带重试的模型复核调用：输出解析失败或空回复重试 1 次（共最多 {@link #MODEL_REVIEW_MAX_ATTEMPTS} 次）， 仍败按答疑同款 50000
+     * 带重试的模型复核调用：输出解析失败或空回复重试 1 次（共最多 {@link #MODEL_REVIEW_MAX_ATTEMPTS} 次），仍败按与答疑相同的 50000
      * 语义降级——不落复核行、不外抛堆栈与供应商信息，主链路（原判分）不受影响。
      *
      * <p>每次调用的终态都旁路记一条 llm_usage（scene=review）：成功与非空但不可解析的回复 ok=true （token 消耗真实发生），空回复与异常
@@ -2512,7 +2511,7 @@ public class PracticeServiceImpl implements PracticeService {
             GradingResult result = objectMapper.readValue(review.getResult(), GradingResult.class);
             reason = result.summary();
         } catch (JacksonException exception) {
-            // 复核行 JSON 损坏只在并发/运维事故下出现；理由退化为固定文案，分数仍如实返回。
+            // 复核行 JSON 损坏只在并发/运维事故下出现；理由退化为固定文案，分数仍按记录值返回。
             reason = "复核结果已记录";
         }
         return new ModelReviewView(
@@ -2529,7 +2528,7 @@ public class PracticeServiceImpl implements PracticeService {
      * 复习卡实体 → 列表投影。
      *
      * @param card 复习卡
-     * @return 视图
+     * @return 复习卡列表视图
      */
     private ReviewCardView toCardView(Review card) {
         return new ReviewCardView(
@@ -2639,7 +2638,7 @@ public class PracticeServiceImpl implements PracticeService {
     /**
      * from/to 闭区间上限：共 between+1 个本地日，超过 92 天按 40000 拒绝。
      *
-     * <p>选显式拒绝而非静默截断：截断会悄悄改变统计口径，客户端无从得知； 区间上限保护的是全量内存聚合（V1 口径）的量级。
+     * <p>选显式拒绝而非静默截断：截断会悄悄改变统计口径，客户端无从得知；区间上限保护的是全量内存聚合的量级。
      *
      * @param start 起始本地日期
      * @param end 截止本地日期
@@ -2665,7 +2664,7 @@ public class PracticeServiceImpl implements PracticeService {
      * 保留一位小数。
      *
      * @param value 原值
-     * @return 舍入结果
+     * @return 四舍五入到一位小数的值
      */
     private double round1(double value) {
         return Math.round(value * 10.0) / 10.0;
@@ -2675,7 +2674,7 @@ public class PracticeServiceImpl implements PracticeService {
      * 三档状态参数解析；非法值按 40000 拒绝。
      *
      * @param state 状态字面量，可空
-     * @return 状态，可空
+     * @return 状态枚举；state 为空时返回 null
      */
     private Review.ReviewState parseState(String state) {
         if (state == null || state.isBlank()) {
@@ -2693,7 +2692,7 @@ public class PracticeServiceImpl implements PracticeService {
      *
      * @param detail 题目详情
      * @param bankId 题库 id，可空
-     * @return 是否匹配
+     * @return 未指定过滤条件或命中返回 true
      */
     private boolean matchBank(SentenceDetail detail, Long bankId) {
         return bankId == null || String.valueOf(bankId).equals(detail.bankId());
@@ -2704,7 +2703,7 @@ public class PracticeServiceImpl implements PracticeService {
      *
      * @param detail 题目详情
      * @param tag 考点标签，可空
-     * @return 是否匹配
+     * @return 未指定过滤条件或命中返回 true
      */
     private boolean matchTag(SentenceDetail detail, String tag) {
         return tag == null || detail.tags() != null && detail.tags().contains(tag);
@@ -2717,7 +2716,7 @@ public class PracticeServiceImpl implements PracticeService {
      * @param page 页码，从 1 起
      * @param size 每页大小
      * @param <T> 元素类型
-     * @return 分页响应
+     * @return 当前页切片与总数组成的分页结果
      */
     private <T> PageResponse<T> pageOf(List<T> items, int page, int size) {
         int fromIndex = Math.max(0, (page - 1) * size);
@@ -2730,7 +2729,7 @@ public class PracticeServiceImpl implements PracticeService {
     @Transactional(readOnly = true)
     public UserDataExportView exportUserData(Long userId) {
         // 逐表单表读取后内存装配：单人数据量级小（append-only 单人行数有限），跨表 JOIN 在这里
-        // 没有聚合/过滤语义，按 §3.1 分工不为此新建 MyBatis Mapper；只读事务保证一致读。
+        // 没有聚合/过滤语义，按持久层分工不为此新建 MyBatis Mapper；只读事务保证一致读。
         List<Attempt> attempts = attemptDao.findAllByUser(userId);
         List<String> attemptIds = attempts.stream().map(Attempt::getId).toList();
         return new UserDataExportView(
@@ -2748,7 +2747,7 @@ public class PracticeServiceImpl implements PracticeService {
      * 提交实体 → 导出行；answer 解析为 JSON 嵌入，解析失败降级为原文 TextNode（导出不因脏数据中断）。
      *
      * @param attempt 提交实体
-     * @return 导出行
+     * @return 提交导出行
      */
     private UserDataExportView.AttemptLine toExportAttemptLine(Attempt attempt) {
         return new UserDataExportView.AttemptLine(
@@ -2773,7 +2772,7 @@ public class PracticeServiceImpl implements PracticeService {
      * 判分实体 → 导出行。
      *
      * @param grading 判分实体
-     * @return 导出行
+     * @return 判分导出行
      */
     private UserDataExportView.GradingLine toExportGradingLine(AttemptGrading grading) {
         return new UserDataExportView.GradingLine(
@@ -2796,7 +2795,7 @@ public class PracticeServiceImpl implements PracticeService {
      * 申诉实体 → 导出行。
      *
      * @param appeal 申诉实体
-     * @return 导出行
+     * @return 申诉导出行
      */
     private UserDataExportView.AppealLine toExportAppealLine(Appeal appeal) {
         return new UserDataExportView.AppealLine(
@@ -2823,7 +2822,7 @@ public class PracticeServiceImpl implements PracticeService {
      * 复习卡实体 → 导出行。
      *
      * @param review 复习卡实体
-     * @return 导出行
+     * @return 复习卡导出行
      */
     private UserDataExportView.ReviewCardLine toExportReviewCardLine(Review review) {
         return new UserDataExportView.ReviewCardLine(

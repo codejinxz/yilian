@@ -3,8 +3,7 @@ package io.github.codejinxz.yilian.modules.practice.service.vo;
 import io.swagger.v3.oas.annotations.media.Schema;
 
 /**
- * 管理端 provider 目录条目视图（API §8.15.1）：元数据 + 密钥状态 + 激活态。 明文密钥永不回读——只回 {@code hasKey} 布尔与 {@code
- * keyLast4} 尾 4 位辨识号。
+ * 管理端 provider 目录条目视图：元数据 + 密钥状态 + 激活态。 明文密钥永不回读——只回 {@code hasKey} 布尔与 {@code keyLast4} 尾 4 位辨识号。
  *
  * @param id 目录内唯一 id
  * @param name 展示名

@@ -5,7 +5,7 @@ import io.swagger.v3.oas.annotations.media.Schema;
 import java.util.List;
 
 /**
- * 判分结果，结构与前端 {@code gradingResultSchema} 逐字段一致（API §6.2 / DATA-MODEL §6.4）。
+ * 判分结果，结构与前端 {@code gradingResultSchema} 逐字段一致。
  *
  * <p>{@code score} 在 REVEAL（看答案）时为 null；其余场景 0–100。 该对象以 JSON 原文落库到 {@code
  * attempt_gradings.result}，字段增删必须升 schemaVersion。

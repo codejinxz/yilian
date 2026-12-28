@@ -5,7 +5,7 @@ import io.github.codejinxz.yilian.modules.admin.service.vo.AdminOpsSessionView;
 import io.github.codejinxz.yilian.modules.admin.service.vo.OpsRateLimitsView;
 
 /**
- * 运维页用例（API §8.21–§8.23）：refresh 会话分页视图、手动吊销与 Redis 限流投影。
+ * 运维页用例：refresh 会话分页视图、手动吊销与 Redis 限流投影。
  *
  * <p>会话数据是 Spring Session JDBC 的托管表（无业务实体映射）；吊销=删除会话行， 是 Spring Session 的原生失效语义，答题记录与审计的只增不改约定不受影响。
  */

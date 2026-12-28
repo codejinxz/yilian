@@ -1,4 +1,4 @@
--- 答题、判分、申诉与 FSRS 复习（DATA-MODEL §5.8–§5.13 / §12.1）。
+-- 答题、判分、申诉与 FSRS 复习。
 -- attempts 只存提交，attempt_gradings 每次判分 append-only；同一 attemptId 由主键保证幂等。
 CREATE TABLE attempts (
     id                  CHAR(36)    NOT NULL,

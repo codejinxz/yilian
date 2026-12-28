@@ -7,14 +7,14 @@ import java.math.BigDecimal;
 import java.util.Map;
 
 /**
- * 管理端 LLM 配置视图（API §8.14）。
+ * 管理端 LLM 配置视图。
  *
  * <p>API Key 永不回读，只回 {@code hasKey} 布尔与 {@code keyLast4} 尾号投影。生效值优先级：目录激活条目 &gt; tutor
  * 覆盖（app_settings 键 {@code llm.tutor}）&gt; legacy 环境变量；{@code source} 描述 legacy 形态的取值来源（目录激活态恒为
  * env，前端以目录徽标优先）。hasKey 为解析链口径（入库密钥可解密或 env 任一，见 {@code LlmProviderKeys}）。
  *
- * <p>预算护栏（PRD §17）投影 {@code monthlyBudgetCny}/{@code pricing}（app_settings 键 {@code llm.budget}
- * 直读）： 未设为 null，语义=护栏不生效/成本不计入预算。
+ * <p>预算护栏投影 {@code monthlyBudgetCny}/{@code pricing}（app_settings 键 {@code llm.budget} 直读）： 未设为
+ * null，语义=护栏不生效/成本不计入预算。
  *
  * @param enabled 答疑是否开放（app_settings 键 llm.tutor）
  * @param baseUrl 生效端点：目录激活=激活条目 baseUrl；legacy 形态=覆盖值 &gt; YILIAN_LLM_BASE_URL

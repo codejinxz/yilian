@@ -5,9 +5,9 @@ import io.swagger.v3.oas.annotations.media.Schema;
 import java.time.Instant;
 
 /**
- * Prompt 版本行视图（API §8.18）：管理端 Prompt 治理区块的列表/登记/激活回执。
+ * Prompt 版本行视图：管理端 Prompt 治理区块的列表/登记/激活回执。
  *
- * <p>content 全文回读给管理员（版本快照非密钥，DATA-MODEL §5.19）； 行内容（name/version/content）一经登记不改写，回执即库内快照。
+ * <p>content 全文回读给管理员（版本快照非密钥）； 行内容（name/version/content）一经登记不改写，回执即库内快照。
  *
  * @param id 版本行 id
  * @param name 场景名：ask / review / appeal

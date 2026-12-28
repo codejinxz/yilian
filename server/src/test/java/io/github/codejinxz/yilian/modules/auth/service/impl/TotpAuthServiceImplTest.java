@@ -225,7 +225,7 @@ class TotpAuthServiceImplTest {
     /**
      * 构造非 prod 环境让 SecretCipher 回落文档化 dev 主密钥（与 SecretCipherTest 同口径）。
      *
-     * @return mock 环境
+     * @return 未激活任何 profile 的 MockEnvironment
      */
     private static MockEnvironment nonProdEnvironment() {
         MockEnvironment environment = new MockEnvironment();
@@ -281,7 +281,7 @@ class TotpAuthServiceImplTest {
     }
 
     /**
-     * 计算密钥的当前动态码（参考实现，与 TotpServiceImplTest 同款；算法正确性由 RFC 向量锁定）。
+     * 计算密钥的当前动态码（参考实现；算法正确性由 RFC 向量锁定）。
      *
      * @param base32Secret Base32 密钥
      * @return 8 位动态码

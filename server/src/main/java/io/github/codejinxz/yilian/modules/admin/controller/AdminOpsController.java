@@ -21,10 +21,10 @@ import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
 /**
- * 运维页端点（/api/admin/ops，API §8.21–§8.23）：refresh 会话分页视图、手动吊销与限流投影。
+ * 运维页端点（/api/admin/ops）：refresh 会话分页视图、手动吊销与限流投影。
  *
  * <p>吊销端点刻意不标 {@code @OperationLog}：审计行（action=OPS_REVOKE_SESSION）在服务事务内
- * 先行落库，吊销失败随事务回滚；再挂切面会落一条重复的吊销痕迹（§8.7/§8.20 同口径）。
+ * 先行落库，吊销失败随事务回滚；再挂切面会落一条重复的吊销痕迹。
  */
 @RestController
 @RequestMapping("/api/admin/ops")
@@ -60,7 +60,7 @@ public class AdminOpsController {
     /**
      * 手动吊销单个 refresh 会话；审计先行落库，会话不存在回 40400。
      *
-     * @param sessionId 会话行主键（§8.21 列表的 sessionId）
+     * @param sessionId 会话行主键（会话列表返回的 sessionId）
      * @param request 可选原因，随审计落库
      * @param actor 当前管理员
      * @return 吊销回执

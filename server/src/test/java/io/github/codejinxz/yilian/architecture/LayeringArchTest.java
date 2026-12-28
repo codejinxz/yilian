@@ -25,7 +25,7 @@ import java.util.Set;
 import java.util.stream.Stream;
 
 /**
- * 分层与模块依赖纪律的可执行约束（AGENTS §3.1/§3.2）。
+ * 分层与模块依赖纪律的可执行约束。
  *
  * <p>扫描范围只取生产类，测试类与测试夹具不参与，避免测试包结构干扰分层判断。规则以当前代码结构为基线冻结：allow-list 中的既有偏差逐条写明现状原因与收敛方向，新增违例立即失败。
  */
@@ -149,7 +149,7 @@ class LayeringArchTest {
     /**
      * 构造 controller 不依赖持久层的规则，供自检复用同一规则对象。
      *
-     * @return 分层规则
+     * @return 禁止 controller 依赖持久层的规则
      */
     static ArchRule controllerMustNotDependOnDao() {
         return noClasses()

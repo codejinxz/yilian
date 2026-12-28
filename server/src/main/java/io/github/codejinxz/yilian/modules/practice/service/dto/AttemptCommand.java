@@ -11,7 +11,7 @@ import jakarta.validation.constraints.Size;
 import java.time.Instant;
 
 /**
- * 提交作答命令（API §6.2 请求体）；attemptId 是客户端生成的幂等键。
+ * 提交作答命令；attemptId 是客户端生成的幂等键。
  *
  * @param attemptId UUID，幂等键；同 id 同载荷重放、异载荷 40903
  * @param sentenceId 题目 ULID
@@ -19,7 +19,7 @@ import java.time.Instant;
  * @param mode 练习模式 CLOZE/FREE
  * @param kind 提交类型 FIRST/RETRY/REVEAL
  * @param retryOfId 重打来源 attempt，仅 kind=RETRY 必填；上限 36 对齐 attempts.retry_of_id 列宽（CHAR(36)）
- * @param answer 答案载荷，见 DATA-MODEL §6.4
+ * @param answer 答案载荷（结构与约束见 {@link AnswerPayload}）
  * @param hintsUsed 提示次数 0–3，缺省 0
  * @param durationMs 作答耗时 0–86400000ms，可空
  * @param clientCreatedAt 客户端时间，仅离线排序用，可空

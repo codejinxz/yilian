@@ -76,7 +76,7 @@ class ImportRowParserTest {
         assertThat(rows.getFirst().rawJson()).contains("代词");
     }
 
-    /** [AC-3] CSV 引号内逗号：chunks JSON 不再被切列，完整解析为数组。 */
+    /** [AC-3] CSV 引号内逗号：chunks JSON 不被切列，完整解析为数组。 */
     @Test
     void parsesCsvQuotedChunkCellContainingCommas() {
         // chunks 单元格整体加引号、内部引号按 RFC4180 用 "" 转义；ref 同样含逗号也需引号包裹。
@@ -93,7 +93,7 @@ class ImportRowParserTest {
 
         assertThat(rows).hasSize(1);
         assertThat(rows.getFirst().externalKey()).isEqualTo("s_1");
-        // chunks 单元格含逗号不再断列：整体按 JSON 解析成功（降级字符串会导致 CHUNKS_EMPTY）。
+        // chunks 单元格含逗号不断列：整体按 JSON 解析成功（降级字符串会导致 CHUNKS_EMPTY）。
         assertThat(rows.getFirst().rawJson()).contains("\"answers\":[\"A, B and C\"]");
         assertThat(rows.getFirst().rawJson()).contains("\"tag\":\"逗号\"");
     }
@@ -143,7 +143,7 @@ class ImportRowParserTest {
                                         .isEqualTo(ApiCode.MALFORMED_REQUEST));
     }
 
-    /** [AC-3] UTF-8 BOM 剥离：Excel 导出文件首列表头不再带 \uFEFF。 */
+    /** [AC-3] UTF-8 BOM 剥离：Excel 导出文件首列表头不带 \uFEFF。 */
     @Test
     void stripsUtf8BomBeforeParsing() {
         var rows =
@@ -156,7 +156,7 @@ class ImportRowParserTest {
         assertThat(rows.getFirst().externalKey()).isEqualTo("s_1");
     }
 
-    /** [AC-3] JSON 输入带 BOM 同样剥离，不再 40001。 */
+    /** [AC-3] JSON 输入带 BOM 同样剥离，不报 40001。 */
     @Test
     void stripsUtf8BomForJsonPayload() {
         var rows = parser.parse("JSON", "\uFEFF[{\"externalKey\":\"a1\",\"zh\":\"第一句测试。\"}]");

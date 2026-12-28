@@ -60,12 +60,11 @@ import java.util.regex.Pattern;
 /**
  * 申诉人工终审并发原子门集成测试（真实 MySQL）[AC-1]。
  *
- * <p>终审 UPDATE 的 WHERE 携带 status='PENDING'（条件 UPDATE 语义），应用层预检与落库之间不再有
- * 「预检都通过、后到者整体覆盖先到者」的双写窗口。两位管理员并发对同一条 PENDING 申诉裁决不同结论时， 恰好一人 200、另一人 40900；先到者的
+ * <p>终审 UPDATE 的 WHERE 携带 status='PENDING'（条件 UPDATE 语义），应用层预检与落库之间不存在
+ * 「预检都通过、后到者整体覆盖先到者」的双写窗口。两位管理员并发对同一条 PENDING 申诉裁决不同结论时，恰好一人 200、另一人 40900；先到者的
  * status/终审理由不被覆盖；两次操作（含冲突那次）都在 admin_audit_log 留痕（审计不因冲突丢失）。
  *
- * <p>基建与 {@code PracticeAppealAdjudicationIntegrationTest} 同款：桩注册表 + 脚本化限流器（CI 无 Redis）， 真实 HTTP
- * 双线程经登录会话起跑；审计断言走 admin_audit_log（操作日志切面同步落库）。
+ * <p>桩注册表 + 脚本化限流器替换真实依赖（CI 无 Redis），真实 HTTP 双线程经登录会话起跑；审计断言走 admin_audit_log（操作日志切面同步落库）。
  */
 @SpringBootTest(
         webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT,
@@ -234,7 +233,7 @@ class AppealFinalDecisionConcurrencyIntegrationTest {
         assertThat(row.get("decision_reason")).isEqualTo("第一次终审");
     }
 
-    // ---------- HTTP 会话辅助（PracticeModelReviewIntegrationTest 同款） ----------
+    // ---------- HTTP 会话辅助 ----------
 
     /**
      * 以管理员会话对指定申诉发起终审；startGate 非 null 时先到位计数再等齐（两方屏障：双方都完成登录后 同时起跑，让并发窗口真实发生而不是被登录耗时错开）。
@@ -243,7 +242,7 @@ class AppealFinalDecisionConcurrencyIntegrationTest {
      * @param status 终审结论
      * @param reason 终审理由
      * @param startGate 两方起跑屏障（计数=2），可空
-     * @return 终审响应
+     * @return 终审 HTTP 响应（200 或 409 信封）
      */
     private HttpResponse<String> decideAsAdmin(
             long appealId, String status, String reason, CountDownLatch startGate)
@@ -254,7 +253,7 @@ class AppealFinalDecisionConcurrencyIntegrationTest {
             startGate.countDown();
             assertThat(startGate.await(10, TimeUnit.SECONDS)).isTrue();
         }
-        // CSRF 令牌逐请求轮换：POST 前必须取新令牌（E2E 同款）。
+        // CSRF 令牌逐请求轮换：POST 前必须取新令牌。
         String csrf = csrfToken(client);
         return send(
                 client,
@@ -414,7 +413,7 @@ class AppealFinalDecisionConcurrencyIntegrationTest {
         /**
          * 桩注册表（初裁/复核/答疑共用注入点）。
          *
-         * @return 桩注册表
+         * @return 替换真实客户端注册表的桩注册表实例
          */
         @Bean
         @Primary
@@ -425,7 +424,7 @@ class AppealFinalDecisionConcurrencyIntegrationTest {
         /**
          * 脚本化限流器（默认全量放行）。
          *
-         * @return 脚本化限流器
+         * @return 替换 Redis 限流器的脚本化限流器实例
          */
         @Bean
         @Primary
@@ -442,7 +441,7 @@ class AppealFinalDecisionConcurrencyIntegrationTest {
         return (ScriptedRateLimitService) rateLimitService;
     }
 
-    // ---------- 播种与清库（PracticeAppealAdjudicationIntegrationTest 同款） ----------
+    // ---------- 播种与清库 ----------
 
     /** 提交一次 CLOZE FIRST 错题作答并返回判分视图。 */
     private AttemptView submitWrongAttempt() {

@@ -5,7 +5,7 @@ import io.github.codejinxz.yilian.modules.system.entity.AppUser;
 import java.time.Instant;
 
 /**
- * 管理端用户视图，对应 API §8.1。
+ * 管理端用户视图。
  *
  * @param id 用户 id（字符串，避免前端精度丢失）
  * @param username 登录名

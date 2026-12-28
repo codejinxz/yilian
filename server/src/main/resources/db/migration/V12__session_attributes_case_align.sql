@@ -3,8 +3,8 @@
 -- 背景：spring-session-jdbc 4.x 按配置拼接属性表名：spring.session.jdbc.table-name + 固定
 -- 大写后缀 "_ATTRIBUTES"（后缀不可配置）。本仓库 table-name=spring_session，运行时实际
 -- 访问 spring_session_ATTRIBUTES；而 V1__baseline.sql 建表为全小写 spring_session_attributes
--- （V1 注释「官方 schema 表名小写」不准确——官方 schema-mysql.sql 是 SPRING_SESSION_ATTRIBUTES
--- 全大写后缀拼写）。Windows 开发机 lower_case_table_names=1 大小写不敏感，差异被掩盖；
+-- （官方 schema-mysql.sql 是 SPRING_SESSION_ATTRIBUTES 全大写后缀拼写）。
+-- Windows 开发机 lower_case_table_names=1 大小写不敏感，差异被掩盖；
 -- CI（Ubuntu + mysql:8.4 容器，Linux 默认 lower_case_table_names=0）下表名大小写敏感，
 -- 属性表读写全部「Table doesn't exist」：登录/注册在请求收尾保存会话失败（经 ERROR
 -- dispatch 被 RestAuthenticationEntryPoint 收敛为 40100「请先登录」），按用户吊销会话

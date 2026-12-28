@@ -3,7 +3,7 @@ package io.github.codejinxz.yilian.modules.practice.service.vo;
 import io.swagger.v3.oas.annotations.media.Schema;
 
 /**
- * 游客升级结果（API §4.8）。
+ * 游客升级结果。
  *
  * @param imported 新迁入条数
  * @param skipped 同 id 同载荷跳过条数

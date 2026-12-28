@@ -30,7 +30,7 @@ import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
 /**
- * 管理端用户域端点（/api/admin/users，API §8.1–8.2）：检索分页、启停账号、变更角色、 重置密码与删除账号。
+ * 管理端用户域端点（/api/admin/users）：检索分页、启停账号、变更角色、 重置密码与删除账号。
  *
  * <p>用户读写全部走 system 模块 {@link UserAccountService} 接口；admin 模块不接触 system 的 dao/entity。 启停与改角色的
  * reason 经 {@link OperationLogContext} 传入审计（注解只放静态元数据）。
@@ -146,7 +146,7 @@ public class AdminUserController {
      * @param userId 目标用户 id
      * @param request 审计原因
      * @param actor 当前管理员
-     * @return 成功提示
+     * @return 成功信封（message 固定为「已重置该用户的两步验证」）
      */
     @Operation(summary = "重置用户两步验证")
     @OperationLog(module = "admin", action = "RESET_2FA", targetType = "user")

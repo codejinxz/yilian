@@ -7,8 +7,8 @@ import java.util.List;
 /**
  * 管理端用户练习记录汇总查询 Dao（MyBatis 只读）：指标聚合与最近作答 JOIN 题目版本。
  *
- * <p>complex query/统计归 MyBatis（§3.1）；streak 与热区的逐日聚合复用练习端 {@link AttemptDao#findByUserBetween}
- * 的内存聚合口径，不在 SQL 里重复实现。
+ * <p>complex query/统计归 MyBatis；streak 与热区的逐日聚合复用练习端 {@link AttemptDao#findByUserBetween} 的内存聚合口径，不在
+ * SQL 里重复实现。
  */
 public interface AdminUserAttemptQueryDao {
 

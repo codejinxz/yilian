@@ -22,7 +22,7 @@ import java.util.Set;
  */
 public final class ImportFilePolicy {
 
-    /** 单文件上限 5MB，与 PRD 验收项「导入文件上限 5MB」一致。 */
+    /** 单文件上限 5MB。 */
     public static final long MAX_FILE_SIZE_BYTES = 5L * 1024 * 1024;
 
     /** 原始文件名字段长度，与 {@code import_batch.original_filename} 对齐。 */

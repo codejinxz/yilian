@@ -78,9 +78,9 @@ public class AdminGenerationServiceImpl implements AdminGenerationService {
     /**
      * 解析题库 id；非数字按参数错误收敛（40401 保留给「存在但不可导入」）。
      *
-     * @param bankId 入参字符串
+     * @param bankId 请求传入的题库 id 字符串，可空或含空白
      * @return 题库 id
-     * @throws BusinessException 非数字（40000）
+     * @throws BusinessException 为空或非数字（40000）
      */
     private static long parseBankId(String bankId) {
         if (bankId == null || bankId.isBlank()) {
@@ -94,8 +94,8 @@ public class AdminGenerationServiceImpl implements AdminGenerationService {
     }
 
     /**
-     * 行级业务校验；口径与 upload 导入校验器一致（DATA-MODEL §6.7）： zh 4–60 字、ref 8–300、note 20–300、chunks
-     * 非空且每块至少一个非空答案、 blank 下标必须命中语块、chunks[].answers[0] 按序拼接 normalize 后与 ref 一致、tags 1–5。
+     * 行级业务校验；口径与 upload 导入校验器一致： zh 4–60 字、ref 8–300、note 20–300、chunks 非空且每块至少一个非空答案、 blank
+     * 下标必须命中语块、chunks[].answers[0] 按序拼接 normalize 后与 ref 一致、tags 1–5。
      *
      * @param rowNo 行号（1 基），错误提示用
      * @param item 待校验行

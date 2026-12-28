@@ -44,8 +44,8 @@ import java.util.stream.Stream;
  * 探活失败 Assumptions 跳过。跳过逻辑由 {@link GoldenAssetsIntegrityTest} 在 CI 侧证明。
  *
  * <p>网关配置：目录播种在 {@code app_settings}（llm.providers/llm.active，@AfterAll 清理）， 条目默认 ZCode
- * 本地网关（anthropic-messages 轨 key 可空），可用系统属性覆盖：{@code golden.baseUrl} / {@code golden.model}。
- * 已知边界（网关不生效 top-level system 字段时 review/appeal 的 strict JSON 解析会失败——这正是黄金集要暴露的回归，SOP 如实记录该边界。
+ * 本地网关（anthropic-messages 轨 key 可空），可用系统属性覆盖：{@code golden.baseUrl} / {@code golden.model}。 网关不生效
+ * top-level system 字段时 review/appeal 的 strict JSON 解析会失败，这正是黄金集要暴露的回归。
  */
 @Tag("golden")
 @TestInstance(TestInstance.Lifecycle.PER_CLASS)
@@ -109,7 +109,7 @@ class GoldenLlmSetTest {
         return Boolean.getBoolean("golden.enabled");
     }
 
-    /** 播种临时 provider 目录（只播种一次；失败不抛——chatHandle 判空后按跳过处理）。 */
+    /** 播种临时 provider 目录（只播种一次；写入失败直接中止套件并按跳过处理）。 */
     private void seedProviderCatalog() {
         Long existing =
                 jdbcTemplate.queryForObject(
@@ -298,7 +298,7 @@ class GoldenLlmSetTest {
     }
 
     /**
-     * 答疑用户消息拼装：与 TutorServiceImpl.userPrompt 的上下文标记逐行同形（API §6.12 契约面）。
+     * 答疑用户消息拼装：与 TutorServiceImpl.userPrompt 的上下文标记逐行同形。
      *
      * @param zh 中文原句
      * @param tags 考点标签

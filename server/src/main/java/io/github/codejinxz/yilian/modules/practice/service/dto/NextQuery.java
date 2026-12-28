@@ -5,7 +5,7 @@ import java.util.List;
 import java.util.Set;
 
 /**
- * 取下一题的查询参数（API §6.1 D7 四参数 + 既有 bankId）。
+ * 取下一题的查询参数。
  *
  * <p>归一化规则与本地引擎 handleLocalRequest 逐值一致：非法或空白参数静默归一（不返回 400）， excludeIds 与单题参数 excludeSentenceId
  * 合并去重后统一按集合匹配。

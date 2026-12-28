@@ -5,7 +5,7 @@ import io.swagger.v3.oas.annotations.media.Schema;
 import tools.jackson.databind.JsonNode;
 
 /**
- * 管理端查看答题原文视图（API §8.7）：一次查看的完整回执。
+ * 管理端查看答题原文视图：一次查看的完整回执。
  *
  * <p>answer 与 grading.result 原样回放库里存的 JSON 文档，不做投影裁剪； 除这两个文档外不携带任何用户身份材料（无密码/无 token），审计行 id 随视图返回，
  * 让前端可以把「看原文」与审计痕迹一一对应。
@@ -27,7 +27,7 @@ public record AdminAttemptRawView(
         @Schema(description = "审计行 id") String auditId) {
 
     /**
-     * 最新判分摘要（API §8.7 示例字段：id/score/result）。
+     * 最新判分摘要（id/score/result）。
      *
      * @param id 判分行 id（字符串化）
      * @param score 分数；REVEAL 等无分为 null

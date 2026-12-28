@@ -14,7 +14,7 @@ import org.springframework.util.unit.DataSize;
  *
  * <p>Spring Boot 默认单文件 1MB，必须显式覆盖到 5MB，否则合法文件会在进入 Controller 之前被拒。 这里提供 {@link
  * MultipartConfigElement} Bean，Boot 的 Multipart 自动配置检测到已有 Bean 后 会直接采用；请求总大小留 1MB 余量给 boundary
- * 与表单头。Controller 与 Service 仍会再校验一次 文件大小，MockMvc 独立测试不会经过 Servlet 容器，两层校验都保留。
+ * 与表单头。导入服务仍会再校验一次文件大小：MockMvc 独立测试不会经过 Servlet 容器，两层校验都保留。
  */
 @Configuration(proxyBeanMethods = false)
 public class ImportWebConfig {

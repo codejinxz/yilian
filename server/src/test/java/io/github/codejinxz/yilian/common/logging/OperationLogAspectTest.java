@@ -62,7 +62,7 @@ class OperationLogAspectTest {
 
         assertThat(result).isEqualTo("ok");
         verify(joinPoint).proceed();
-        // 未声明 target/reason 的 login 仍按空值透传，不改变既有行为。
+        // 未声明 target/reason 的 login 按空值透传。
         verify(recorder)
                 .record(
                         any(),

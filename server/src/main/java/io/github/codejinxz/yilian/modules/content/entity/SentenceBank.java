@@ -104,10 +104,10 @@ public class SentenceBank {
     /**
      * 修改基础信息。
      *
-     * <p>说明的契约是「null 表示不改、空串表示清空」：管理端部分更新用 null 区分「没传」与「传了空」， 清空必须显式置 null 才能落库（API §8.8）。
+     * <p>说明的契约是「null 表示不改、空白串表示清空」：管理端部分更新用 null 区分「没传」与「传了空」， 清空必须显式置 null 才能落库。
      *
      * @param name 新名称，null 表示不改
-     * @param description 新说明，null 表示不改，空串清空（置 null）
+     * @param description 新说明，null 表示不改，空白串清空（置 null）
      * @param visibility 新可见性，null 表示不改
      * @param actorId 操作者
      */
@@ -126,7 +126,7 @@ public class SentenceBank {
     }
 
     /**
-     * 变更生命周期；发布时记录首次/最近发布时间，进回收站写 deleted_at，移出回收站清软删标记。
+     * 变更生命周期；发布时记录首次发布时间，进回收站写 deleted_at，移出回收站清软删标记。
      *
      * <p>与题目同一状态机约定：恢复不清 deleted_at 的话，练习端可见性判定（status=PUBLISHED 且未软删） 仍然拒绝该题库，管理端「恢复」形同虚设。
      *
@@ -151,7 +151,7 @@ public class SentenceBank {
     }
 
     /**
-     * 软删进回收站；不硬删题目。
+     * 软删进回收站，不物理删除。
      *
      * @param actorId 操作者
      * @param now 删除时间
@@ -164,14 +164,14 @@ public class SentenceBank {
         touch();
     }
 
-    /** 题目增删改后推进银行级修订号。 */
+    /** 递增银行级修订号并刷新更新时间。 */
     public void bumpVersion() {
         this.version++;
         touch();
     }
 
     /**
-     * 导入提交时统一推进到新修订号。
+     * 推进到新修订号；草稿题库随之发布并记录发布时间。
      *
      * @param newVersion 新修订号
      * @param actorId 操作者

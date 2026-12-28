@@ -5,7 +5,7 @@ import io.swagger.v3.oas.annotations.media.Schema;
 import java.util.List;
 
 /**
- * 语块，对应 DATA-MODEL §6.1。
+ * 语块。
  *
  * @param index 0 基稳定下标
  * @param zh 语块中文

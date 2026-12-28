@@ -3,8 +3,8 @@ package io.github.codejinxz.yilian.common.storage;
 /**
  * 对象存储提供方。
  *
- * <p>枚举值只表达「配置里能写什么」，不代表当前模块已经支持：本模块只实现 {@link #LOCAL}， 云提供方需要在后续模块中实现 {@link StorageProviderSpi}
- * 并引入对应 SDK。这样配置可以先按环境 写好，真正的接入不会污染核心依赖。
+ * <p>枚举值只表达「配置里能写什么」，不代表当前模块已经支持：本模块只实现 {@link #LOCAL}， 云提供方需实现 {@link StorageProviderSpi} 并引入对应
+ * SDK。配置可先按环境写好，接入不会污染核心依赖。
  */
 public enum StorageProvider {
 

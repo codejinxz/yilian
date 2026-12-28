@@ -12,7 +12,7 @@ import jakarta.persistence.Table;
 import java.time.Instant;
 
 /**
- * Prompt 版本快照（prompt_versions 表，DATA-MODEL §5.19）：三条 LLM 链路（ask/review/appeal） 的系统提示登记源。
+ * Prompt 版本快照（prompt_versions 表）：三条 LLM 链路（ask/review/appeal）的系统提示登记源。
  *
  * <p>行内容（name/version/content）一经登记不改写——原地改写等于伪造历史快照， 判分与裁决的可追溯性依赖「落库的 prompt_version_id 指向当时的提示词」；
  * 新版本一律追加更高 version 行，启用态由 label 流转表达。表无 append-only 触发器， 因为 label 的 ACTIVE/CANDIDATE 流转本身就是 UPDATE
@@ -125,7 +125,7 @@ public class PromptVersion {
     /**
      * 登记时间。
      *
-     * @return UTC
+     * @return UTC 时间戳
      */
     public Instant getCreatedAt() {
         return createdAt;

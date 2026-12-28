@@ -5,7 +5,7 @@ import io.swagger.v3.oas.annotations.media.Schema;
 import java.time.Instant;
 
 /**
- * 复习卡列表/重置视图（API §6.7）。
+ * 复习卡列表/重置视图。
  *
  * @param id 卡 id
  * @param sentenceId 题目 ULID

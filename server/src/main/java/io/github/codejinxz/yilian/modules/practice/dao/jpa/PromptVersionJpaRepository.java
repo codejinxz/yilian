@@ -68,7 +68,7 @@ public interface PromptVersionJpaRepository extends JpaRepository<PromptVersion,
      * 面不可达——append-only 行内容不改写由 UPDATE 面约束兜底。
      *
      * <p>{@code clearAutomatically = true}：JPQL 批量 UPDATE 绕过持久化上下文，不清缓存时同事务内的 后续读取会命中一级缓存里的旧标签实体
-     * （激活返回值读到 CANDIDATE 的真实事故），清空让回读走库。
+     * （例如激活后回读仍为 CANDIDATE），清空让回读走库。
      *
      * @param id 版本行 id
      * @param label 目标标签

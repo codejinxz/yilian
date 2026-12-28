@@ -5,7 +5,7 @@ import io.swagger.v3.oas.annotations.media.Schema;
 import java.util.List;
 
 /**
- * 单条批注，结构与前端 {@code gradingAnnotationSchema} 逐字段一致（API §6.2）。
+ * 单条批注，结构与前端 {@code gradingAnnotationSchema} 逐字段一致。
  *
  * @param key 批注键，填空为 {@code slot:{chunkIndex}}、整句为 {@code free:0}
  * @param chunkIndex 语块下标；整句批注恒为 0

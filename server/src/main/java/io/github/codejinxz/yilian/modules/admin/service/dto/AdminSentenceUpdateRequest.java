@@ -5,7 +5,7 @@ import jakarta.validation.constraints.Size;
 import java.util.List;
 
 /**
- * 管理端行内编辑题目请求体（API §8.8）。
+ * 管理端行内编辑题目请求体。
  *
  * <p>字段缺省与显式 null 同义，均表示「不修改」。zh/level/tags/note 是<strong>版本字段</strong>（落在 {@code
  * sentence_versions} 不可变快照上，服务端新增版本行并回填指纹）；bankId/status 是元字段。 reason 可空，仅作审计（前端编辑弹窗固定传「编辑题目」）。

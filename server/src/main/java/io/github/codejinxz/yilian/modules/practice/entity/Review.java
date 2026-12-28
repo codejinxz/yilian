@@ -121,7 +121,7 @@ public class Review {
      * @param sentenceId 题目 ULID
      * @param mode 最近练习模式
      * @param attemptId 触发提交 id
-     * @param rating 本轮评分
+     * @param rating 本轮评分（1–4）
      * @param failStability 失败分支稳定度（排程参数）
      * @param failDifficulty 失败分支难度（排程参数）
      * @param now 服务端时钟
@@ -166,7 +166,7 @@ public class Review {
      * @param stability 变更前稳定度
      * @param difficulty 变更前难度
      * @param elapsedDays 距上次复习天数（不足一天记 0）
-     * @param lastReviewAt 变更前的最近复习时间；兼作条件更新的乐观锁令牌（ 无版本列方案的选型见实体类注释）
+     * @param lastReviewAt 变更前的最近复习时间；兼作条件更新的乐观锁令牌（无版本列，以旧值作比较条件）
      */
     public record Snapshot(
             FsrsState state,
@@ -207,7 +207,7 @@ public class Review {
      * 3.2/5.1 与归档 40.0）。
      *
      * @param attemptId 触发提交 id
-     * @param rating 本轮评分
+     * @param rating 本轮评分（1–4）
      * @param learningStability 学习分支稳定度（排程参数）
      * @param learningDifficulty 学习分支难度（排程参数）
      * @param masteredStability 归档分支稳定度（排程参数）
@@ -240,7 +240,7 @@ public class Review {
      * <p>稳定度/难度由 ACTIVE 权重版本的排程参数给出（原型权重下即 2.4/5.3）。
      *
      * @param attemptId 触发提交 id
-     * @param rating 本轮评分
+     * @param rating 本轮评分（1–4）
      * @param failStability 失败分支稳定度（排程参数）
      * @param failDifficulty 失败分支难度（排程参数）
      * @param now 服务端时钟
@@ -265,7 +265,13 @@ public class Review {
         this.lastAttemptId = attemptId;
     }
 
-    /** 归档全对：只刷新复习痕迹。 */
+    /**
+     * 归档全对：只刷新复习痕迹。
+     *
+     * @param attemptId 触发提交 id
+     * @param rating 本轮评分（1–4）
+     * @param now 服务端时钟
+     */
     public void applyMasteredReview(String attemptId, int rating, Instant now) {
         this.reps = this.reps + 1;
         this.lastRating = (short) rating;
@@ -273,7 +279,11 @@ public class Review {
         this.lastAttemptId = attemptId;
     }
 
-    /** 重置为 NEW：清零排程痕迹，保留历史日志（reset 不写 review_logs）。 */
+    /**
+     * 重置为 NEW：清零排程痕迹，保留历史日志（reset 不写 review_logs）。
+     *
+     * @param now 服务端时钟
+     */
     public void reset(Instant now) {
         this.state = ReviewState.NEW;
         this.fsrsState = FsrsState.NEW;
@@ -289,7 +299,11 @@ public class Review {
         this.lastAttemptId = null;
     }
 
-    /** 更新最近练习模式。 */
+    /**
+     * 更新最近练习模式。
+     *
+     * @param mode 最近练习模式
+     */
     public void touchMode(Attempt.AttemptMode mode) {
         this.mode = mode;
     }
@@ -334,7 +348,7 @@ public class Review {
     /**
      * 最近练习模式。
      *
-     * @return 模式
+     * @return CLOZE / FREE
      */
     public Attempt.AttemptMode getMode() {
         return mode;
@@ -343,7 +357,7 @@ public class Review {
     /**
      * 三档状态。
      *
-     * @return 状态
+     * @return NEW / LEARNING / MASTERED
      */
     public ReviewState getState() {
         return state;
@@ -352,7 +366,7 @@ public class Review {
     /**
      * FSRS 状态。
      *
-     * @return 状态
+     * @return NEW / LEARNING / REVIEW / RELEARNING
      */
     public FsrsState getFsrsState() {
         return fsrsState;
@@ -361,7 +375,7 @@ public class Review {
     /**
      * 到期时间。
      *
-     * @return UTC
+     * @return UTC 时间戳
      */
     public Instant getDueAt() {
         return dueAt;
@@ -370,7 +384,7 @@ public class Review {
     /**
      * 稳定度。
      *
-     * @return 值
+     * @return FSRS 稳定度
      */
     public double getStability() {
         return stability;
@@ -379,7 +393,7 @@ public class Review {
     /**
      * 难度。
      *
-     * @return 值
+     * @return FSRS 难度
      */
     public double getDifficulty() {
         return difficulty;
@@ -388,7 +402,7 @@ public class Review {
     /**
      * 复习次数。
      *
-     * @return 次数
+     * @return 累计复习次数
      */
     public int getReps() {
         return reps;
@@ -397,7 +411,7 @@ public class Review {
     /**
      * 遗忘次数。
      *
-     * @return 次数
+     * @return 累计遗忘次数
      */
     public int getLapses() {
         return lapses;
@@ -406,7 +420,7 @@ public class Review {
     /**
      * 排程天数。
      *
-     * @return 天数
+     * @return 当前排程间隔天数
      */
     public int getScheduledDays() {
         return scheduledDays;
@@ -415,7 +429,7 @@ public class Review {
     /**
      * 距上次复习天数（条件更新的数据源）。
      *
-     * @return 天数
+     * @return 距上次复习天数
      */
     public int getElapsedDays() {
         return elapsedDays;
@@ -442,7 +456,7 @@ public class Review {
     /**
      * 触发最近一次排程的 attempt id（条件更新的数据源）。
      *
-     * @return attempt ULID，可空
+     * @return 提交 UUID，可空
      */
     public String getLastAttemptId() {
         return lastAttemptId;
@@ -451,7 +465,7 @@ public class Review {
     /**
      * 最近复习时间。
      *
-     * @return UTC，可空
+     * @return UTC 时间戳，可空
      */
     public Instant getLastReviewAt() {
         return lastReviewAt;

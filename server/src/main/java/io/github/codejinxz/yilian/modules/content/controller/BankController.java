@@ -22,11 +22,12 @@ import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
 /**
- * 题库只读接口（PUBLIC_OR_USER），对应 API §5.1–§5.3 与 §5.3.1。
+ * 题库只读接口。
  *
- * <p>GET {@code /api/banks**} 由安全配置对匿名放行；「匿名只看公开、登录附私有」由 Service 依据 当前用户判定，Controller
- * 不做权限判断，只透传登录身份。 匿名时 {@code @AuthenticationPrincipal} 解析为 null（匿名 Authentication 的 principal 是字符串，
- * 与 {@link YilianUserPrincipal} 类型不匹配按 null 处理）。四个接口均为读操作，不标 {@code @OperationLog}。
+ * <p>GET {@code /api/banks} 与 {@code /api/banks/**} 由安全配置对匿名放行；「匿名只看公开、登录附私有」由 Service 依据
+ * 当前用户判定，Controller 不做权限判断，只透传登录身份。 匿名时 {@code @AuthenticationPrincipal} 解析为 null（匿名 Authentication
+ * 的 principal 是字符串， 与 {@link YilianUserPrincipal} 类型不匹配按 null 处理）。四个接口均为读操作，不标
+ * {@code @OperationLog}。
  *
  * <p>匿名可读的入口需要 IP 维度限流：120 次/分钟是正常刷题客户端碰不到的量级。 限流切面在 Service 的 {@code @Cacheable}
  * 之前执行——被限流的请求不会消耗缓存与数据库；放行的请求继续走既有缓存分层。
@@ -126,7 +127,7 @@ public class BankController {
     }
 
     /**
-     * 练习选题句列表（API §5.3.1）。
+     * 练习选题句列表。
      *
      * <p>与 {@link #listSentences} 的增量同步端点刻意不同形：本端点服务练习页选题面板—— 页码分页 + keyword/level/status 筛选 +
      * 逐行练过态（当前用户卡投影；匿名恒为「未学」）。 匿名仅公开库（私有库回 40100 提示登录），登录后本人私有库可见，非所有者 40300。

@@ -675,7 +675,7 @@ class TutorServiceImplTest {
                                         .contains("YILIAN_LLM_API_KEY"));
     }
 
-    /** [AC-2] PUT enabled=true 被拒的定向文案：model-only 覆盖且 tutor 密钥已录 → 只说缺端点，不再误指密钥通道。 */
+    /** [AC-2] PUT enabled=true 被拒的定向文案：model-only 覆盖且 tutor 密钥已录 → 只说缺端点，不误指密钥通道。 */
     @Test
     void updateEnableBlockedMessagePointsToEndpointInModelOnlyOverride_ac2() {
         when(llmClients.chatHandle()).thenReturn(Optional.empty());

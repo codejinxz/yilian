@@ -7,7 +7,7 @@ import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.Size;
 
 /**
- * 注册请求体，对应 API §4.6。
+ * 注册请求体。
  *
  * @param email 邮箱，必填且唯一
  * @param username 登录名，可空；为空时由邮箱本地部分派生

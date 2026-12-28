@@ -37,8 +37,8 @@ import org.springframework.test.web.servlet.MockMvc;
 import java.util.List;
 
 /**
- * 出题导入端点（API §8.11）的 HTTP 层切片测试 [AC-3]：管理员 200 与批次视图形状、审计上下文、 鉴权矩阵（匿名 401 / 非管理员 403）；行校验与指纹去重由
- * {@code AdminGenerationServiceImplTest} 负责。
+ * 出题导入端点的 HTTP 层切片测试 [AC-3]：管理员 200 与批次视图形状、审计上下文、 鉴权矩阵（匿名 401 / 非管理员 403）；行校验与指纹去重由 {@code
+ * AdminGenerationServiceImplTest} 负责。
  */
 @WebMvcTest(controllers = AdminGenerationController.class)
 @Import({

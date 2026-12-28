@@ -35,8 +35,8 @@ import org.springframework.test.web.servlet.MockMvc;
 import tools.jackson.databind.node.JsonNodeFactory;
 
 /**
- * 查看答题原文端点（API §8.7）的 HTTP 层切片测试：管理员 200 信封与字段形状、 鉴权矩阵（匿名 401 / 非管理员 403）、缺原因 40000、提交不存在 40403、
- * 缺请求体 40001； 原因校验与审计落行断言在 Service 层测试覆盖。
+ * 查看答题原文端点的 HTTP 层切片测试：管理员 200 信封与字段形状、 鉴权矩阵（匿名 401 / 非管理员 403）、缺原因 40000、提交不存在 40403、 缺请求体 40001；
+ * 原因校验与审计落行断言在 Service 层测试覆盖。
  */
 @WebMvcTest(controllers = AdminAttemptRawController.class)
 @Import({
@@ -94,7 +94,7 @@ class AdminAttemptRawControllerTest {
         verifyNoInteractions(adminAttemptRawService);
     }
 
-    /** 管理员查看成功：ApiResponse 信封携带 §8.7 全部字段（answer/grading 原样 JSON、审计 id 字符串）。 */
+    /** 管理员查看成功：ApiResponse 信封携带全部字段（answer/grading 原样 JSON、审计 id 字符串）。 */
     @Test
     void viewRawReturnsEnvelopeWithAllContractFields() throws Exception {
         when(adminAttemptRawService.viewRaw(
@@ -180,7 +180,7 @@ class AdminAttemptRawControllerTest {
                 .andExpect(jsonPath("$.code").value(ApiCode.ATTEMPT_NOT_FOUND.code()));
     }
 
-    /** 构造 §8.7 契约示例形状的回执。 */
+    /** 构造契约示例形状的回执。 */
     private static AdminAttemptRawView rawView() {
         return new AdminAttemptRawView(
                 "3f0e5c1a-0000-0000-0000-000000000001",

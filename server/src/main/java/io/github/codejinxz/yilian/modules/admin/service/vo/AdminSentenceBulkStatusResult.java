@@ -3,7 +3,7 @@ package io.github.codejinxz.yilian.modules.admin.service.vo;
 import io.swagger.v3.oas.annotations.media.Schema;
 
 /**
- * 批量变更题目状态结果（API §8.8）。
+ * 批量变更题目状态结果。
  *
  * @param updated 实际变更的题目数（不存在的 id 与已处于目标状态的 id 不计入）
  */

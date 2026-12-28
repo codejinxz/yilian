@@ -5,7 +5,7 @@ import org.springframework.core.env.Environment;
 import java.util.Locale;
 
 /**
- * 部署形态判定：是否按 prod 加固口径运行（review-verify-2 03#06，AC-2）。
+ * 部署形态判定：是否按 prod 加固口径运行。
  *
  * <p>防的是<strong>prod 加固旁路</strong>：只认 profile 名 {@code prod} 时，别名部署 （容器里 {@code
  * spring.profiles.active=container/production/staging}） 会静默跳过默认口令 fail-fast，
@@ -24,7 +24,7 @@ public final class DeploymentMode {
     /** 显式 prod 标记的环境变量名；与 {@code YILIAN_*} 配置家族同风格。 */
     public static final String PROD_MARKER_PROPERTY = "YILIAN_PROD_MARKER";
 
-    /** profile 名中判定 prod 的关键词；contains 语义见类注释的 fail-closed 裁决。 */
+    /** profile 名中判定 prod 的关键词；contains 语义见类注释的 fail-closed 取舍。 */
     private static final String PROD_PROFILE_KEYWORD = "prod";
 
     private DeploymentMode() {}

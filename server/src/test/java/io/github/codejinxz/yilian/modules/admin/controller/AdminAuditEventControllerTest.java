@@ -32,8 +32,8 @@ import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
 
 /**
- * 审计事件端点（API §8.12）的 HTTP 层切片测试 [AC-4]：管理员 200 返回字符串 id、白名单越界 40000、 鉴权矩阵（匿名 401 / 非管理员
- * 403）；白名单清单与落库字段由 {@code AdminAuditEventServiceImplTest} 负责。
+ * 审计事件端点的 HTTP 层切片测试 [AC-4]：管理员 200 返回字符串 id、白名单越界 40000、 鉴权矩阵（匿名 401 / 非管理员 403）；白名单清单与落库字段由
+ * {@code AdminAuditEventServiceImplTest} 负责。
  */
 @WebMvcTest(controllers = AdminAuditEventController.class)
 @Import({

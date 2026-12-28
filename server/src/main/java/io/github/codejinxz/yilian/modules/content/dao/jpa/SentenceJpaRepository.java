@@ -18,8 +18,7 @@ public interface SentenceJpaRepository extends JpaRepository<Sentence, String> {
      * 按题库与内容指纹查未删题目，用于精确重复拦截。
      *
      * <p>命中生成列 {@code active_fingerprint}（未删时 = fingerprint，已删恒为 NULL）而非基础列， 让导入去重探测走上唯一索引 {@code
-     * uk_sentence_bank_active_fingerprint}（db-review P1）； 生成列等值匹配已隐含 {@code deleted_at IS
-     * NULL}，无需再过滤。
+     * uk_sentence_bank_active_fingerprint}； 生成列等值匹配已隐含 {@code deleted_at IS NULL}，无需再过滤。
      *
      * @param bankId 题库 id
      * @param fingerprint 指纹

@@ -61,12 +61,10 @@ import java.util.regex.Pattern;
  * 模型复核集成测试（真实 MySQL）：复核落行（sequence+1/grader=MODEL/钳制/快照/耗时）、幂等读、 可见性拒绝、降级不落行、llm_usage 三终态、限流
  * 429、回看统计取最新 sequence 且排程/错题口径不变。
  *
- * <p>LLM 用可编程桩客户端经桩注册表注入（答疑单测的桩法搬到 Spring 上下文里）；限流滑动窗口本身 由 {@code RateLimitServiceTest}/{@code
- * RateLimitAspectTest} 覆盖，这里用脚本化限流器锁 「5 次后 429 + Retry-After」的完整 HTTP 行为——CI 无 Redis，真实 ZSET 计数会
- * fail-open 不可复现。
+ * <p>LLM 用可编程桩客户端经桩注册表注入；限流滑动窗口本身由 {@code RateLimitServiceTest}/{@code RateLimitAspectTest}
+ * 覆盖，这里用脚本化限流器锁「5 次后 429 + Retry-After」的完整 HTTP 行为——CI 无 Redis，真实 ZSET 计数会 fail-open 不可复现。
  *
- * <p>自清模式与 {@code PracticeFlowIntegrationTest} 同口径：append-only 触发器先摘后重建， practice 五表 + llm_usage +
- * 内容三表逐用例清空，users 幂等播种。
+ * <p>append-only 触发器先摘后重建，practice 五表 + llm_usage + 内容三表逐用例清空，users 幂等播种。
  */
 @SpringBootTest(
         webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT,
@@ -172,7 +170,7 @@ class PracticeModelReviewIntegrationTest {
         assertThat(reviewRow.get("max_score")).isEqualTo(100);
         assertThat(reviewRow.get("model_snapshot")).isEqualTo("stub:stub-review-model");
         assertThat(reviewRow.get("latency_ms")).isNotNull();
-        // 归一化/评分口径版本沿用首判行；prompt 版本注册表落地前不落 prompt_version_id。
+        // 归一化/评分口径版本沿用首判行；prompt_version_id 取 PromptRegistry 的 review ACTIVE 版本（缺行回退兜底常量时为 null）。
         assertThat(reviewRow.get("normalizer_version"))
                 .isEqualTo(firstRow.get("normalizer_version"));
         assertThat(reviewRow.get("rubric_version")).isEqualTo(firstRow.get("rubric_version"));
@@ -506,7 +504,7 @@ class PracticeModelReviewIntegrationTest {
         int llmCallsBefore = stubChatClient().calls.get();
         Long gradingsBefore =
                 jdbcTemplate.queryForObject("SELECT COUNT(*) FROM attempt_gradings", Long.class);
-        // CSRF 令牌逐请求轮换：每次 POST 前都要取新令牌（E2E 同款）。
+        // CSRF 令牌逐请求轮换：每次 POST 前都要取新令牌。
         for (int call = 1; call <= 5; call++) {
             csrf = csrfToken(client);
             HttpResponse<String> permitted =
@@ -534,7 +532,7 @@ class PracticeModelReviewIntegrationTest {
         assertThat(retryAfter).isNotNull();
         assertThat(Integer.parseInt(retryAfter)).isGreaterThanOrEqualTo(1);
 
-        // 被限流请求不触达业务：模型不再被调；判分行只有首判 + 第一次成功复核，无被拒请求产生的新行。
+        // 被限流请求不触达业务：模型不被调用；判分行只有首判 + 第一次成功复核，无被拒请求产生的新行。
         assertThat(stubChatClient().calls.get()).isEqualTo(llmCallsBefore + 1);
         Long gradingsAfter =
                 jdbcTemplate.queryForObject("SELECT COUNT(*) FROM attempt_gradings", Long.class);
@@ -727,7 +725,7 @@ class PracticeModelReviewIntegrationTest {
         /**
          * 桩注册表（复核与答疑共用注入点）。
          *
-         * @return 桩注册表
+         * @return 替换真实客户端注册表的桩注册表实例
          */
         @Bean
         @Primary
@@ -738,7 +736,7 @@ class PracticeModelReviewIntegrationTest {
         /**
          * 脚本化限流器（默认全量放行）。
          *
-         * @return 脚本化限流器
+         * @return 替换 Redis 限流器的脚本化限流器实例
          */
         @Bean
         @Primary
@@ -747,7 +745,7 @@ class PracticeModelReviewIntegrationTest {
         }
     }
 
-    // ---------- 测试支撑（PracticeFlowIntegrationTest 同款） ----------
+    // ---------- 测试支撑 ----------
 
     private StubChatClient stubChatClient() {
         return ((StubLlmClientRegistry) llmClients).client;
@@ -922,7 +920,7 @@ class PracticeModelReviewIntegrationTest {
                         .get(0);
     }
 
-    // ---------- HTTP 辅助（E2E 同款） ----------
+    // ---------- HTTP 辅助 ----------
 
     private HttpClient newClient() {
         // test profile 下 XSRF-TOKEN 带 Secure 下发，用忽略 Secure 的 CookieHandler 模拟浏览器握手。

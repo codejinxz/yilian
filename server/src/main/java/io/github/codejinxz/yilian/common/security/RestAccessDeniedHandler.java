@@ -17,7 +17,7 @@ import tools.jackson.databind.ObjectMapper;
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 
-/** 已登录但权限不足时返回 ApiResponse 信封 + 403，避免前端解析到 HTML 错误页。 */
+/** 权限不足或 CSRF 校验失败时返回 ApiResponse 信封 + 403，避免前端解析到 HTML 错误页。 */
 @Component
 public class RestAccessDeniedHandler implements AccessDeniedHandler {
 

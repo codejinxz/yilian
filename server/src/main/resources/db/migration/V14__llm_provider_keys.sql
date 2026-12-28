@@ -1,4 +1,4 @@
--- V14：llm_provider_keys 管理端密钥加密入库（DATA-MODEL §5.20）。
+-- V14：llm_provider_keys 管理端密钥加密入库。
 --
 -- 背景：provider 目录（app_settings 键 llm.providers）只存元数据，密钥按条目 id 走
 -- YILIAN_LLM_KEY_<大写ID> 环境变量索引（密钥不入库）。本表把「密钥」扩为管理端可动态录入：

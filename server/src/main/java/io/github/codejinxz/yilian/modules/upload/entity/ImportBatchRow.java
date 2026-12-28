@@ -16,7 +16,7 @@ import java.time.Instant;
 import java.util.Objects;
 
 /**
- * 导入批次行级结果，对应 {@code import_batch_rows} 表（DATA-MODEL §5.7，V6 迁移）。
+ * 导入批次行级结果，对应 {@code import_batch_rows} 表（V6 迁移）。
  *
  * <p>preview 阶段每行一条：原始行内容（{@code raw}）与逐行错误码（{@code error_codes}）落库， 重启不丢、详情页可分页检索；commit 阶段把 VALID
  * 行置 IMPORTED 并回写题目关联。行内容只服务 导入排错，不写日志、不进缓存。
@@ -48,7 +48,7 @@ public class ImportBatchRow {
     @Column(name = "status", nullable = false, length = 16)
     private ImportBatchRowStatus status;
 
-    /** 逐行错误码 JSON 数组文本（§6.7 结构）；校验通过时为 null。 */
+    /** 逐行错误码 JSON 数组文本；校验通过时为 null。 */
     @JdbcTypeCode(SqlTypes.JSON)
     @Column(name = "error_codes")
     private String errorCodes;
@@ -97,7 +97,7 @@ public class ImportBatchRow {
      * @param status 行状态，VALID / INVALID
      * @param errorCodes 逐行错误码 JSON 数组文本；VALID 行传 null
      * @param now 创建时间，由调用方统一取时钟便于测试
-     * @return 未持久化的行结果
+     * @return 未持久化的行实体
      */
     public static ImportBatchRow previewed(
             String batchId,

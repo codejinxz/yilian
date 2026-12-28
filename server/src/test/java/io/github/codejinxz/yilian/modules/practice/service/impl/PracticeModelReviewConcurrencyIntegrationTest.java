@@ -52,8 +52,7 @@ import java.util.concurrent.atomic.AtomicInteger;
  * attempt 两线程并发复核时，后到者在行锁上等到先到者 提交后再做幂等检查，直接按幂等回读返回既有复核结果：MODEL 行恰一条、双方都拿到结果（其一为幂等回读）、
  * 模型只调一次（不双份计费），首判行 append-only 不受影响。
  *
- * <p>基建与 {@code PracticeModelReviewIntegrationTest} 同款：桩注册表 + 脚本化限流器（CI 无 Redis），
- * 服务层双线程直接起跑（事务代理对任意线程生效）。
+ * <p>桩注册表 + 脚本化限流器替换真实依赖（CI 无 Redis）， 服务层双线程直接起跑（事务代理对任意线程生效）。
  */
 @SpringBootTest(
         webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT,
@@ -146,7 +145,7 @@ class PracticeModelReviewConcurrencyIntegrationTest {
         assertThat(second.sequence()).isEqualTo(first.sequence());
         assertThat(second.modelSnapshot()).isEqualTo(first.modelSnapshot());
 
-        // MODEL 行恰一条（竞态修复前两条：后到者以新 sequence 绕开 uk_grading_attempt_sequence）。
+        // MODEL 行恰一条：并发后到者在父行锁上等待并按幂等回读，不以新 sequence 绕开 uk_grading_attempt_sequence。
         Long modelRows =
                 jdbcTemplate.queryForObject(
                         "SELECT COUNT(*) FROM attempt_gradings WHERE attempt_id = ?"
@@ -154,7 +153,7 @@ class PracticeModelReviewConcurrencyIntegrationTest {
                         Long.class,
                         submitted.attemptId());
         assertThat(modelRows).isEqualTo(1L);
-        // 模型只调一次：后到者不再重复消耗 token（修复前闸与落库之间无原子性会双份调用）。
+        // 模型只调一次：后到者在行锁上等待并幂等回读，不重复消耗 token。
         assertThat(stubChatClient().calls.get()).isEqualTo(1);
         // 判分行只有首判 + 复核两行，sequence 依次为 1/2；首判 LOCAL 行 append-only 不受影响。
         List<Map<String, Object>> rows =
@@ -169,7 +168,7 @@ class PracticeModelReviewConcurrencyIntegrationTest {
         assertThat(rows.get(1).get("score")).isEqualTo(88);
     }
 
-    /** [AC-2] 串行重复复核幂等回读回归：锁与事务化不改变既有幂等语义（不追加行、不再调模型）。 */
+    /** [AC-2] 串行重复复核幂等回读：不追加判分行、不再调模型。 */
     @Test
     @DisplayName("[AC-2] 串行重复复核幂等回读语义不变")
     void ac2_serialRepeatReviewStillIdempotentRead() {
@@ -190,7 +189,7 @@ class PracticeModelReviewConcurrencyIntegrationTest {
         assertThat(gradingRows).isEqualTo(2L);
     }
 
-    // ---------- 桩：LLM 注册表与脚本限流器（PracticeModelReviewIntegrationTest 同款） ----------
+    // ---------- 桩：LLM 注册表与脚本限流器 ----------
 
     /** 可编程 LLM 桩：脚本耗尽后默认回合法输出，计数调用次数。 */
     static final class StubChatClient implements LlmChatClient {
@@ -295,7 +294,7 @@ class PracticeModelReviewConcurrencyIntegrationTest {
         /**
          * 桩注册表（复核与答疑共用注入点）。
          *
-         * @return 桩注册表
+         * @return 替换真实客户端注册表的桩注册表实例
          */
         @Bean
         @Primary
@@ -306,7 +305,7 @@ class PracticeModelReviewConcurrencyIntegrationTest {
         /**
          * 脚本化限流器（默认全量放行）。
          *
-         * @return 脚本化限流器
+         * @return 替换 Redis 限流器的脚本化限流器实例
          */
         @Bean
         @Primary
@@ -323,7 +322,7 @@ class PracticeModelReviewConcurrencyIntegrationTest {
         return (ScriptedRateLimitService) rateLimitService;
     }
 
-    // ---------- 播种与清库（PracticeModelReviewIntegrationTest 同款） ----------
+    // ---------- 播种与清库 ----------
 
     /** 提交一次 CLOZE FIRST 错题作答并返回判分视图。 */
     private AttemptView submitWrongAttempt() {

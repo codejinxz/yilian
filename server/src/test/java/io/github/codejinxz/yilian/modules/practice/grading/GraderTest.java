@@ -15,7 +15,7 @@ import java.util.List;
  */
 class GraderTest {
 
-    /** 语块样例：与 API §6.2 示例同构（两个挖空，各有两个可接受译法）。 */
+    /** 语块样例：两个挖空，各有两个可接受译法。 */
     private static final List<SentenceChunk> CHUNKS =
             List.of(
                     new SentenceChunk(

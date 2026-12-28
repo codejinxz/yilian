@@ -6,7 +6,7 @@ import java.time.Instant;
 import java.util.List;
 
 /**
- * 错题列表项（API §6.6）：LEARNING 卡 + 首判未全对，批注带 disputed 覆盖层。
+ * 错题列表项：LEARNING 卡 + 首判未全对，批注带 disputed 覆盖层。
  *
  * @param sentenceId 题目 ULID
  * @param mode 最近练习模式

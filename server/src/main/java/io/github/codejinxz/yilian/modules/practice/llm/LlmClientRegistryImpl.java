@@ -10,7 +10,7 @@ import java.util.concurrent.atomic.AtomicReference;
 /**
  * {@link LlmClientRegistry} 实现：每次解析读 provider 目录快照，以「目录快照 + 密钥状态 + tutor 覆盖状态」为指纹做运行时缓存——目录（含激活
  * 态）、入库密钥行或覆盖配置未变时复用已装配的客户端，目录任何变更（增删改/激活切换）、密钥录入/删除或覆盖保存
- * 下下次调用自动换轨，「变更失效」无需重启也无需显式失效钩子（app_settings 单行读与 llm_provider_keys 全行读都极廉价，答疑另有 5 次/分钟限流）。
+ * 下一次调用自动换轨，「变更失效」无需重启也无需显式失效钩子（app_settings 单行读与 llm_provider_keys 全行读都极廉价，答疑另有 5 次/分钟限流）。
  *
  * <p>装配选择：目录激活条目按 protocol 构造 {@link AnthropicMessagesLlmClient} / {@link OpenAiChatLlmClient} /
  * {@link OpenAiResponsesLlmClient}；目录空时 tutor 覆盖轨（{@code llm.tutor} 的 baseUrl/model 覆盖 +

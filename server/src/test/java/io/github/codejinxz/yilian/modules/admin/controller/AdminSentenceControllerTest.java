@@ -41,7 +41,7 @@ import org.springframework.test.web.servlet.MockMvc;
 import java.util.List;
 
 /**
- * 题目域五端点（API §8.8）的 HTTP 层切片测试 [AC-6]：跨题库检索、批量状态/移动、单题状态流转与行内编辑的 绑定/校验/审计上下文，以及鉴权矩阵（匿名 401 / 非管理员
+ * 题目域五个端点的 HTTP 层切片测试 [AC-6]：跨题库检索、批量状态/移动、单题状态流转与行内编辑的 绑定/校验/审计上下文，以及鉴权矩阵（匿名 401 / 非管理员
  * 403）[AC-1]； 批量跳过/回滚与版本字段语义由 {@code ContentAdminServiceImplTest} 覆盖，此处 Service 用 Mockito 替身。
  */
 @WebMvcTest(controllers = AdminSentenceController.class)

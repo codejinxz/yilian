@@ -12,8 +12,8 @@ import java.time.Instant;
 /**
  * LLM 调用用量账本（llm_usage 表，append-only，V11 建）。
  *
- * <p>只记元数据：调用场景、协议与模型快照、token、耗时、成败。问题与回答内容一律不落本表 （AGENTS §3.6 口径：完整译文不入日志/异常表，用量账本同规格）。行在调用终态写一次，
- * 不做更新；user_id / sentence_id 为逻辑引用（V10 后无物理外键），完整性由应用层校验。 落库是答疑主链路的旁路：写失败只降级为日志告警，不影响回答返回。
+ * <p>只记元数据：调用场景、协议与模型快照、token、耗时、成败。问题与回答内容一律不落本表 （完整译文不入日志/异常表，用量账本同规格）。行在调用终态写一次， 不做更新；user_id /
+ * sentence_id 为逻辑引用（V10 后无物理外键），完整性由应用层校验。 落库是各 LLM 调用链路的旁路：写失败只降级为日志告警，不影响调用结果返回。
  */
 @Entity
 @Table(name = "llm_usage")
@@ -56,7 +56,7 @@ public class LlmUsage {
 
     /**
      * 估算成本（微元整数，1 CNY = 1e6 微元，ROUND_HALF_UP）；按当次模型定价推算的估算值而非厂商账单。 当次调用时该模型无定价配置为
-     * null——护栏只对已定价模型生效，未定价=免费语义如实（不计入预算）。
+     * null——护栏只对已定价模型生效，无定价按免费语义处理（不计入预算）。
      */
     @Column(name = "estimated_cost_micro_cny")
     private Long estimatedCostMicroCny;

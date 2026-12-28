@@ -24,7 +24,7 @@ import java.time.LocalDate;
 import java.time.ZoneOffset;
 
 /**
- * 管理端单用户数据导出入口（/api/admin/users/{userId}/export，API §8.20）。
+ * 管理端单用户数据导出入口（/api/admin/users/{userId}/export）。
  *
  * <p>本端点刻意不标 {@code @OperationLog}：审计行（action=ADMIN_EXPORT_USER_DATA）在服务事务内
  * 先行落库，装配失败随事务回滚；再挂切面会落一条重复的导出痕迹。响应体为导出 JSON 本身 （文件下载语义），与本人导出同为统一信封的显式例外。

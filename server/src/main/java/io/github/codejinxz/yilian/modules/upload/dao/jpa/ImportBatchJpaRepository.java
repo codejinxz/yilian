@@ -16,7 +16,7 @@ import java.util.Optional;
 /**
  * Spring Data JPA 仓储，仅作为 {@link JpaImportBatchDao} 的实现细节。
  *
- * <p>业务代码不要注入本接口；这样后续把批次表迁到 MyBatis 或换存储时，Service 不需要改动。
+ * <p>业务代码不要注入本接口；Service 只依赖 Dao 契约，便于替换存储实现。
  */
 public interface ImportBatchJpaRepository extends JpaRepository<ImportBatch, String> {
 
@@ -32,7 +32,7 @@ public interface ImportBatchJpaRepository extends JpaRepository<ImportBatch, Str
      * 悲观写锁取批次（commit 单事务与对账恢复用）。
      *
      * @param id 批次 id
-     * @return 批次
+     * @return 批次；不存在时为空
      */
     @Lock(LockModeType.PESSIMISTIC_WRITE)
     @Query("select b from ImportBatch b where b.id = :id")

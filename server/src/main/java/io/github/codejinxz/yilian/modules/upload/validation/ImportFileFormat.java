@@ -6,12 +6,12 @@ import java.util.Optional;
 /**
  * 导入文件格式，由扩展名决定，MIME 只作为白名单校验，不参与格式判断。
  *
- * <p>{@code .json} 按 JSON Lines 处理：每行一个 JSON 对象，不支持跨行的漂亮打印数组。 这样 5MB 文件可以流式逐行校验，不需要把整个文档读进内存。
+ * <p>{@code .json} 由 {@link ImportRowParser} 按顶层数组或 {@code {items: []}} 解析，不是 JSON Lines。
  */
 public enum ImportFileFormat {
-    /** 逗号分隔文本；当前只做结构性校验，列 schema 留给后续业务校验器。 */
+    /** 逗号分隔文本，首行表头 + RFC4180 子集解析。 */
     CSV(".csv"),
-    /** JSON Lines：每行一个 JSON 对象。 */
+    /** JSON 文件；解析器按顶层数组或 {@code {items: []}} 处理。 */
     JSON_LINES(".json");
 
     private final String extension;

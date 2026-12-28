@@ -16,9 +16,8 @@ import tools.jackson.databind.ObjectMapper;
  *   <li>V9 原型种子（对象形 {@code {"schemaVersion":1,"w":[18 维],"note":...}}，V9__review_card_single.sql）：
  *       引擎常量埋在 w[2]=失败稳定度、w[3]=失败难度、w[4]=学习稳定度、w[12]=归档稳定度、w[15]=学习难度 （解码后恰为
  *       2.4/5.3/3.2/40.0/5.1，保证 golden 三实现对拍不变）。
- *   <li>优化器候选（纯数组形，21 维 FSRS-6 顺序，DATA-MODEL §6.8）：按初值语义解码—— 失败分支≈初次 Again（w[0] 初稳定度、w[4]
- *       初难度），学习分支≈初次 Good（w[2] 初稳定度、 初难度公式 w[4]-e^(2·w[5])+1），归档分支≈初次 Easy（w[3] 初稳定度）。
- *       这是工程映射判断而非模型拟合结论：调度公式形状不变，只换参数来源。
+ *   <li>优化器候选（纯数组形，21 维 FSRS-6 顺序）：按初值语义解码—— 失败分支≈初次 Again（w[0] 初稳定度、w[4] 初难度），学习分支≈初次 Good（w[2]
+ *       初稳定度、 初难度公式 w[4]-e^(2·w[5])+1），归档分支≈初次 Easy（w[3] 初稳定度）。 这是工程映射判断而非模型拟合结论：调度公式形状不变，只换参数来源。
  * </ul>
  *
  * @param failStability 失败回炉后的稳定度（原型 2.4）
@@ -62,8 +61,8 @@ public record FsrsScheduleParams(
     /**
      * weights JSON → 数值数组（双形态解码，视图输出的唯一解析点）。
      *
-     * <p>两种在库形态都接受：优化器候选是 21 维纯数组（DATA-MODEL §6.8）；V9 原型种子是 对象形 {@code {"w":[18 维],"note":…}}，取其
-     * "w" 数组原样返回（18 维，不伪造补齐到 21）。 只认纯数组形会让种子行在管理端版本列表永远 500（D-2 的根因）。
+     * <p>两种在库形态都接受：优化器候选是 21 维纯数组；V9 原型种子是对象形 {@code {"w":[18 维],"note":…}}，取其 "w" 数组原样返回（18
+     * 维，不伪造补齐到 21）。 只认纯数组形会让种子行在管理端版本列表永远 500。
      *
      * @param weightsJson fsrs_parameter_versions.weights 原文
      * @param objectMapper JSON 解析器
@@ -133,7 +132,7 @@ public record FsrsScheduleParams(
     }
 
     /**
-     * 解码优化器候选（21 维 FSRS-6 纯数组，DATA-MODEL §6.8）。
+     * 解码优化器候选（21 维 FSRS-6 纯数组）。
      *
      * @param weights 数组节点
      * @return 排程参数

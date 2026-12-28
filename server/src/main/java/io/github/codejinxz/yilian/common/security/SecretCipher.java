@@ -22,8 +22,7 @@ import javax.crypto.spec.SecretKeySpec;
  * {@code YILIAN_SECRET_MASTER_KEY}（兜底 Spring 属性 {@code yilian.security.provider-key.master-key}，供
  * application-local.yml 放文档化 dev 值）——主密钥本身永不入库、不进日志。
  *
- * <p><strong>主密钥取值口径（与 {@code JwtConfiguration} 的 JWT secret 纪律对齐）</strong>： 读现有 JWT secret
- * 处理风格后选定如下一致方案——
+ * <p><strong>主密钥取值口径（与 {@code JwtConfiguration} 的 JWT secret 纪律对齐）</strong>：
  *
  * <ul>
  *   <li>JWT secret 是「原始口令，UTF-8 字节 ≥32，prod 拒绝 {@code local-dev-only} 前缀」； 本主密钥保持同样的 prod fail-fast
@@ -38,9 +37,8 @@ import javax.crypto.spec.SecretKeySpec;
  * 或 {@code YILIAN_PROD_MARKER=true}）下主密钥缺失或仍是 {@code local-dev-only} 开发值 → 构造期抛异常启动失败；非
  * prod（local/test）缺值时回落到类内文档化 dev 默认值（与 application-local.yml 的 local-dev-only 值同文），仅限本机开发，禁止复用。
  *
- * <p><strong>兜底属性名沿用 {@code yilian.security.provider-key.master-key}</strong>：本类由 provider
- * 密钥加密器抽取而来（TOTP 密钥入库复用同一加密纪律），application-local.yml 与 application-test.yml 已按该属性名 配置文档化 dev
- * 值；改名会让既有部署的已加密数据无法解密，故属性名保持原样，语义由「provider 密钥主密钥」 扩展为「本类所有落库凭据的主密钥」。
+ * <p><strong>兜底属性名 {@code yilian.security.provider-key.master-key}</strong>：application-local.yml 与
+ * application-test.yml 按该属性名配置文档化 dev 值；改名会让既有部署的已加密数据无法解密，故属性名保持原样。
  *
  * <p><strong>密文格式</strong>：Base64(12 字节随机 IV ‖ GCM 密文含 128 位 auth tag)。IV 每次加密 用 {@link
  * SecureRandom} 现场生成（GCM 语义要求 IV 绝不复用）；解密时 auth tag 校验失败 （AEADBadTagException：密文被篡改或主密钥不符）抛 {@link
@@ -87,7 +85,7 @@ public class SecretCipher {
      * 解析并校验主密钥；prod 缺值/开发值在构造期直接失败，让配置错误暴露在启动阶段 而不是第一次解密时。
      *
      * @param environment Spring 环境（env var、profile、属性三处读取）
-     * @throws IllegalStateException prod 下主密钥缺失、仍是开发值或形态不合法
+     * @throws IllegalStateException 主密钥形态不合法，或 prod 下缺失、仍是开发值
      */
     public SecretCipher(Environment environment) {
         String raw = environment.getProperty(MASTER_KEY_ENV);

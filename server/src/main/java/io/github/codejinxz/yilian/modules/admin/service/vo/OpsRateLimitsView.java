@@ -5,7 +5,7 @@ import io.swagger.v3.oas.annotations.media.Schema;
 import java.util.List;
 
 /**
- * 运维页限流投影整体（API §8.23）：items + 降级标记与提示。
+ * 运维页限流投影整体：items + 降级标记与提示。
  *
  * <p>Redis 不可用时降级为空列表加提示字段，HTTP 仍 200——限流观测是旁路读，不阻塞主链路， 数据可随时重建（缓存纪律：Redis 故障只降级、不拖垮读路径）。
  *

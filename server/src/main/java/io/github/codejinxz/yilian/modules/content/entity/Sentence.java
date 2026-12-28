@@ -104,7 +104,7 @@ public class Sentence {
      * 在指向快照后显式调用 {@link #changeStatus} 完成。
      *
      * @param versionId 新版本行 id
-     * @param versionNo 单题版本号，仅用于断言
+     * @param versionNo 单题版本号，当前方法未使用
      * @param bankVersion 新的银行级修订号
      * @param fingerprint 新内容指纹
      * @param actorId 操作者

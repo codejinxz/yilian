@@ -40,8 +40,8 @@ import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
 
 /**
- * 管理端 LLM 配置端点（API §8.14）的 HTTP 层切片测试 [AC-2]：鉴权矩阵（匿名 401 / 非管理员 403）、 GET 形状（hasKey/keyLast4 投影、无
- * apiKey 回显）、PUT 透传（覆盖/密钥/清除全字段）与 40000 信封、审计注解口径（写 LLM_CONFIG_UPDATE、读不标）； 服务层分支由 {@code
+ * 管理端 LLM 配置端点的 HTTP 层切片测试 [AC-2]：鉴权矩阵（匿名 401 / 非管理员 403）、 GET 形状（hasKey/keyLast4 投影、无 apiKey
+ * 回显）、PUT 透传（覆盖/密钥/清除全字段）与 40000 信封、审计注解口径（写 LLM_CONFIG_UPDATE、读不标）； 服务层分支由 {@code
  * TutorServiceImplTest} 覆盖。
  */
 @WebMvcTest(controllers = AdminLlmConfigController.class)

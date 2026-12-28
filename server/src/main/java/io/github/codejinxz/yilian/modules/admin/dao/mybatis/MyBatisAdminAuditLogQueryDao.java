@@ -51,7 +51,7 @@ public class MyBatisAdminAuditLogQueryDao implements AdminAuditLogQueryDao {
      * @param offset 偏移量，从 0 起
      * @param limit 每页条数，1–100
      * @return 当前页日志行
-     * @throws IllegalArgumentException limit 非正或 offset 为负、时间窗口缺失时抛出（契约前置校验）
+     * @throws IllegalArgumentException limit 不在 1–100 或 offset 为负、时间窗口缺失时抛出（契约前置校验）
      */
     @Override
     public List<AdminAuditLogView> search(

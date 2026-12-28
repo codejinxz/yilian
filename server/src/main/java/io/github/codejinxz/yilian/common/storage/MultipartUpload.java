@@ -13,7 +13,7 @@ import java.util.List;
  * @param key 目标对象键
  * @param contentType 上传时声明的 MIME 类型，允许为 null
  * @param initiatedAt 会话创建时间
- * @param parts 已完成的分片，按分片号排序的不可变列表
+ * @param parts 已完成的分片；构造时复制为不可变列表
  */
 public record MultipartUpload(
         String uploadId, String key, String contentType, Instant initiatedAt, List<Part> parts) {

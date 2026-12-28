@@ -5,7 +5,7 @@ import io.swagger.v3.oas.annotations.media.Schema;
 import java.time.Instant;
 
 /**
- * 申诉/不认同提交回执（API §6.4/§6.5）：定位信息、状态与已生成的「AI 意见」。
+ * 申诉/不认同提交回执：定位信息、状态与已生成的「AI 意见」。
  *
  * <p>申诉提交同步触发 LLM 初裁：成功时回执带 verdict/decisionReason/decidedBy/decidedAt， 用户在批注行即可看到 AI
  * 意见与「等待人工终审」的状态；初裁失败/限流/未配置模型时回执 verdict="UNAVAILABLE"（以存储 decision JSON

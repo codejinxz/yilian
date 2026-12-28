@@ -78,8 +78,7 @@ class AuthRateLimitAnnotationTest {
      * 取指定方法的 @RateLimit 注解。
      *
      * @param methodName AuthController 方法名
-     * @return 注解；方法不存在或未标注时为 null
-     * @throws AssertionError 方法不存在时失败
+     * @return 注解；未标注时为 null，方法不存在时抛 NoSuchMethodException
      */
     private static RateLimit rateLimitOf(String methodName) throws Exception {
         Method method =

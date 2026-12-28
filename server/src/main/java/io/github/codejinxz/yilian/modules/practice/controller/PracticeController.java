@@ -139,7 +139,7 @@ public class PracticeController {
     }
 
     /**
-     * 提交批注申诉（「我觉得也对」）；只记录 PENDING，LLM 裁决为后续增强。
+     * 提交批注申诉（「我觉得也对」）：落 PENDING 记录并同步做 LLM 初裁（写「AI 意见」，状态仍为 PENDING），不改判分与题目。
      *
      * @param attemptId 提交 id
      * @param annotationKey 批注键（slot:N / free:0）
@@ -298,7 +298,7 @@ public class PracticeController {
      * 取下一题：指定句优先（MANUAL），其次错题（errors=1），再次到期复习与新题；没有可练题时 data=null（HTTP 200，不是 404）。
      *
      * @param bankId 题库过滤，可空
-     * @param mode 模式过滤（CLOZE/FREE）；Q1 一句一卡下选题不按模式区分，仅做取值校验
+     * @param mode 模式过滤（CLOZE/FREE）；一句一卡下选题不按模式区分，仅做取值校验
      * @param excludeSentenceId 排除题目（旧单题参数），可空
      * @param sentenceId 指定句重练，可空；命中且可练直接返回，找不到退回常规取题（不 404）
      * @param tag 考点筛选，可空
@@ -333,7 +333,7 @@ public class PracticeController {
     }
 
     /**
-     * 错题列表：LEARNING 卡 + 最近判分未全对；disputed 批注按参数过滤。
+     * 错题列表：LEARNING 卡 + 首判未全对；disputed 批注按参数过滤。
      *
      * @param page 页码
      * @param size 每页大小
@@ -417,7 +417,7 @@ public class PracticeController {
     }
 
     /**
-     * 顺延：把推送上限之外的到期卡整体顺延 3 天（对齐原型口径）；用户动作，不写 review_logs。
+     * 顺延：把推送上限之外的到期卡整体顺延 3 天；用户动作，不写 review_logs。
      *
      * @param request 顺延理由，可空
      * @param principal 当前用户
@@ -463,7 +463,7 @@ public class PracticeController {
     }
 
     /**
-     * mode 取值校验（CLOZE/FREE）；Q1 一句一卡下不参与选题，仅挡非法值。
+     * mode 取值校验（CLOZE/FREE）；一句一卡下不参与选题，仅挡非法值。
      *
      * @param mode 模式字面量，可空
      */

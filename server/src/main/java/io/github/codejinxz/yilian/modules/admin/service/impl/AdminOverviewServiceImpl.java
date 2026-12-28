@@ -44,7 +44,7 @@ public class AdminOverviewServiceImpl implements AdminOverviewService {
     private final Clock clock;
 
     /**
-     * 注入只读统计 Dao 与审计查询 Dao；时钟取 UTC 系统时钟，测试用反射固定（先例同 {@code JwtTokenServiceImpl}）。
+     * 注入只读统计 Dao 与审计查询 Dao；时钟取 UTC 系统时钟，测试用反射固定。
      *
      * @param adminOverviewQueryDao 概览统计 Dao
      * @param adminAuditLogQueryDao 审计活动查询 Dao
@@ -73,7 +73,7 @@ public class AdminOverviewServiceImpl implements AdminOverviewService {
                         adminOverviewQueryDao.countUsers(),
                         adminOverviewQueryDao.countActiveUsersBetween(todayStart, windowEnd),
                         adminOverviewQueryDao.countAttempts(),
-                        // 当前无模型调用，成本恒 0；接入模型目录与计量后改真实口径。
+                        // 当前无模型调用，成本恒为 0。
                         0L),
                 fillMissingDays(
                         adminOverviewQueryDao.countDailyActiveUsersBetween(windowStart, windowEnd),

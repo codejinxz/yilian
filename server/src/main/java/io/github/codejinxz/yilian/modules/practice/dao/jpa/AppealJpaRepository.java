@@ -72,9 +72,9 @@ public interface AppealJpaRepository extends JpaRepository<Appeal, Long> {
      * 定向 UPDATE 落 LLM 初裁结果：只碰裁决六列，不触碰 status 与提交数据（append-only 纪律—— 判分/提交数据一经落库不改写，裁决列是 appeals
      * 作为「可变投影」的受控 UPDATE 面）。
      *
-     * <p>WHERE 携带 status='PENDING' 条件（初裁侧原子门，与终审 {@link #updateFinalDecision} 同款条件 UPDATE）：
-     * 申诉落库后初裁外呼期间（同步 LLM 最长 ~31.5s）该行 PENDING 可见于管理端，管理员可在此窗口合法终审； 无守卫时后到的初裁 UPDATE 会覆盖终审理由与
-     * decided_by 且不可自愈。 行数=0 表示记录不存在或已被并发终审——调用方不得落初裁列，回执按存储真相（终审）投影。
+     * <p>WHERE 携带 status='PENDING' 条件（初裁侧原子门，与终审 {@link #updateFinalDecision} 同条件 UPDATE）：
+     * 申诉落库后初裁外呼期间（同步 LLM 最长 ~31.5s）该行 PENDING 可见于管理端，管理员可在此窗口合法终审；无守卫时后到的初裁 UPDATE 会覆盖终审理由与
+     * decided_by 且不可自愈。行数=0 表示记录不存在或已被并发终审——调用方不得落初裁列，回执按存储真相（终审）投影。
      *
      * @param id 记录 id
      * @param decision 初裁原文 JSON 或占位
@@ -106,8 +106,8 @@ public interface AppealJpaRepository extends JpaRepository<Appeal, Long> {
      * 意见」不覆盖。
      *
      * <p>WHERE 携带 status='PENDING' 条件（并发原子门）：终审是 PENDING 的唯一出口，应用层预检与 UPDATE 之间存在并发窗口，
-     * 两位管理员同时裁决时后到者的 UPDATE 必须失配（受影响行数=0）而不是覆盖先到者的终审理由与时间—— 状态迁移的最后防线放在数据库层 （AGENTS
-     * §3「幂等以数据库唯一约束为准」同款纪律）， 与复核的 uk_grading_attempt_sequence、申诉提交的 uk_appeal_annotation 兜底同构。
+     * 两位管理员同时裁决时后到者的 UPDATE 必须失配（受影响行数=0）而不是覆盖先到者的终审理由与时间——状态迁移的最后防线放在数据库层（幂等以数据库唯一约束为准）， 与复核的
+     * uk_grading_attempt_sequence、申诉提交的 uk_appeal_annotation 兜底同构。
      *
      * @param id 记录 id
      * @param status 终审状态（ACCEPTED / REJECTED）

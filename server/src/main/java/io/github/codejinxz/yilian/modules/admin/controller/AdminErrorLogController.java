@@ -15,7 +15,7 @@ import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
 /**
- * 管理端异常日志检索（/api/admin/error-logs，API §8.5–§8.6）：列表剥离堆栈，详情含堆栈。
+ * 管理端异常日志检索（/api/admin/error-logs）：列表剥离堆栈，详情含堆栈。
  *
  * <p>只读、不标注 {@code @OperationLog}；管理员权限由 /api/admin/** 路径矩阵服务端保证。
  */

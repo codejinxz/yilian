@@ -55,8 +55,7 @@ import java.util.UUID;
  * 练习主链路集成测试（真实 MySQL yilian_test）：AC-1 一句一卡迁移与 FSRS 种子、 AC-3 提交错题入队 + review_logs + 幂等重放/冲突、AC-4
  * 重打不排程与学习/归档推进。
  *
- * <p>自清模式与 {@code ContentImportServiceIntegrationTest} 同口径：append-only 触发器 先摘后重建，内容三表与 practice
- * 五表逐用例清空，users 幂等播种。
+ * <p>append-only 触发器先摘后重建，内容三表与 practice 五表逐用例清空，users 幂等播种。
  */
 @SpringBootTest(
         properties = {
@@ -125,7 +124,7 @@ class PracticeFlowIntegrationTest {
         seedSentence();
     }
 
-    /** [AC-1] V9 后 uk_review_card 收敛为 (user_id, sentence_id)，且存在 GLOBAL ACTIVE 权重种子行。 */
+    /** [AC-1] uk_review_card 为 (user_id, sentence_id)（V9 迁移收敛），且存在 GLOBAL ACTIVE 权重种子行。 */
     @Test
     @DisplayName("[AC-1] uk_review_card=(user_id,sentence_id) + GLOBAL ACTIVE 种子行")
     void ac1_singleCardUniqueKeyAndGlobalWeightsSeed() {
@@ -1005,13 +1004,13 @@ class PracticeFlowIntegrationTest {
                 "UPDATE sentences SET status = 'RECYCLED', deleted_at = NOW(6), deleted_by = 1"
                         + " WHERE id = ?",
                 practiced.sentenceId());
-        // 通用取题:到期卡指向回收句被跳过,落到公开题库候选,回收句不再出现。
+        // 通用取题：到期卡指向回收句被跳过，落到公开题库候选，回收句不再出现。
         NextPracticeView afterRecycle =
                 practiceService.next(
                         USER_ID, NextQuery.normalize(null, null, null, null, null, null));
         assertThat(afterRecycle).isNotNull();
         assertThat(afterRecycle.sentence().id()).isNotEqualTo(practiced.sentenceId());
-        // 显式 bankId 的入口校验按库判定、不豁免:私有库非 owner 一律 40300(与私有库可见性口径一致)。
+        // 显式 bankId 的入口校验按库判定、不豁免：私有库非 owner 一律 40300（与私有库可见性口径一致）。
         assertThatThrownBy(
                         () ->
                                 practiceService.next(
@@ -1599,7 +1598,7 @@ class PracticeFlowIntegrationTest {
     }
 
     /**
-     * 播种一个公开发布题库并按序导入指定数量的题目（同 created_at 下按 ULID 升序 = 导入序，与顺延用例同口径）。
+     * 播种一个公开发布题库并按序导入指定数量的题目（同 created_at 下按 ULID 升序 = 导入序）。
      *
      * @param bankId 题库 id
      * @param count 题目数量
@@ -1652,8 +1651,8 @@ class PracticeFlowIntegrationTest {
     /**
      * 构造对指定题目的 FIRST 错题提交（并发建卡用例双端各带独立 attemptId）。
      *
-     * @param target 目标题目
-     * @return 提交命令
+     * @param target 目标题目及其版本
+     * @return 错误槽答案的 CLOZE FIRST 提交命令
      */
     private AttemptCommand failedFirstFor(ImportedSentence target) {
         return new AttemptCommand(
@@ -1674,7 +1673,7 @@ class PracticeFlowIntegrationTest {
      *
      * @param answer 用户答案
      * @param durationMs 耗时
-     * @return 提交命令
+     * @return CLOZE FIRST 提交命令
      */
     private AttemptCommand firstAttempt(AnswerPayload answer, int durationMs) {
         return new AttemptCommand(
@@ -1693,8 +1692,8 @@ class PracticeFlowIntegrationTest {
     /**
      * 构造 REVEAL 提交（无 slots/text）。
      *
-     * @param target 目标题目
-     * @return 提交命令
+     * @param target 目标题目及其版本
+     * @return 带 REVEAL 载荷的提交命令
      */
     private AttemptCommand revealAttempt(ImportedSentence target) {
         return new AttemptCommand(
@@ -1722,7 +1721,7 @@ class PracticeFlowIntegrationTest {
     /**
      * 部分错误答案载荷（8/10 词命中 → score=80，60≤score&lt;100 记 HARD）。
      *
-     * @return 错误槽值
+     * @return 含错误槽值的 CLOZE 载荷
      */
     private AnswerPayload wrongAnswer() {
         return new AnswerPayload(
@@ -1738,7 +1737,7 @@ class PracticeFlowIntegrationTest {
      * 表行数。
      *
      * @param table 表名（白名单内调用）
-     * @return 行数
+     * @return 表的当前行数
      */
     private long count(String table) {
         Long value = jdbcTemplate.queryForObject("SELECT COUNT(*) FROM " + table, Long.class);

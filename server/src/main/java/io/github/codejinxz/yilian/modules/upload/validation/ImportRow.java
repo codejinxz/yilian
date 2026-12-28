@@ -5,7 +5,7 @@ import java.util.Objects;
 /**
  * 一行待校验的导入数据。
  *
- * <p>只携带行号、格式与原始行文本；不提前拆分 CSV 或反序列化 JSON，让每个 {@link ImportRowValidator} 按自己的业务需要解释内容，也方便后续题库校验器复用。
+ * <p>只携带行号、格式与原始行文本；不提前拆分 CSV 或反序列化 JSON，让每个 {@link ImportRowValidator} 按自己的业务需要解释内容。
  *
  * @param lineNumber 文件内物理行号，从 1 开始，空行也占一行
  * @param format 文件格式

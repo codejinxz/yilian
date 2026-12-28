@@ -3,7 +3,7 @@ package io.github.codejinxz.yilian.modules.content.service.vo;
 import java.util.List;
 
 /**
- * 题目视图，对应 API §1.6 / §5.3。
+ * 题目视图。
  *
  * @param id ULID
  * @param bankId 题库 id
@@ -37,7 +37,7 @@ public record SentenceDetail(
         String level) {
 
     /**
-     * 构造删除/停用 tombstone，只带 id/version/status。
+     * 构造删除/停用 tombstone：只保留 id/bankId/version/status 且 deleted 为 true，其余内容字段为 null。
      *
      * @param id 题目 id
      * @param bankId 题库 id
@@ -64,7 +64,7 @@ public record SentenceDetail(
     }
 
     /**
-     * 是否可用于练习：已发布且未删。
+     * 是否可用于练习：未删除、PUBLISHED 且中文内容非空。
      *
      * @return 可练时为 true
      */

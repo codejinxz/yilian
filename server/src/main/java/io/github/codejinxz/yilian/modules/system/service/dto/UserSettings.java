@@ -5,7 +5,7 @@ import io.github.codejinxz.yilian.modules.system.entity.AppUser;
 import java.math.BigDecimal;
 
 /**
- * 用户设置只读视图，对应 API §4.9。
+ * 用户设置只读视图。
  *
  * @param timezone IANA 时区
  * @param dailyGoal 每日目标 1/3/5

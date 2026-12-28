@@ -29,7 +29,7 @@ import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
 /**
- * 管理端题目域端点（/api/admin/sentences，API §8.8）：跨题库检索分页、批量状态/移动、 单题状态流转与行内编辑。
+ * 管理端题目域端点（/api/admin/sentences）：跨题库检索分页、批量状态/移动、 单题状态流转与行内编辑。
  *
  * <p>读写全部走 content 模块 {@link ContentAdminService} 接口；admin 模块不接触 content 的 dao/entity。
  * 批量操作单事务且实际处理数随响应暴露 （不存在的 id 跳过不报错）；一次批量写一条审计， 批量目标 id 以「updated=N / moved=N」摘要落审计，避免 500 个 ULID

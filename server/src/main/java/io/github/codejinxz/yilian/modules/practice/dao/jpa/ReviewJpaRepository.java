@@ -50,7 +50,7 @@ public interface ReviewJpaRepository extends JpaRepository<Review, Long> {
      * @param userId 用户 id
      * @param state 状态
      * @param now 当前时间
-     * @return 数量
+     * @return 到期卡数量
      */
     long countByUserIdAndStateAndDueAtLessThanEqual(
             Long userId, Review.ReviewState state, Instant now);

@@ -35,8 +35,8 @@ import java.util.Collections;
 import java.util.List;
 
 /**
- * 用户练习记录汇总端点（API §8.19）的 HTTP 层切片测试：管理员 200 信封与逐字段形状、 鉴权矩阵（匿名 401 / 非管理员 403）、用户不存在 40400、空数据形状；
- * 指标/热区聚合口径断言在 Service 层测试覆盖。
+ * 用户练习记录汇总端点的 HTTP 层切片测试：管理员 200 信封与逐字段形状、 鉴权矩阵（匿名 401 / 非管理员 403）、用户不存在 40400、空数据形状； 指标/热区聚合口径断言在
+ * Service 层测试覆盖。
  */
 @WebMvcTest(controllers = AdminUserAttemptController.class)
 @Import({
@@ -85,7 +85,7 @@ class AdminUserAttemptControllerTest {
         verifyNoInteractions(adminUserAttemptService);
     }
 
-    /** 管理员访问成功：ApiResponse 信封携带 §8.19 全部字段（metrics/heat/items 逐字段）。 */
+    /** 管理员访问成功：ApiResponse 信封携带全部字段（metrics/heat/items 逐字段）。 */
     @Test
     void summaryReturnsEnvelopeWithAllContractFields() throws Exception {
         when(adminUserAttemptService.summary(7L)).thenReturn(view());
@@ -156,7 +156,7 @@ class AdminUserAttemptControllerTest {
                 .andExpect(jsonPath("$.data.items.length()").value(0));
     }
 
-    /** 构造 §8.19 契约示例形状：heat 30 桶（末位 2）+ 单条作答行。 */
+    /** 构造契约示例形状：heat 30 桶（末位 2）+ 单条作答行。 */
     private static AdminUserAttemptSummaryView view() {
         return new AdminUserAttemptSummaryView(
                 new Metrics(12, 82, 5, 3),

@@ -66,16 +66,33 @@ public final class FsrsOptimizer {
     /** 概率截断上界。 */
     private static final double P_MAX = 1 - 1e-6;
 
-    /** 优化器标识：落 metrics.optimizer，说明这是 Java 全批 SGD 实现（历史取值含 m2.1 字样，变更需迁移）。 */
+    /** 优化器标识：写入 metrics.optimizer，标识 Java 全批 SGD 实现；改动需同步迁移已落库记录。 */
     public static final String OPTIMIZER_ID = "java-sgd-m2.1";
 
     /** 优化器版本：迭代/学习率等超参变化时递增。 */
     public static final String OPTIMIZER_VERSION = "1.0";
 
-    /** 单条训练样本：review_logs 的一次排程事件。 */
+    /**
+     * 单条训练样本：review_logs 的一次排程事件。
+     *
+     * @param reviewId 复习卡 id（按卡分组重放）
+     * @param reviewAt 复习发生时间（UTC）
+     * @param rating 评分（1–4）
+     */
     public record Sample(long reviewId, Instant reviewAt, int rating) {}
 
-    /** 优化结果：候选权重与训练摘要（落 fsrs_parameter_versions.weights/metrics）。 */
+    /**
+     * 优化结果：候选权重与训练摘要（落 fsrs_parameter_versions.weights/metrics）。
+     *
+     * @param weights 优化后的 21 维权重
+     * @param sampleCount 训练样本数
+     * @param lossEvents 参与损失计算的复习事件数（不含每卡首评）
+     * @param initialLoss 初始权重下的 BCE 损失
+     * @param finalLoss 优化后权重下的 BCE 损失
+     * @param rmse 优化后权重下的概率 RMSE
+     * @param iterations 迭代次数
+     * @param lossTrace 逐迭代的损失轨迹
+     */
     public record Result(
             double[] weights,
             int sampleCount,
@@ -135,7 +152,7 @@ public final class FsrsOptimizer {
                         ADAM_BETA2 * secondMoment[i] + (1 - ADAM_BETA2) * gradient[i] * gradient[i];
             }
             double step = learningRate;
-            // 回溯减半：全批下降的非随机保险，保证损失逐迭代不升（AC-4「loss 单调下降」的实现口径）。
+            // 回溯减半：全批下降的非随机保险，保证损失逐迭代不升。
             for (int backtrack = 0; backtrack < 8; backtrack++) {
                 double[] candidate =
                         applyAdamStep(weights, firstMoment, secondMoment, step, timestep);
@@ -184,7 +201,7 @@ public final class FsrsOptimizer {
             byCard.computeIfAbsent(sample.reviewId(), key -> new ArrayList<>()).add(sample);
         }
         for (List<Sample> card : byCard.values()) {
-            // 稳定排序：同一时刻的日志保持插入序（id 序），回放确定性不依赖输入顺序。
+            // 稳定排序：reviewAt 相同的日志保持插入序，回放顺序确定。
             card.sort(java.util.Comparator.comparing(Sample::reviewAt));
         }
         return byCard;

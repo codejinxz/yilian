@@ -1,5 +1,5 @@
--- V11：external_key 仅活跃行唯一 + llm_usage 用量落库（DATA-MODEL §5.18）。
--- 三件事一件迁移，逐条裁决如下。
+-- V11：external_key 仅活跃行唯一 + llm_usage 用量落库。
+-- 三处变更合并在一个迁移文件中。
 --
 -- ===== 1. sentences.active_external_key 生成列 + 仅活跃行唯一键 =====
 -- 问题：V7 的 uk_sentence_bank_external (bank_id, external_key) 是「全行唯一」——批次回滚后题目
@@ -7,7 +7,7 @@
 -- （文件路径暂以「冲突翻译为 40904」收敛，重导仍失败）。指纹键早已用 active_fingerprint
 -- 生成列（未删时 = fingerprint，已删恒为 NULL）按活跃行放行，两键口径不一致，本迁移对齐。
 --
--- 裁决：旧键 uk_sentence_bank_external 必须删除。它对并发导入的防护由两层承接，防护不降级：
+-- 结论：旧键 uk_sentence_bank_external 必须删除。它对并发导入的防护由两层承接，防护不降级：
 --   a) 生成列唯一键 uk_sentence_active_external (bank_id, active_external_key)：两个并发批次
 --      提交同 (bank_id, external_key) 的活跃行，后者 INSERT 撞唯一键 → DataIntegrityViolation
 --      → ImportBatchServiceImpl.causedByDataIntegrityViolation 翻译为 40904 整批回滚，
@@ -26,15 +26,15 @@ ALTER TABLE sentences
     ADD UNIQUE KEY uk_sentence_active_external (bank_id, active_external_key),
     DROP KEY uk_sentence_bank_external;
 
--- ===== 2. llm_usage 建表（DATA-MODEL §5.18 的落库项） =====
--- 形状即 §5.18 登记的精简版：只记元数据（token/耗时/成败），不落问题与回答内容
--- （AGENTS §3.6：日志与异常表不得写入完整译文；本表同口径）。无物理外键（V10 决策，
+-- ===== 2. llm_usage 建表 =====
+-- 精简形状：只记元数据（token/耗时/成败），不落问题与回答内容
+-- （日志与异常表不得写入完整译文，本表同口径）。无物理外键（V10 起统一逻辑外键，
 -- 完整性由应用层校验），user_id / sentence_id 为逻辑引用，仅建查询索引：
 --   idx_llm_usage_user_created  按用户聚合用量（管理端用量页、预算核算的主查询路径）
 --   idx_llm_usage_sentence      按题排障（某句的答疑调用史）
---   idx_llm_usage_created       按时间段清扫/报表（无分区，保留策略后续裁决，先留扫描入口）
+--   idx_llm_usage_created       按时间段清扫/报表（无分区）
 -- scene 记调用场景（tutor-ask）；protocol/model 记当次生效的协议与模型快照——模型可能下线，
--- 快照使历史行自解释（GAP「调用账本」口径的最小实现）。
+-- 快照使历史行自解释。
 CREATE TABLE llm_usage (
     id                BIGINT       NOT NULL AUTO_INCREMENT,
     user_id           BIGINT       NULL,
@@ -56,8 +56,8 @@ CREATE TABLE llm_usage (
   COLLATE = utf8mb4_0900_ai_ci;
 
 -- ===== 3. spring_session_attributes 孤儿清理：不加索引，清理走应用层 Job =====
--- 背景：V10:78 删除 spring_session_attributes 的物理外键（含 ON DELETE CASCADE）后，会话行
--- 被删而属性行残留的孤儿 BLOB 无自动回收（实测孤儿行一度占该表 43%）。裁决：清理逻辑放
+-- 背景：V10 删除 spring_session_attributes 的物理外键（含 ON DELETE CASCADE）后，会话行
+-- 被删而属性行残留的孤儿 BLOB 无自动回收（实测孤儿行一度占该表 43%）。清理逻辑放在
 -- PartitionMaintenanceJob（DML 可重入、失败只记日志下周期重试），不放迁移内一次性 DML——
 -- 迁移里 DELETE 大表在锁与 binlog 上不可控，且无法随调度周期复跑；孤儿产生是持续性的，
 -- 一次性清完不等于不再长。

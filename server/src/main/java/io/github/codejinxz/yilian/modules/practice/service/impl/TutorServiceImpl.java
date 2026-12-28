@@ -46,7 +46,7 @@ import java.util.Map;
 import java.util.Optional;
 
 /**
- * 题目答疑实现：被动一问一答，不判分、不改批注、不进学习闭环（PRD §5.4）。
+ * 题目答疑实现：被动一问一答，不判分、不改批注、不进学习闭环。
  *
  * <p>配置选型：LLM 客户端经 {@link LlmClientRegistry} 按「目录激活条目 &gt; tutor 覆盖轨 &gt; legacy 环境变量轨」
  * 三级解析装配——目录激活条目高于一切 legacy 形态；覆盖轨的 baseUrl/model 存 {@code app_settings} 键 {@code llm.tutor}（{@link
@@ -60,8 +60,8 @@ import java.util.Optional;
  * <p>安全边界：提示词只包含题目中文、考点标签与该用户本人最近一次批注（与其在页面上看到的一致）， 不喂参考译文与解析全文；用户问题用显式定界符包裹并限制 500
  * 字符，系统提示声明定界区内是数据不是 指令——LLM 无工具、无判分权限，注入的最坏后果只是得到一条带免责标注的低质量回答。
  *
- * <p>用量观测双写（V11）：每次调用终态（成功/空回复/异常）同时记结构化日志与 {@code llm_usage} 落库（DATA-MODEL §5.18，append-only
- * 只记元数据不落问答内容）。落库是旁路：写失败吞掉记告警， 绝不把成功回答变成 5xx——账本缺失可接受，答疑不可用不可接受。
+ * <p>用量观测双写（V11）：每次调用终态（成功/空回复/异常）同时记结构化日志与 {@code llm_usage} 落库（append-only 只记元数据不落问答内容）。
+ * 落库是旁路：写失败吞掉记告警，绝不把成功回答变成 5xx——账本缺失可接受，答疑不可用不可接受。
  */
 @Service
 public class TutorServiceImpl implements TutorService {
@@ -74,8 +74,7 @@ public class TutorServiceImpl implements TutorService {
     /**
      * 常驻免责标注：每条回答必带。
      *
-     * <p>公开可见供黄金集 ask 层做契约值锁定（与 {@link #ASK_SYSTEM_PROMPT_FALLBACK} 同先例）； 附加点在 {@code ask()}
-     * 的成功回执（TutorAskView 第二字段），服务层单测与控制器切片覆盖附加行为。
+     * <p>公开可见供黄金集 ask 层做契约值锁定；附加点在 {@code ask()} 的成功回执（TutorAskView 第二字段），服务层单测与控制器切片覆盖附加行为。
      */
     public static final String DISCLAIMER = "AI 生成，可能有误";
 
@@ -101,8 +100,8 @@ public class TutorServiceImpl implements TutorService {
     static final BigDecimal MAX_PRICE_PER_MILLION_CNY = new BigDecimal("1000000");
 
     /**
-     * 系统提示兜底常量：与 V13 种子（name=ask, version=1）逐字同文， 注册表缺行/读取失败时回退使用，答疑链路降级不中断。改动需同步 V13 种子与 PRD §5.4
-     * 的定位声明。 公开可见供 V13 schema 集成测试做「种子与兜底同文」的一致性锁定。
+     * 系统提示兜底常量：与 V13 种子（name=ask, version=1）逐字同文，注册表缺行/读取失败时回退使用，答疑链路降级不中断。改动需同步 V13 种子与产品定位说明。
+     * 公开可见供 V13 schema 集成测试做「种子与兜底同文」的一致性锁定。
      */
     public static final String ASK_SYSTEM_PROMPT_FALLBACK =
             """
@@ -238,7 +237,7 @@ public class TutorServiceImpl implements TutorService {
                     reply.completionTokens(),
                     durationMs,
                     true);
-            // 用量只记元数据（token/耗时/成败），不落问题与回答内容（§3.6：译文不入日志）。
+            // 用量只记元数据（token/耗时/成败），不落问题与回答内容。
             log.info(
                     "LLM 用量：scene=tutor-ask, providerId={}, userId={}, sentenceId={}, model={},"
                             + " promptTokens={}, completionTokens={}, durationMs={}, ok=true",
@@ -340,7 +339,7 @@ public class TutorServiceImpl implements TutorService {
         TutorOverrides.Stored stored = storedSettings();
         Optional<LlmClientRegistry.EffectiveConfig> effective = llmClients.effectiveConfig();
         LlmBudgetSettings.Config budget = budgetSettings.read();
-        // 预算护栏字段投影：未设预算/定价一律 null（护栏不生效/成本不计入的如实语义，不回 0 或空表混淆）。
+        // 预算护栏字段投影：未设预算/定价一律 null（护栏不生效/成本不计入，不回 0 或空表混淆）。
         BigDecimal monthlyBudgetCny = budget.hasBudget() ? budget.monthlyBudgetCny() : null;
         Map<String, LlmModelPricing> pricing = budget.pricing().isEmpty() ? null : budget.pricing();
         if (effective.isPresent()
@@ -486,7 +485,7 @@ public class TutorServiceImpl implements TutorService {
     /**
      * 本月用量视图（管理端）：UTC 自然月口径，与预算护栏同一判定内核；分场景小计对已知三场景 零值兜底（前端渲染稳定），其余场景按实追加。
      *
-     * @return 用量视图
+     * @return 本月用量视图（含预算、占比与分场景小计）
      */
     @Override
     public LlmUsageView getAdminUsage() {
@@ -547,7 +546,7 @@ public class TutorServiceImpl implements TutorService {
     /**
      * 读取存储的开关与覆盖状态；键不存在、JSON 损坏或版本不识别一律按「关闭 + 无覆盖」处理（fail-closed）。
      *
-     * @return 存储设置
+     * @return 开关与覆盖配置
      */
     private TutorOverrides.Stored storedSettings() {
         return tutorOverrides.read();
@@ -557,7 +556,7 @@ public class TutorServiceImpl implements TutorService {
      * 开启答疑被拒（无可用客户端）的定向文案：目录模式指向激活 provider 的密钥录入/激活入口；legacy 族按轨道
      * 分口径——覆盖轨按实际缺什么逐项定向（缺端点说端点、缺密钥说密钥），env 轨沿用 YILIAN_LLM_* 两件套文案 （anthropic 轨 key 可空、只差端点）。
      *
-     * @return 提示文案
+     * @return 开启被拒的定向提示文案
      */
     private String enableBlockedMessage() {
         if (llmClients.directoryMode()) {
@@ -578,7 +577,7 @@ public class TutorServiceImpl implements TutorService {
                         + "」尚未配置端点，无法开启答疑（anthropic-messages 轨无需 API Key）";
             }
             // 条目密钥可经管理端加密入库（解析链 DB > env，录入即时生效无需重启），
-            // 文案两条路都给出，不再只指向环境变量。
+            // 文案同时给出管理端录入与环境变量两条路。
             return "激活的 provider「"
                     + config.providerId()
                     + "」缺少密钥：请在管理端模型页编辑该条目录入 API 密钥（即时生效），"

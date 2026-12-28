@@ -30,7 +30,7 @@ public final class TextNormalizer {
     }
 
     /**
-     * 归一化填空答案：只折叠空白与去首尾标点，保留大小写不敏感比较。
+     * 归一化填空答案：转小写、折叠空白并去掉首尾标点。
      *
      * @param value 用户输入，允许为 null
      * @return 归一化结果

@@ -3,7 +3,7 @@ package io.github.codejinxz.yilian.modules.upload.dto;
 import io.swagger.v3.oas.annotations.media.Schema;
 
 /**
- * 导入行级错误（DATA-MODEL §6.7 结构），同时用于落库 {@code error_codes} 与响应。
+ * 导入行级错误，同时用于落库 {@code error_codes} 与响应。
  *
  * @param code 稳定英文枚举
  * @param field 出错字段，可空

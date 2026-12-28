@@ -30,8 +30,8 @@ import java.time.Instant;
 import java.util.List;
 
 /**
- * 概览端点（API §8.1）的 HTTP 层切片测试 [AC-2]：管理员 200 与形状断言、鉴权矩阵（匿名 401 / 非管理员 403）[AC-1]； 指标口径与补 0 逻辑由
- * {@code AdminOverviewServiceImplTest} 负责，此处 Service 用 Mockito 替身。
+ * 概览端点的 HTTP 层切片测试 [AC-2]：管理员 200 与形状断言、鉴权矩阵（匿名 401 / 非管理员 403）[AC-1]； 指标口径与补 0 逻辑由 {@code
+ * AdminOverviewServiceImplTest} 负责，此处 Service 用 Mockito 替身。
  */
 @WebMvcTest(controllers = AdminOverviewController.class)
 @Import({

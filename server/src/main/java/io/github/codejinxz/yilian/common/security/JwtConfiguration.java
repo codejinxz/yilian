@@ -38,7 +38,8 @@ public class JwtConfiguration {
      * @param properties JWT 配置
      * @param environment 用于判断是否 local profile，决定能否使用开发密钥
      * @return HmacSHA256 密钥
-     * @throws IllegalStateException 密钥过短、仍是占位符、熵过低或 TTL 超出 10–15 分钟时抛出， 使配置错误在启动阶段暴露而不是运行期
+     * @throws IllegalStateException 密钥过短、非 local 使用 local-dev-only 密钥、仍是占位符、熵过低或 TTL 超出 10–15
+     *     分钟时抛出， 使配置错误在启动阶段暴露而不是运行期
      */
     @Bean
     public SecretKey jwtSecretKey(JwtProperties properties, Environment environment) {

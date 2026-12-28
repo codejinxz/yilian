@@ -6,7 +6,7 @@ import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.Size;
 
 /**
- * 管理端重置用户两步验证请求体（API §8.2d）。
+ * 管理端重置用户两步验证请求体。
  *
  * <p>重置是敏感动作，原因必填并随 {@code @OperationLog} 落审计；请求体不带任何密钥或 恢复码字段——清空后用户需重新走 setup/activate 注册。
  *

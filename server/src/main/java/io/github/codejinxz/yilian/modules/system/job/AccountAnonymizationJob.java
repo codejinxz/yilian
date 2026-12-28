@@ -98,8 +98,8 @@ public class AccountAnonymizationJob {
                 Instant now = clock.instant();
                 if (userAccountService.anonymizeUser(user.getId(), now)) {
                     processed++;
-                    // 自动化审计行（AGENTS §2.9「所有自动化可见、有理由」）：身份字段已处置的
-                    // 留痕；不含密码哈希/TOTP 材料，email 匿名化后为 NULL 无泄露面。
+                    // 自动化审计行：身份字段已处置的留痕；不含密码哈希/TOTP 材料，
+                    // email 匿名化后为 NULL 无泄露面。
                     log.info(
                             "account anonymized: userId={}, deletedAt={}, anonymizedAt={},"
                                     + " usernamePlaceholder=deleted_user_{}",

@@ -33,8 +33,7 @@ public final class AppealAdjudicationPromptBuilder {
     /**
      * 输出契约指令块：追加在用户消息末尾，是 strict JSON 契约的 wire 级强制执行点。受控实验实证现网网关不生效 top-level system
      * 字段（只写在系统提示里的契约模型收不到，回复自由文本、解析必败），同文指令并入用户消息可得干净 JSON；尊重 system 的直连部署则与系统提示双重强调，无害。 字段清单与
-     * {@link #parse} 解析端一字不差（verdict 合法枚举、reason 非空字符串），改动需同步解析逻辑与 API.md §6.4 说明。
-     * 与复核链路的同名手法常量各自独立、文本不同文。
+     * {@link #parse} 解析端一字不差（verdict 合法枚举、reason 非空字符串），改动需同步解析逻辑与接口契约说明。 与复核链路的同名手法常量各自独立、文本不同文。
      */
     static final String OUTPUT_CONTRACT =
             """
@@ -45,14 +44,19 @@ public final class AppealAdjudicationPromptBuilder {
     /** 合法 verdict 集合：契约外取值按解析失败处理（重试后降级）。 */
     private static final Set<String> VERDICTS = Set.of("SUPPORT", "OPPOSE", "UNCERTAIN");
 
-    /** 一次模型输出的解析结果（verdict 已校验、理由已截断）。 */
+    /**
+     * 一次模型输出的解析结果（verdict 已校验、理由已截断）。
+     *
+     * @param verdict 已校验的初裁结论：SUPPORT / OPPOSE / UNCERTAIN
+     * @param reason 已截断到 {@link AppealAdjudicationPromptBuilder#REASON_MAX_CHARS} 字的中文理由
+     */
     public record AppealAdjudicationOutput(String verdict, String reason) {}
 
     private AppealAdjudicationPromptBuilder() {}
 
     /**
-     * 系统提示兜底常量：与 V13 种子（name=appeal, version=1）逐字同文， 注册表缺行/读取失败时回退使用，保证主链路降级不中断。改动需同步 V13 种子与
-     * API.md §6.4 的 prompt 说明。
+     * 系统提示兜底常量：与 V13 种子（name=appeal, version=1）逐字同文，注册表缺行/读取失败时回退使用， 保证主链路降级不中断。改动需同步 V13 种子与
+     * prompt 契约说明。
      *
      * @return 系统提示文本
      */

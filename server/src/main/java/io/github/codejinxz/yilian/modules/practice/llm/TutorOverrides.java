@@ -12,9 +12,8 @@ import tools.jackson.databind.ObjectMapper;
 import java.util.Optional;
 
 /**
- * 答疑 LLM 覆盖配置存取（app_settings 键 {@code llm.tutor}）：值 JSON 从最初的纯开关 {@code
- * {"schemaVersion":1,"enabled":bool}} 扩展为 {@code
- * {"schemaVersion":1,"enabled":bool,"baseUrl":"…","model":"…"}}—— baseUrl/model 是 legacy
+ * 答疑 LLM 覆盖配置存取（app_settings 键 {@code llm.tutor}）：值 JSON 形状 {@code
+ * {"schemaVersion":1,"enabled":bool,"baseUrl":"…","model":"…"}}；baseUrl/model 是 legacy
  * 形态（目录空时）的覆盖值，null=无覆盖（回退 {@code YILIAN_LLM_*} env）。
  *
  * <p>fail-closed 解析：键不存在、JSON 损坏、版本不识别一律按「关闭 + 无覆盖」处理，不让脏配置 打挂答疑三态门或注册表装配。兼容早期裸布尔形态（{@code

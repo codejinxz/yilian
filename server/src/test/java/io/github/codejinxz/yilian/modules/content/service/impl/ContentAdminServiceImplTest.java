@@ -56,8 +56,8 @@ import java.util.Optional;
 /**
  * {@link ContentAdminServiceImpl} 的纯单元测试：Mock Dao，不启动 Spring 容器。
  *
- * <p>重点覆盖批量操作的核心语义——不存在的 id 跳过并在响应暴露计数、已处于目标状态的不重复推进修订号、 每题递增银行修订号（P1-1）、悲观锁按题库 id 升序获取——以及参数白名单与
- * 40401 收敛。
+ * <p>重点覆盖批量操作的核心语义——不存在的 id 跳过并在响应暴露计数、已处于目标状态的不重复推进修订号、 每题递增银行修订号、悲观锁按题库 id 升序获取——以及参数白名单与 40401
+ * 收敛。
  */
 class ContentAdminServiceImplTest {
 
@@ -773,7 +773,7 @@ class ContentAdminServiceImplTest {
         assertThat(view.status()).isEqualTo("DISABLED");
     }
 
-    /** 编辑草稿题保持 DRAFT：内容编辑只换版本指针，不隐式发布—— 「先降草稿、改好再发」的管理动作不再被一次行内编辑提前上线；发布必须走显式状态流转。 */
+    /** 编辑草稿题保持 DRAFT：内容编辑只换版本指针，不隐式发布—— 「先降草稿、改好再发」的管理动作不会被一次行内编辑提前上线；发布必须走显式状态流转。 */
     @Test
     void adminUpdateSentenceDetailKeepsDraftStatusOnContentEdit() {
         SentenceBank bank = bank(5L, ContentStatus.PUBLISHED, 7);

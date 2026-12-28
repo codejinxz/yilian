@@ -4,7 +4,7 @@ import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.Size;
 
 /**
- * 管理端重置用户密码请求体（API §8.2b）。
+ * 管理端重置用户密码请求体。
  *
  * <p>重置是敏感动作，原因必填并随 {@code @OperationLog} 落审计；临时口令由服务端生成， 请求体不带任何口令字段。
  *

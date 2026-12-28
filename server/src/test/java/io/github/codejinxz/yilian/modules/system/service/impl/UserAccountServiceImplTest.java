@@ -39,8 +39,8 @@ import java.util.List;
 import java.util.Optional;
 
 /**
- * 账号用例实现的管理侧分支纯单测（不启动 Spring 容器，Mockito 直驱，先例同 {@code BootstrapAdminServiceImplTest}）：自己停自己
- * [AC-3]、自己降自己 [AC-3] 被拒， 邀请码生成 [AC-4] 只落哈希与前缀、列表回填使用者用户名。
+ * 账号用例实现的管理侧分支纯单测（不启动 Spring 容器，Mockito 直驱）：自己停自己 [AC-3]、自己降自己 [AC-3] 被拒， 邀请码生成 [AC-4]
+ * 只落哈希与前缀、列表回填使用者用户名。
  */
 class UserAccountServiceImplTest {
 
@@ -301,7 +301,7 @@ class UserAccountServiceImplTest {
         assertThat(captor.getValue().getRole()).isEqualTo(UserRole.USER);
     }
 
-    /** [AC-3] ADMIN→USER 降级即按用户名吊销全部 refresh 会话（与停用同款）：降级后泄露的旧 cookie 不得静默续期。 */
+    /** [AC-3] ADMIN→USER 降级即按用户名吊销全部 refresh 会话（与停用一致）：降级后泄露的旧 cookie 不得静默续期。 */
     @Test
     void adminSetRoleDemotionRevokesRefreshSessions_ac3() {
         when(appUserDao.findById(3L)).thenReturn(Optional.of(adminUser(3L, "deputy")));
@@ -452,7 +452,7 @@ class UserAccountServiceImplTest {
         verify(refreshSessions).findByPrincipalName("enrolled");
     }
 
-    /** [AC-6b] 已删账号再删：40400（软删惯例裁决，见实现注释），不再重复吊销。 */
+    /** [AC-6b] 已删账号再删：40400（软删账号按不存在处理），不重复吊销。 */
     @Test
     void adminDeleteUserIsIdempotentBy404OnDeletedTarget_ac6b() {
         AppUser target = user(3L, "learner");
@@ -482,7 +482,7 @@ class UserAccountServiceImplTest {
         verify(appUserDao, never()).save(any());
     }
 
-    /** [AC-6b] 最后一个管理员不可删（与停用同款行锁护栏）。 */
+    /** [AC-6b] 最后一个管理员不可删（与停用共用行锁护栏）。 */
     @Test
     void adminDeleteUserRejectsLastAdmin_ac6b() {
         when(appUserDao.findById(3L)).thenReturn(Optional.of(adminUser(3L, "deputy")));
@@ -530,7 +530,7 @@ class UserAccountServiceImplTest {
         verify(refreshSessions).findByPrincipalName("learner");
     }
 
-    /** [AC-3] 已删账号重复自助删号：40900「账号已删除」（契约文档化口径），不再重复吊销。 */
+    /** [AC-3] 已删账号重复自助删号：40900「账号已删除」，不重复吊销。 */
     @Test
     void selfDeleteOnDeletedTargetConflictsWith40900_ac3() {
         AppUser target = user(3L, "learner");
@@ -546,7 +546,7 @@ class UserAccountServiceImplTest {
         verify(refreshSessions, times(0)).findByPrincipalName(any());
     }
 
-    /** [AC-3] 最后一个管理员不可自助删号（与 adminDeleteUser 同款行锁护栏，40900）。 */
+    /** [AC-3] 最后一个管理员不可自助删号（与 adminDeleteUser 共用行锁护栏，40900）。 */
     @Test
     void selfDeleteRejectsLastAdmin_ac3() {
         when(appUserDao.findById(1L)).thenReturn(Optional.of(adminUser(1L, "admin")));

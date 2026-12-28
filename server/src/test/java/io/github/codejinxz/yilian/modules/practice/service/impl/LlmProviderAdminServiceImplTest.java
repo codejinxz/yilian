@@ -66,7 +66,7 @@ class LlmProviderAdminServiceImplTest {
     void setUp() {
         service = new LlmProviderAdminServiceImpl(catalog, providerKeys);
         when(catalog.read()).thenReturn(new LlmProviderCatalog.Catalog(List.of(), null));
-        // 缺省密钥状态：zai 有 env 态密钥（无 DB 行）、zhipu 无任何密钥（解析链 mock 口径）。
+        // 缺省密钥状态：zai 有 env 态密钥（无 DB 行）、zhipu 无任何密钥（按 providerKeys 替身行为）。
         when(providerKeys.hasKey("zai")).thenReturn(true);
         when(providerKeys.storedLast4("zai")).thenReturn(Optional.empty());
         when(providerKeys.hasKey("zhipu")).thenReturn(false);
@@ -78,7 +78,7 @@ class LlmProviderAdminServiceImplTest {
     @DisplayName("[AC-4] list 映射 hasKey 新口径与 keyLast4")
     void listMapsHasKeyAndLast4_ac4() {
         when(catalog.read()).thenReturn(new LlmProviderCatalog.Catalog(List.of(ZAI, ZHIPU), "zai"));
-        // zai 改为「DB 态」：有 last4；zhipu 保持无密钥。
+        // zai 设为「DB 态」：有 last4；zhipu 保持无密钥。
         when(providerKeys.storedLast4("zai")).thenReturn(Optional.of("skai"));
 
         List<io.github.codejinxz.yilian.modules.practice.service.vo.LlmProviderView> views =

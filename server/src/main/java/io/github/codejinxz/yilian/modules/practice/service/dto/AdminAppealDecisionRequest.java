@@ -5,7 +5,7 @@ import jakarta.validation.constraints.Pattern;
 import jakarta.validation.constraints.Size;
 
 /**
- * 管理端申诉终审请求（API §8.16）。
+ * 管理端申诉终审请求。
  *
  * @param status 终审结论：ACCEPTED（通过，进判分 overlay）/ REJECTED（驳回）
  * @param reason 终审理由，必填（裁决可解释、可审计）

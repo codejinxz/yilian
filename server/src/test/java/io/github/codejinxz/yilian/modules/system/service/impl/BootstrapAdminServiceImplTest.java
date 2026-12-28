@@ -79,8 +79,8 @@ class BootstrapAdminServiceImplTest {
     }
 
     /**
-     * [AC-2] 别名部署不再静默绕过：profile 不叫 prod 但 {@code YILIAN_PROD_MARKER=true} 时， 默认口令同样 fail-fast（容器里
-     * profile=container 的场景）。
+     * [AC-2] 别名部署仍强制 fail-fast：profile 不叫 prod 但 {@code YILIAN_PROD_MARKER=true} 时，默认口令同样
+     * fail-fast（容器里 profile=container 的场景）。
      */
     @Test
     void prodMarkerForcesFailFastOnDefaultPasswordWithoutProdProfile() {
@@ -146,7 +146,7 @@ class BootstrapAdminServiceImplTest {
         assertThat(encoder.matches("new-password", existing.getPasswordHash())).isTrue();
         assertThat(encoder.matches("old-password", existing.getPasswordHash())).isFalse();
         verify(appUserDao).save(existing);
-        // 改密必须同时吊销 refresh 会话（更早的用例缺口：此前只断言口令被覆盖）。
+        // 改密必须同时吊销 refresh 会话。
         verify(sessionRepository).findByPrincipalName("admin");
     }
 
@@ -165,10 +165,7 @@ class BootstrapAdminServiceImplTest {
         assertThat(encoder.matches("recovery-password", content)).isTrue();
     }
 
-    /**
-     * [AC-3] 第二次启动（开关忘关）：标记命中即跳过——管理员事后改密（当前口令 ≠ 配置值） 也不会被覆盖回配置口令、不再重复吊销会话 （review-verify-2 03#05
-     * 的主场景）。
-     */
+    /** [AC-3] 第二次启动（开关忘关）：标记命中即跳过——管理员事后改密（当前口令 ≠ 配置值）也不会被覆盖回配置口令、不重复吊销会话。 */
     @Test
     void secondStartupSkipsResetAndKeepsAdminChangedPassword() throws Exception {
         // 第一次：重置生效。

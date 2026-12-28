@@ -9,9 +9,8 @@ import java.util.List;
 /**
  * 服务端账号数据导出视图（GET /api/me/export 的响应体，非统一信封——文件下载语义）。
  *
- * <p>整包含：账号块（id/登录名/邮箱/注册时间/设置）与练习域切片（attempts、全部判分行、 申诉/不认同、复习卡）。只含本人数据（AGENTS §2.6
- * 允许单用户、禁批量）；不含密码哈希、 TOTP 密钥材料、恢复码等凭据投影，也不含他人数据与题库内容。练习域行字段与 DATA-MODEL §5.8–5.11 对齐（camelCase
- * 投影），定义在 practice 模块的 {@link UserDataExportView}。
+ * <p>整包含：账号块（id/登录名/邮箱/注册时间/设置）与练习域切片（attempts、全部判分行、申诉/不认同、复习卡）。只含本人数据，不含密码哈希、 TOTP
+ * 密钥材料、恢复码等凭据投影，也不含他人数据与题库内容。练习域行字段为 camelCase 投影，定义在 practice 模块的 {@link UserDataExportView}。
  *
  * @param schemaVersion 导出结构版本，当前 1
  * @param exportedAtUtc 导出时刻（UTC）

@@ -22,9 +22,8 @@ import org.mockito.quality.Strictness;
 import java.util.Optional;
 
 /**
- * {@link AdminAppealServiceImpl} 终审条件 UPDATE 单测 [AC-1]：并发原子门把「受影响行数=0」从 NOT_FOUND 改判为
- * 40900「该申诉已被终审」——预检通过后记录仍可能被并发终审（条件 UPDATE 的 WHERE status='PENDING' 失配）， 此时按冲突拒绝而不是 404，与并发集成测试的
- * HTTP 语义互为两翼（集成锁行为，单测锁文案与错误码映射）。
+ * {@link AdminAppealServiceImpl} 终审条件 UPDATE 单测 [AC-1]：并发原子门把「受影响行数=0」映射为
+ * 40900「该申诉已被终审」——预检通过后记录仍可能被并发终审（条件 UPDATE 的 WHERE status='PENDING' 失配），此时按冲突拒绝。
  */
 @ExtendWith(MockitoExtension.class)
 @MockitoSettings(strictness = Strictness.LENIENT)
@@ -41,7 +40,7 @@ class AdminAppealServiceImplTest {
         service = new AdminAppealServiceImpl(appealAdminQueryDao, appealDao);
     }
 
-    /** [AC-1] 条件 UPDATE 行数=0（预检后被并发终审）：40900「该申诉已被终审」，不再误报 NOT_FOUND。 */
+    /** [AC-1] 条件 UPDATE 行数=0（预检后被并发终审）：40900「该申诉已被终审」。 */
     @Test
     @DisplayName("[AC-1] 终审 UPDATE 行数=0 映射 40900 已被终审")
     void decideMapsMissedConditionalUpdateTo40900_ac1() {
@@ -105,9 +104,9 @@ class AdminAppealServiceImplTest {
     }
 
     /**
-     * 构造终审后的列表视图样例（AdminAppealControllerTest 同款形状，与本次终审请求一致）。
+     * 构造终审后的列表视图样例，字段与本次终审请求一致。
      *
-     * @return 视图
+     * @return 终审后的申诉管理视图
      */
     private static io.github.codejinxz.yilian.modules.practice.service.vo.AdminAppealView
             adminView() {

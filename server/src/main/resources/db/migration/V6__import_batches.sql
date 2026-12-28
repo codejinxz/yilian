@@ -1,4 +1,4 @@
--- 导入批次按 PRD 重建（DATA-MODEL §5.6 / §5.7 / §12.1）。
+-- 导入批次与逐行结果表（preview→commit 流程）。
 -- 旧 import_batch 是上传→PROCESSING→resume 的过渡基础设施，与 preview→commit 契约冲突；
 -- 旧表数据没有题目关联价值，直接删除后重建，避免把旧状态机带进新接口。
 DROP TABLE IF EXISTS import_batch;

@@ -34,7 +34,7 @@ public class MyBatisAdminErrorLogQueryDao implements AdminErrorLogQueryDao {
      * @param offset 偏移量，从 0 起
      * @param limit 每页条数，1–100
      * @return 当前页日志行
-     * @throws IllegalArgumentException limit 越界或时间窗口缺失时抛出（契约前置校验）
+     * @throws IllegalArgumentException limit 超出 1–100、offset 为负或时间窗口缺失时抛出（契约前置校验）
      */
     @Override
     public List<AdminErrorLogView> search(

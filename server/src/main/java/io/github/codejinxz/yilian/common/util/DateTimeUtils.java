@@ -13,7 +13,7 @@ public final class DateTimeUtils {
     private DateTimeUtils() {}
 
     /**
-     * 获取当前 UTC 瞬时时间，集中入口便于后续替换为可控时钟。
+     * 获取当前 UTC 瞬时时间。
      *
      * @return 当前时刻
      */

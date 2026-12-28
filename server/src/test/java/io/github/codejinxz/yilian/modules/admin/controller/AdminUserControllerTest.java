@@ -45,7 +45,7 @@ import java.time.Instant;
 import java.util.List;
 
 /**
- * 用户域三端点（API §8.1）的 HTTP 层切片测试 [AC-3]：检索分页、启停与改角色的绑定/校验/审计上下文， 以及鉴权矩阵（匿名 401 / 非管理员
+ * 用户域三个端点的 HTTP 层切片测试 [AC-3]：检索分页、启停与改角色的绑定/校验/审计上下文， 以及鉴权矩阵（匿名 401 / 非管理员
  * 403）[AC-1]；「自己停自己」「自己降自己」等业务分支由 {@code UserAccountServiceImplTest} 覆盖，此处 Service 用 Mockito 替身。
  */
 @WebMvcTest(controllers = AdminUserController.class)
@@ -384,7 +384,7 @@ class AdminUserControllerTest {
                         });
     }
 
-    /** [AC-6b] 删除账号：缺失原因 40000；已删目标由 Service 抛 40400（软删惯例，见实现注释）。 */
+    /** [AC-6b] 删除账号：缺失原因 40000（Bean Validation），不触达 Service。 */
     @Test
     void deleteUserRejectsBlankReason_ac6b() throws Exception {
         mockMvc.perform(
@@ -402,7 +402,7 @@ class AdminUserControllerTest {
         verifyNoInteractions(userAccountService);
     }
 
-    /** [AC-6b] 匿名/非管理员访问两个新端点沿用鉴权矩阵（这里补非 ADMIN 的 403）。 */
+    /** [AC-6b] 非管理员访问重置密码与删除账号端点：403 信封，不触达 Service。 */
     @Test
     void newUserEndpointsRejectNonAdminWith403_ac6b() throws Exception {
         mockMvc.perform(

@@ -47,7 +47,7 @@ import java.util.stream.Stream;
  * 文件系统不支持原子移动时退化为覆盖移动。下载使用流复制，不把整个对象读进内存。
  *
  * <p><strong>分片上传</strong>：分片会话保存在进程内 {@link ConcurrentHashMap}，分片内容落在临时目录。
- * 重启后会话与未完成分片不可恢复，这是本地实现的已知取舍；生产环境应切换到云对象存储的持久化分片。
+ * 重启后会话与未完成分片不可恢复，这是本地实现的取舍；生产环境应切换到云对象存储的持久化分片。
  *
  * <p><strong>分片并发一致性</strong>：每个会话持有一把公平读写锁，{@code uploadPart} 持读锁、{@code completeMultipart}/{@code
  * abortMultipart} 持写锁，保证合并期间没有分片仍在写入。 同一 {@code uploadId + partNumber} 另有一把分片锁，把「移动文件」与「登记
@@ -385,7 +385,7 @@ public final class LocalObjectStorage implements ObjectStorage {
     }
 
     /**
-     * 清理过期分片会话：内存会话按 {@code initiatedAt（即 createdAt）}判定， 孤儿会话目录（进程重启后内存映射已丢失、磁盘分片残留）按目录最后修改时间判定。
+     * 清理过期分片会话：内存会话按 {@code initiatedAt} 判定， 孤儿会话目录（进程重启后内存映射已丢失、磁盘分片残留）按目录最后修改时间判定。
      *
      * <p>回收语义与 {@link #abortMultipart} 相同：移除映射→持写锁标记关闭→删目录，迟到请求 得到「会话不存在」的业务错误。时间阀保护活跃会话：正在写入的分片目录
      * mtime 持续刷新， 远新于截止时刻，不会被误删；清理与正在完成的 complete 交叉的最坏窗口是让对方拿到 「分片文件缺失」可重试的 IOException，而 24h

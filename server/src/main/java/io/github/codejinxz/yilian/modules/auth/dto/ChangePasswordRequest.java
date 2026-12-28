@@ -6,7 +6,7 @@ import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.Size;
 
 /**
- * 改密请求体，对应 API §4.7。
+ * 改密请求体。
  *
  * @param currentPassword 当前密码
  * @param newPassword 新密码，8–72 字节

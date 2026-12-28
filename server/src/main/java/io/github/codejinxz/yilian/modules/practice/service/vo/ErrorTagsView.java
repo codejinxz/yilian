@@ -6,7 +6,7 @@ import java.time.LocalDate;
 import java.util.List;
 
 /**
- * 考点错误分布（API §7.2）：来自判分批注的 tag 聚合，已 DISPUTE 的批注不计。
+ * 考点错误分布：来自判分批注的 tag 聚合，已 DISPUTE 的批注不计。
  *
  * @param from 统计起始（用户本地日期）
  * @param to 统计截止（用户本地日期）

@@ -31,7 +31,7 @@ public interface TotpService {
     boolean verify(String base32Secret, String code, Instant now);
 
     /**
-     * 拼装 otpauth:// URI 文本：验证器 App 手动录入或未来渲染二维码的素材。
+     * 拼装 otpauth:// URI 文本：供验证器 App 手动录入或复制使用。
      *
      * @param base32Secret Base32 密钥
      * @param username 展示账户名（URI label 的 {account} 部分）

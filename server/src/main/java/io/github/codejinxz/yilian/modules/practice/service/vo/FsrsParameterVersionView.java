@@ -7,15 +7,15 @@ import java.util.List;
 import java.util.Map;
 
 /**
- * FSRS 参数版本视图（API §8.x admin/fsrs）：weights 解码为数值数组，metrics 解码为对象。
+ * FSRS 参数版本视图：weights 解码为数值数组，metrics 解码为对象。
  *
  * @param id 版本行 id
  * @param algorithm 算法标识（FSRS-6）
  * @param ownerType 归属（GLOBAL/USER）
  * @param status CANDIDATE/ACTIVE/RETIRED
- * @param weights 21 维权重（DATA-MODEL §6.8）
+ * @param weights 21 维权重
  * @param sampleCount 训练样本数（种子行为 0）
- * @param metrics 训练指标（DATA-MODEL §6.9），种子行为 null
+ * @param metrics 训练指标，种子行为 null
  * @param optimizedAt 优化完成时间，种子行为 null
  * @param createdAt 创建时间
  * @param reason 落库理由，可空

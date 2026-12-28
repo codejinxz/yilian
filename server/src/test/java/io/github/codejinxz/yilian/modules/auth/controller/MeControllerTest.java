@@ -38,7 +38,7 @@ import org.springframework.test.web.servlet.MvcResult;
 import java.math.BigDecimal;
 
 /**
- * 用户设置接口（API §4.9）的 MVC 切片测试：真实 {@link SecurityConfig} 与强制改密拦截器， Service 用 Mockito 替身。
+ * 用户设置接口的 MVC 切片测试：真实 {@link SecurityConfig} 与强制改密拦截器， Service 用 Mockito 替身。
  *
  * <p>注解级校验明细（越界/精度/模式）由 {@code UserSettingsRequestValidationTest} 负责；IANA 时区等
  * 服务层校验由服务实现测试负责。此处锁定鉴权边界、信封形状、字段透传与 40303 首登拦截。
@@ -79,7 +79,7 @@ class MeControllerTest {
         verifyNoInteractions(authService);
     }
 
-    /** 读取设置成功：200 信封承载 §4.9 全部字段（时区/目标/评分标准/保留率/主题/通知）。 */
+    /** 读取设置成功：200 信封承载全部设置字段（时区/目标/评分标准/保留率/主题/通知）。 */
     @Test
     void getSettingsReturnsEnvelope() throws Exception {
         when(authService.getSettings(USER)).thenReturn(userSettings());
@@ -169,7 +169,7 @@ class MeControllerTest {
         verifyNoInteractions(authService);
     }
 
-    /** 首次登录未改密：/api/me/settings 不在认证白名单内，应被 40303 拦截（API §1.4）。 */
+    /** 首次登录未改密：/api/me/settings 不在认证白名单内，应被 40303 拦截。 */
     @Test
     void putSettingsRequiresPasswordChangeWith40303() throws Exception {
         mockMvc.perform(

@@ -9,7 +9,7 @@ import org.junit.jupiter.api.Test;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.ObjectMapper;
 
-/** 导入行业务校验器单测：字段级错误码逐项对齐 mock 契约 + tags 1–5。 */
+/** 导入行业务校验器单测：字段级错误码逐项校验 + tags 1–5。 */
 class ImportBusinessValidatorTest {
 
     private final ImportBusinessValidator validator = new ImportBusinessValidator();
@@ -66,7 +66,7 @@ class ImportBusinessValidatorTest {
                 .contains("BLANK_INDEX_INVALID", "CHUNK_REF_MISMATCH");
     }
 
-    /** tags 超 5 个：TAGS_COUNT_INVALID（设计文档补充项，mock 未覆盖）。 */
+    /** tags 超 5 个：TAGS_COUNT_INVALID。 */
     @Test
     void tagsOverFiveRejected() {
         var errors =
@@ -92,7 +92,7 @@ class ImportBusinessValidatorTest {
      * 构造行节点。
      *
      * @param json 行 JSON
-     * @return 节点
+     * @return JSON 行节点
      */
     private JsonNode row(String json) {
         return objectMapper.readTree(json);

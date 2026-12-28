@@ -5,7 +5,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import org.junit.jupiter.api.Test;
 import org.springframework.mock.env.MockEnvironment;
 
-/** prod 判定的三态与别名场景（review-verify-2 03#06，AC-2）：profile 含 prod 或显式标记即按 prod 加固。 */
+/** prod 判定的三态与别名场景（AC-2）：profile 含 prod 或显式标记即按 prod 加固。 */
 class DeploymentModeTest {
 
     /** 无 prod profile 且无标记：非 prod（local 语义保留）。 */

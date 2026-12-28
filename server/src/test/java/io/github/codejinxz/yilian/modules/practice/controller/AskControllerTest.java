@@ -35,8 +35,8 @@ import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
 
 /**
- * 答疑端点（API §6.12）的 HTTP 层切片测试 [AC-4]：鉴权（匿名 401）、参数校验（40000）、三态透传
- * （40400/40304）、降级文案（50000）、信封形状与限流注解契约（5 次/分钟/账号）； 服务层分支由 {@code TutorServiceImplTest} 覆盖。
+ * 答疑端点的 HTTP 层切片测试 [AC-4]：鉴权（匿名 401）、参数校验（40000）、三态透传 （40400/40304）、降级文案（50000）、信封形状与限流注解契约（5
+ * 次/分钟/账号）； 服务层分支由 {@code TutorServiceImplTest} 覆盖。
  */
 @WebMvcTest(controllers = AskController.class)
 @Import({

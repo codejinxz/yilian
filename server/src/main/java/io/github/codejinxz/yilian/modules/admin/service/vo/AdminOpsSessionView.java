@@ -3,7 +3,7 @@ package io.github.codejinxz.yilian.modules.admin.service.vo;
 import io.swagger.v3.oas.annotations.media.Schema;
 
 /**
- * 运维页会话视图（API §8.21）。
+ * 运维页会话视图。
  *
  * <p>{@code sessionId} 是会话行主键 PRIMARY_ID，用作吊销路径参数；Cookie 凭据 SESSION_ID 只以摘要展示—— 完整会话 id 等于 refresh
  * 凭据本身，出接口或落审计都等于把可劫持凭据发给前台与日志表。

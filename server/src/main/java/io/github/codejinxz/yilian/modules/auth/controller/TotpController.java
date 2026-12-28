@@ -29,8 +29,8 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
 /**
- * 两步验证自助端点（/api/auth/2fa，API §4.10）：状态查询、注册两步（setup → activate）与 关闭。全部登录态（鉴权矩阵
- * anyRequest().authenticated()）， 机制对所有用户开放（公网硬前置面是管理员）。
+ * 两步验证自助端点（/api/auth/2fa）：状态查询、注册两步（setup → activate）与关闭。全部登录态（鉴权矩阵
+ * anyRequest().authenticated()），机制对所有用户开放（公网硬前置面是管理员）。
  *
  * <p>限流口径与改密一致（账号 5 次/分钟）——都是凭据敏感写操作；密钥与恢复码明文只在 setup/activate 响应体里出现一次，审计切面不读请求体与响应体， 不泄密。
  */

@@ -62,7 +62,7 @@ public class Appeal {
     @Column(name = "proposed_answer", length = 255)
     private String proposedAnswer;
 
-    /** 理由；契约（API §6.4/§6.5）未强制必填，库里可空，故不标 nullable=false。 */
+    /** 理由；接口契约未强制必填，库里可空，故不标 nullable=false。 */
     @Column(length = 500)
     private String reason;
 
@@ -105,9 +105,9 @@ public class Appeal {
      * @param sentenceId 题目 ULID
      * @param chunkIndex 批注语块下标
      * @param userId 用户 id
-     * @param kind 类型
+     * @param kind 记录类型（APPEAL / DISPUTE）
      * @param proposedAnswer 建议答案，可空
-     * @param reason 理由
+     * @param reason 申诉/不认同理由，可空
      * @param now 服务端时钟
      * @return 未持久化的记录
      */
@@ -147,7 +147,7 @@ public class Appeal {
     /**
      * 提交 id。
      *
-     * @return UUID
+     * @return 提交 UUID
      */
     public String getAttemptId() {
         return attemptId;
@@ -174,7 +174,7 @@ public class Appeal {
     /**
      * 语块下标。
      *
-     * @return 下标
+     * @return 语块下标
      */
     public int getChunkIndex() {
         return chunkIndex;

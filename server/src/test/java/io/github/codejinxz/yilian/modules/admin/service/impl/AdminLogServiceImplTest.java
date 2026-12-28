@@ -44,7 +44,7 @@ class AdminLogServiceImplTest {
     void setUp() {
         auditLogQueryDao = mock(AdminAuditLogQueryDao.class);
         errorLogQueryDao = mock(AdminErrorLogQueryDao.class);
-        // 日界时区显式传 UTC，保持既有窗口断言不变；Asia/Shanghai 口径另有专测。
+        // 日界时区显式传 UTC，窗口断言按 UTC 日界；Asia/Shanghai 口径另有专测。
         service =
                 new AdminLogServiceImpl(
                         auditLogQueryDao, errorLogQueryDao, java.time.ZoneId.of("UTC"));
@@ -224,7 +224,7 @@ class AdminLogServiceImplTest {
                         eq(20));
     }
 
-    /** [AC-2] 详情：存在返回视图，缺失回 40400（对齐 API §8.6 的通用 NOT_FOUND）。 */
+    /** [AC-2] 详情：存在返回视图，缺失回 40400（通用 NOT_FOUND）。 */
     @Test
     void errorLogDetailMapsMissingTo40400_ac2() {
         when(errorLogQueryDao.findById(200L))

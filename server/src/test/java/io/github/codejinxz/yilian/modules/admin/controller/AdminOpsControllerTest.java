@@ -43,8 +43,8 @@ import org.springframework.test.web.servlet.MockMvc;
 import java.util.List;
 
 /**
- * 运维页三端点（API §8.21–§8.23）的 HTTP 层切片测试：鉴权矩阵（匿名 401/非管理员 403）、 统一信封与分页形状、吊销的绑定与 40400 透传、限流投影正常与降级形状；
- * 吊销闭环与审计落行由 {@code AdminOpsSessionRevokeIntegrationTest}（真实 MySQL）覆盖。
+ * 运维页三个端点的 HTTP 层切片测试：鉴权矩阵（匿名 401/非管理员 403）、 统一信封与分页形状、吊销的绑定与 40400 透传、限流投影正常与降级形状； 吊销闭环与审计落行由
+ * {@code AdminOpsSessionRevokeIntegrationTest}（真实 MySQL）覆盖。
  */
 @WebMvcTest(controllers = AdminOpsController.class)
 @Import({

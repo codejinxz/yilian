@@ -4,7 +4,7 @@ import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.Size;
 
 /**
- * 管理端新建题库请求体（API §8.8）。
+ * 管理端新建题库请求体。
  *
  * @param name 名称，1–128 字符
  * @param description 说明，最长 500 字符，可空

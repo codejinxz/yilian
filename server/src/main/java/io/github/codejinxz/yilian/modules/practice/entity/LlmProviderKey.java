@@ -8,12 +8,11 @@ import jakarta.persistence.Table;
 import java.time.Instant;
 
 /**
- * provider 目录条目的入库密钥行（llm_provider_keys 表，DATA-MODEL §5.20）：管理端可 把条目 API Key 以 AES-256-GCM
- * 密文形态落本表，主密钥只走环境变量（不入库）。
+ * provider 目录条目的入库密钥行（llm_provider_keys 表）：管理端可把条目 API Key 以 AES-256-GCM 密文形态落本表，主密钥只走环境变量（不入库）。
  *
  * <p>与 {@code prompt_versions} 这类 append-only 快照不同，<strong>本表是密钥投影表</strong>： 录入即 upsert（同
  * provider_id 覆盖旧密文）、目录条目删除即删行（与 app_settings 目录写同一事务， 零物理外键下的一致性由应用层保证）。{@code secretCipher}
- * 列任何路径都不回读为明文——明文只在 加密前的内存短暂存在，不入日志/审计/响应；{@code keyLast4} 是录入时留痕的尾 4 位辨识号， 供管理员辨认密钥，不算明文泄露。
+ * 以密文存储，明文只在加解密与发起模型 调用的内存中短暂存在，不入日志/审计/响应；{@code keyLast4} 是录入时留痕的尾 4 位辨识号， 供管理员辨认密钥，不算明文泄露。
  */
 @Entity
 @Table(name = "llm_provider_keys")

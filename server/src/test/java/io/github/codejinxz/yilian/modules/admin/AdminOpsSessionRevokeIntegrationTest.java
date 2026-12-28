@@ -26,8 +26,8 @@ import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
 /**
- * 手动吊销会话端到端集成测试（API §8.21/§8.22，DoD 接口级 + 集成项）： 真实 MySQL + 真实 Spring Session JDBC + 真实 HTTP 的吊销闭环——
- * 建会话（登录）→ 管理员列表可见 → 审计先行落行 → 删行 → 原会话 refresh 401 → 重复吊销 40400。
+ * 手动吊销会话端到端集成测试：真实 MySQL + 真实 Spring Session JDBC + 真实 HTTP 的吊销闭环—— 建会话（登录）→ 管理员列表可见 → 审计先行落行 → 删行
+ * → 原会话 refresh 401 → 重复吊销 40400。
  *
  * <p>前置条件与其他集成测试一致：可用 MySQL 与 {@code YILIAN_TEST_DB_*} 环境变量；不满足时显式失败，不 skip。
  */

@@ -191,7 +191,7 @@ class IdempotencyOwnerIsolationTest {
         }
     }
 
-    /** 记录的唯一键，与迁移后的 {@code (owner_id, scope, idempotency_key)} 一致。 */
+    /** 记录的唯一键，对应 {@code idempotency_record} 的 {@code (owner_id, scope, idempotency_key)} 列。 */
     private record RowKey(String owner, String scope, String key) {}
 
     /** 内存中的占位行，保留请求摘要与过期时间供删除语句判断。 */

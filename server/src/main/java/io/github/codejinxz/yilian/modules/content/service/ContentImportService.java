@@ -25,7 +25,7 @@ public interface ContentImportService {
      * @param now 统一时钟
      * @return 逐行落库结果（题目 id、快照 id、版本号恒为 1）
      * @throws io.github.codejinxz.yilian.common.api.BusinessException
-     *     题库不可用或指纹重复（IMPORT_NOT_COMMITTABLE）
+     *     题库不可用（BANK_NOT_FOUND）或指纹重复（IMPORT_NOT_COMMITTABLE）
      */
     List<ImportedSentence> importSentences(
             long bankId,

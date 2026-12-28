@@ -6,7 +6,7 @@ import java.time.Instant;
 import java.util.List;
 import java.util.Optional;
 
-/** 复习卡 Dao：Q1 一句一卡（userId+sentenceId 唯一）。 */
+/** 复习卡 Dao：一句一卡（userId+sentenceId 唯一）。 */
 public interface ReviewDao {
 
     /**

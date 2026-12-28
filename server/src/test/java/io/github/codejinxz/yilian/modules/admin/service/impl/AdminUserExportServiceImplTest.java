@@ -28,7 +28,7 @@ import java.time.Instant;
 import java.util.List;
 import java.util.Optional;
 
-/** 管理端单用户数据导出服务单测（API §8.20）：目标存在性（40400 且不落审计）、 审计先行落库（固定动作/对象/targetId、原因透传）、账号块与四切片装配、已删目标不拦。 */
+/** 管理端单用户数据导出服务单测：目标存在性（40400 且不落审计）、 审计先行落库（固定动作/对象/targetId、原因透传）、账号块与四切片装配、已删目标不拦。 */
 class AdminUserExportServiceImplTest {
 
     private UserAccountService userAccountService;

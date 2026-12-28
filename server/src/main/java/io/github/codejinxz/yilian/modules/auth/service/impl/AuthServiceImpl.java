@@ -64,9 +64,9 @@ public class AuthServiceImpl implements AuthService {
     /**
      * 时序对齐用的固定填充口令与对应 BCrypt 假哈希（成本 10，与生产编码器一致）。
      *
-     * <p>防的是<strong>登录时序侧信道</strong>（review-verify-2 03#01，P1）：用户名不存在/已停用/已软删时若跳过 BCrypt
-     * 直接失败，响应耗时比「存在但密码错」少一次 ~100ms 的 BCrypt 运算，攻击者据此离线枚举有效账号。 三个失败分支统一先对本常量执行一次 {@code matches} 再抛
-     * 40101，使存在与否的响应耗时对齐； 哈希是预先算好的固定值， 永不匹配任何真实口令，只承担耗时。
+     * <p>防的是<strong>登录时序侧信道</strong>：用户名不存在/已停用/已软删时若跳过 BCrypt 直接失败，响应耗时比「存在但密码错」少一次 ~100ms 的
+     * BCrypt 运算，攻击者据此离线枚举有效账号。 三个失败分支统一先对本常量执行一次 {@code matches} 再抛 40101，使存在与否的响应耗时对齐；
+     * 哈希是预先算好的固定值， 永不匹配任何真实口令，只承担耗时。
      */
     private static final String TIMING_PADDING_PASSWORD = "yilian-timing-padding-4f8a2c91e7d3b605";
 

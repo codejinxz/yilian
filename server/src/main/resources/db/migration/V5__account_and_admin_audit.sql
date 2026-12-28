@@ -1,8 +1,7 @@
--- 账号与审计收口（DATA-MODEL §5.1 / §5.14 / §5.15 / §12.1）。
+-- 账号与审计收口。
 -- V1 的 app_user 只服务 bootstrap；这里改名并补齐账号、时区、FSRS 设置与软删字段。
 -- V3 的 operation_log 是旧审计表，字段无法恢复历史真实 actor，只能保留可迁移部分后删除。
 -- V2 的 error_log 需要改成真实 user_id + operator 并按月分区，因此在本版本重建约束。
--- 已应用迁移不改 checksum；本文件是 V5，V1–V4 保持原样。
 
 RENAME TABLE app_user TO users;
 
@@ -56,7 +55,7 @@ CREATE TABLE invite_codes (
   DEFAULT CHARSET = utf8mb4
   COLLATE = utf8mb4_0900_ai_ci;
 
--- 系统配置只读表（管理端编辑入口规划中）；键值用 JSON 并带 schemaVersion。
+-- 系统配置表：键值用 JSON 并带 schemaVersion。
 CREATE TABLE app_settings (
     `key`        VARCHAR(128) NOT NULL,
     `value`      JSON         NOT NULL,
@@ -186,7 +185,7 @@ ALTER TABLE error_log
         PARTITION p_future VALUES LESS THAN MAXVALUE
         );
 
--- 幂等归属修复（原 V7 收口内容）：幂等键必须按 owner 隔离，否则 A 用户的 attemptId 会挡住 B 用户。
+-- 幂等归属修复：幂等键必须按 owner 隔离，否则 A 用户的 attemptId 会挡住 B 用户。
 ALTER TABLE idempotency_record
     ADD COLUMN owner_id VARCHAR(64) NOT NULL DEFAULT 'anonymous' AFTER id,
     DROP INDEX uk_idempotency_record_key,

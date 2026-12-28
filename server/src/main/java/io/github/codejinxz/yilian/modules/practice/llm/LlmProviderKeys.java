@@ -17,8 +17,8 @@ import java.util.Optional;
  * 空</strong>（legacy 三件套的回退在 {@code LlmClientRegistry} 的目录空分支，与本链无关、语义不变）。
  *
  * <p>fail-safe 口径：DB 行存在但解密失败（主密钥被换/密文被篡改）时该条目密钥<strong>视为不存在</strong> （回退 env），只记 warn
- * 不抛——密钥坏了不该把目录读与答疑装配一并打挂；hasKey 口径 = 「本链能解析出密钥」（DB 可解密或 env 任一），与实际生效密钥恒一致。密钥不进任何缓存 （AGENTS
- * §3.8），每次解析现读现解；llm_provider_keys 量级 = 目录条目数 + 1 行答疑预留行（{@link #TUTOR_PROVIDER_ID}），代价可忽略。
+ * 不抛——密钥坏了不该把目录读与答疑装配一并打挂；hasKey 口径 = 「本链能解析出密钥」（DB 可解密或 env 任一），与实际生效密钥恒一致。密钥不进任何缓存，
+ * 每次解析现读现解；llm_provider_keys 量级 = 目录条目数 + 1 行答疑预留行（{@link #TUTOR_PROVIDER_ID}），代价可忽略。
  *
  * <p>明文只在 {@link #upsert} 加密前与 {@link #resolve} 解密后的内存短暂存在；本类不打印任何 含明文/密文的日志。
  */

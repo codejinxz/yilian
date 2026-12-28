@@ -45,9 +45,9 @@ import java.nio.charset.StandardCharsets;
 import java.util.List;
 
 /**
- * 导入批次五端点（API §5.4–§5.8）的 HTTP 层切片测试：真实 {@link SecurityConfig} 锁定 {@code /api/admin/**} 的鉴权矩阵（匿名
- * 401 / 非管理员 403）、multipart 绑定、参数校验与 错误码到统一信封的映射；数据构造与状态机由 {@code
- * ImportBatchServiceIntegrationTest} 负责，此处 Service 全部用 Mockito 替身。
+ * 导入批次五端点的 HTTP 层切片测试：真实 {@link SecurityConfig} 锁定 {@code /api/admin/**} 的鉴权矩阵（匿名 401 / 非管理员
+ * 403）、multipart 绑定、参数校验与错误码到统一信封的映射；数据构造与状态机由 {@code ImportBatchServiceIntegrationTest} 负责，此处
+ * Service 全部用 Mockito 替身。
  */
 @WebMvcTest(controllers = ImportBatchController.class)
 @Import({

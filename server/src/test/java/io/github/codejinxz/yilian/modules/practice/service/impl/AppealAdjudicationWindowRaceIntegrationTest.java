@@ -46,14 +46,13 @@ import java.util.concurrent.atomic.AtomicInteger;
 import java.util.concurrent.atomic.AtomicReference;
 
 /**
- * 申诉初裁窗口竞态集成测试（真实 MySQL）[AC-3]（镜像终审并发原子门套件的样式）。
+ * 申诉初裁窗口竞态集成测试（真实 MySQL）[AC-3]。
  *
- * <p>初裁落列 UPDATE 的 WHERE 携带 {@code status='PENDING'}——申诉落库后初裁同步外呼期间 （最长 ~31.5s）该行 PENDING
- * 可见于管理端，管理员可在此窗口合法终审；无守卫时后到的初裁 UPDATE 会覆盖终审理由与 decided_by 且不可自愈。加守卫后行数=0，初裁结果整体丢弃，
- * 用户回执按存储真相（终审态）投影。
+ * <p>初裁落列 UPDATE 的 WHERE 携带 {@code status='PENDING'}——申诉落库后初裁同步外呼期间（最长 ~31.5s）该行 PENDING
+ * 可见于管理端，管理员可在此窗口合法终审；守卫使后到的初裁 UPDATE 行数=0，初裁结果整体丢弃， 用户回执按存储真相（终审态）投影，避免覆盖终审理由与 decided_by。
  *
- * <p>基建与 {@code AppealFinalDecisionConcurrencyIntegrationTest} 同款：桩注册表 + 脚本化限流器 （CI 无 Redis）；终审走
- * {@link AdminAppealService}（HTTP 层鉴权与审计由并发套件与切片测试覆盖，本套件聚焦数据行守卫与回执投影）。
+ * <p>桩注册表 + 脚本化限流器替换真实依赖（CI 无 Redis）；终审走 {@link AdminAppealService}（HTTP
+ * 层鉴权由控制器切片测试覆盖，本套件聚焦数据行守卫与回执投影）。
  */
 @SpringBootTest(
         webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT,
@@ -595,7 +594,7 @@ class AppealAdjudicationWindowRaceIntegrationTest {
         /**
          * 桩注册表（初裁/复核/答疑共用注入点）。
          *
-         * @return 桩注册表
+         * @return 替换真实客户端注册表的桩注册表实例
          */
         @Bean
         @Primary
@@ -606,7 +605,7 @@ class AppealAdjudicationWindowRaceIntegrationTest {
         /**
          * 脚本化限流器（默认全量放行）。
          *
-         * @return 脚本化限流器
+         * @return 替换 Redis 限流器的脚本化限流器实例
          */
         @Bean
         @Primary

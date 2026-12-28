@@ -5,7 +5,7 @@ import jakarta.validation.constraints.Pattern;
 import jakarta.validation.constraints.Size;
 
 /**
- * 管理端登记 Prompt 新版本请求（API §8.18）。
+ * 管理端登记 Prompt 新版本请求。
  *
  * <p>场景名白名单与内容长度由 Bean Validation 前置拦截；版本号不收自客户端——恒为该 name 现存最大 +1（append-only）。
  *
