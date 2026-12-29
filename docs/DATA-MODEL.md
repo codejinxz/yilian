@@ -1,100 +1,97 @@
-# 译练 · 数据模型（V1 / M1 + M2）
+# 译练 · 数据模型
 
 | 项 | 内容 |
 |---|---|
-| 版本 | v0.8（036 自助删号：users.anonymized_at 列（V17）+ 匿名化日调度 AccountAnonymizationJob 登记与口径） |
-| 日期 | 2026-11-19 |
-| 状态 | 待产品/技术负责人确认后冻结 |
-| 上游 | `AGENTS.md`、`docs/PRD.md` §5/§8/§11/§16/§17/§18、`docs/NAMING.md` |
-| 下游 | `docs/API.md`（未开始）、`docs/openapi.yaml`（M1/M2 实现后导出） |
+| 字段单一来源 | 本文件；`docs/API.md`、`server/`、`web/`、`admin/` 的字段定义以本文件为准 |
+| 上游 | `AGENTS.md`、`docs/PRD.md`、`docs/NAMING.md`、`sql-profile.md` |
+| 下游 | `docs/API.md`、`server/`（JPA 实体、DAO、Flyway 迁移）、`web/`、`admin/` |
+| 迁移基线 | Flyway `V1`–`V17`（`server/src/main/resources/db/migration/`） |
 
-> 本文件是字段的唯一来源。`docs/API.md`、`openapi.yaml`、前端类型只能从这里取字段；发现字段不够用，先改本文件并追加变更记录，再改接口。
+> 本文件是字段的唯一来源。`docs/API.md`、`openapi.yaml`、前端类型只能从这里取字段；发现字段不够用，先改本文件，再同步迁移与接口。
 >
-> 本文件不写可执行 DDL。表结构以「字段 / 类型 / 可空 / 默认值 / 说明」描述，迁移文件按 §12 的顺序落地。
+> 本文件不写可执行 DDL。表结构以「字段 / 类型 / 可空 / 默认值 / 说明」描述，迁移文件按 §12 的清单落地。
 
 ---
 
-## 1. 本次范围与关键结论
+## 1. 数据模型范围与设计约定
 
 ### 1.1 范围
 
-- M1：账号、登录会话、邀请码、题库与句子版本、导入预览/提交/批次、操作日志、异常日志、系统配置。
-- M2：拉题、填空/整句 attempt 提交、判分、错题、FSRS 复习队列、申诉记录。
-- M3 预留、本次不建：模型目录、Prompt 版本、LLM 用量、统计聚合。
-- 不做：三题定级、积压熔断/顺延、排行榜、打卡、UGC、模型生成题库。
+本文件覆盖当前数据库 schema 的全部业务表、基础设施表、JSON 列结构、枚举与 CHECK、索引与分区、保留策略、迁移清单及跨表关系。当前实体清单见 §2；未建表候选与不建表理由见 §2、§5.17、§5.22。
 
-### 1.2 已冻结的结论
+### 1.2 核心设计约定
 
 1. `attempts` 只存一次提交；`attempt_gradings` 存每次判分/复核/改判；两者都 append-only。  
 2. 同一 `attemptId` 重复提交返回已有结果；同一 ID 但载荷不同返回 409；游客只落本地。  
 3. `sentences` 存题目身份/当前版本指针/银行级修订号；`sentence_versions` 存不可变内容。  
-4. 导入按 PRD 重建：预览 → 提交 → 批次查询/回滚；旧异步 `import_batch`（上传→PROCESSING→resume）已删除，实体对齐 `import_batches`/`import_batch_rows`。  
-5. 复习采用完整 FSRS：四档评分、期望保留率、参数版本与优化记录；UI 仍显示 `新题 / 学习中 / 已掌握`。  
+4. 导入采用「预览 → 提交 → 批次查询/回滚」；实体为 `import_batches` / `import_batch_rows`。
+5. 复习采用四档评分与 FSRS-6 记忆状态字段；排程按与本地引擎逐值对齐的四分支公式推进，权重版本来自 `fsrs_parameter_versions`，优化器可产出候选权重；UI 显示 `新题 / 学习中 / 已掌握`。
 6. 所有时间戳 UTC；到期用 `DATETIME`，不用 `DATE`；日界按用户 IANA 时区计算。  
 7. 软删统一 `deleted_at` / `deleted_by`；`enabled` 只表示账号启停，不表示删除。  
 8. 迁移不使用 `out-of-order`；测试库可重置，生产库禁止手改历史迁移。  
 
-### 1.3 与 PRD §8 的差异
+### 1.3 与 PRD §8 的对应关系
 
-| PRD 表 | 差异 | 原因 |
+| PRD 表 | 当前模型 | 说明 |
 |---|---|---|
-| `users` | 改名 `users`（原实现 `app_user`）；补时区、每日目标、评分标准、期望保留率、停用原因、软删、首次改密 | 账号要跨设备、时区日界和 FSRS 设置 |
-| `sentence_banks` | 补生命周期状态、软删、银行级版本游标 | 支持发布/停用/回收站与增量拉取 |
-| `sentences` | 拆成 `sentences` + `sentence_versions` | 改题不能覆盖历史，attempt 必须能回放旧版本 |
-| `attempts` | 拆成 `attempts` + `attempt_gradings`；`answer` 改 JSON | 复核/改判 append-only，填空需要逐槽结构 |
-| `reviews` | 改为 FSRS 投影；`due` 改 `due_at`；补稳定性/难度/评分/参数版本 | 完整 FSRS 与 UTC 到期 |
-| 新增 | `invite_codes`、`import_batches`、`import_batch_rows`、`appeals`、`review_logs`、`fsrs_parameter_versions`、`admin_audit_log`、`error_log`、`app_settings` | PRD §16–§18、GAP P0、FSRS |
+| `users` | `users` | 含时区、每日目标、评分标准、期望保留率、停用原因、软删、首次改密、2FA 与匿名化字段 |
+| `sentence_banks` | `sentence_banks` | 含生命周期状态、软删、银行级版本游标 |
+| `sentences` | `sentences` + `sentence_versions` | 题目身份与不可变内容分离，attempt 绑定具体版本 |
+| `attempts` | `attempts` + `attempt_gradings`；`answer` 为 JSON | 提交与判分分离、改判 append-only、填空逐槽结构 |
+| `reviews` | `reviews` | FSRS 投影；到期列 `due_at`；含稳定性/难度/评分/参数版本 |
+| 扩展表 | `invite_codes`、`import_batches`、`import_batch_rows`、`appeals`、`review_logs`、`fsrs_parameter_versions`、`admin_audit_log`、`error_log`、`app_settings`、`prompt_versions`、`llm_usage`、`llm_provider_keys`、`user_2fa_recovery_codes` | 支撑导入、申诉、复习日志与参数、审计、配置、AI 调用与 2FA |
 
 ---
 
 ## 2. 实体清单
 
-| 域 | 实体 | 来源 | 本次 |
+| 域 | 实体 | 迁移版本 | 说明 |
 |---|---|---|---|
-| account | `users` | PRD §8 | M1 |
-| account | `invite_codes` | PRD §16 | M1 |
-| account | `user_2fa_recovery_codes` | 新增（2FA 恢复码投影） | **V15 已建**（§5.21，内部表无端点） |
-| content | `sentence_banks` | PRD §8 | M1 |
-| content | `sentences` | PRD §8 | M1 |
-| content | `sentence_versions` | 新增（从 sentences 拆出） | M1 |
-| content | `import_batches` | PRD §16 | M1 |
-| content | `import_batch_rows` | 新增（逐行原因） | M1 |
-| practice | `attempts` | PRD §8 | M2 |
-| practice | `attempt_gradings` | 新增（从 attempts 拆出） | M2 |
-| practice | `appeals` | PRD §5.1 / §16 | M2（记录/排除；LLM 裁决 M3） |
-| practice | `reviews` | PRD §8 | M2 |
-| practice | `review_logs` | 新增（FSRS 复习日志） | M2 |
-| practice | `fsrs_parameter_versions` | 新增（FSRS 参数版本） | M2 |
-| admin | `admin_audit_log` | PRD §18.1 | M1 |
-| admin | `error_log` | PRD §18.2 | M1 |
-| system | `app_settings` | PRD §17 | M1（只读配置；编辑 M3） |
-| analytics | `user_daily_stats` | PRD §16 | M3 预留，不建 |
-| ai | `llm_usage` | PRD §17 | **V11 已建**（§5.18，append-only 用量账本，内部表无端点；V16 补估算成本列） |
-| ai | `llm_provider_keys` | PRD §17（provider 密钥管理） | **V14 已建**（§5.20，密钥投影表，内部表无端点） |
-| ai | `llm_providers` / `llm_models` / `prompt_templates` / `prompt_versions` | PRD §17 | M3 预留，不建 |
+| account | `users` | V1 / V5 / V15 / V17 | 账号、设置、启停、软删、2FA 密钥列、匿名化游标 |
+| account | `invite_codes` | V5 | 邀请码哈希与前缀；一码一人 |
+| account | `user_2fa_recovery_codes` | V15 | 2FA 一次性恢复码投影（BCrypt 哈希；内部表无端点） |
+| content | `sentence_banks` | V7 | 题库与版本游标 |
+| content | `sentences` | V7 / V11 | 题目身份、当前版本指针与活跃行生成列 |
+| content | `sentence_versions` | V7 | 不可变内容快照 |
+| content | `import_batches` | V6 | 导入批次 |
+| content | `import_batch_rows` | V6 | 导入逐行结果与原因 |
+| practice | `attempts` | V8 / V10 | 答题提交（append-only） |
+| practice | `attempt_gradings` | V8 | 判分/复核/改判（append-only） |
+| practice | `appeals` | V8 | 申诉与不认同记录 |
+| practice | `reviews` | V8 / V9 / V10 | 复习卡当前投影（一句一卡） |
+| practice | `review_logs` | V8 | 复习排程日志（append-only） |
+| practice | `fsrs_parameter_versions` | V8 / V9 | FSRS 权重版本；V9 播种 GLOBAL 原型行 |
+| ai | `prompt_versions` | V13 | Prompt 系统提示版本注册表 |
+| ai | `llm_usage` | V11 / V16 | LLM 调用用量账本（append-only，内部表无端点） |
+| ai | `llm_provider_keys` | V14 | provider 条目密钥投影（AES-256-GCM 密文，内部表无端点） |
+| admin | `admin_audit_log` | V5 | 管理员操作审计（月分区） |
+| admin | `error_log` | V2 / V5 | 未知异常日志（月分区） |
+| system | `app_settings` | V5 | 系统配置键值（JSON） |
 
-基础设施表（不属于业务实体，但属于最终 schema）：
+基础设施表（属于当前 schema，但不属于业务实体）：
 
-- `spring_session` / `spring_session_attributes`：Spring Session JDBC 的 refresh 会话；V1 已有，保留。
-- `idempotency_record`：通用幂等兜底表，`JdbcIdempotencyService` 依赖。列集
-  `owner_id VARCHAR(64)` / `scope VARCHAR(64)` / `idempotency_key VARCHAR(191)` / `request_hash VARCHAR(64)` /
-  `created_at` / `expires_at`，唯一键 `(owner_id, scope, idempotency_key)`（V4 建表、V5 补 owner 归属修复）。
-  attempts 的幂等以自身主键为准，不经此表（D-018）。
+- `spring_session` / `spring_session_ATTRIBUTES`：Spring Session JDBC 的 refresh 会话与属性；V1 建表，V12 将属性表名对齐运行时精确拼写；V10 移除外键后由 `PartitionMaintenanceJob` 清理孤儿属性行。
+- `idempotency_record`：通用幂等兜底表，`JdbcIdempotencyService` 依赖。列集 `owner_id VARCHAR(64)` / `scope VARCHAR(64)` / `idempotency_key VARCHAR(191)` / `request_hash VARCHAR(64)` / `created_at` / `expires_at`，唯一键 `(owner_id, scope, idempotency_key)`（V4 建表、V5 增加 owner 归属并重做唯一键），普通索引 `(expires_at)`。attempts 的幂等以自身主键为准，不经此表（§9）。
 - `flyway_schema_history`：Flyway 自动维护。
+
+未建表候选（当前无迁移、无实体）：
+
+| 候选 | 状态 | 说明 |
+|---|---|---|
+| `user_daily_stats` | 未建表 | 统计直接由 `attempts` 派生；候选字段形状见 §5.17 |
+| `llm_providers` / `llm_models` / `prompt_templates` | 未建表 | 当前 provider 目录存 `app_settings`（`llm.providers` / `llm.active`），系统提示面使用 `prompt_versions`；候选形状见 §5.22 |
 
 **明确不建**：
 
 | 候选 | 结论 | 理由 |
 |---|---|---|
-| `auth_sessions` | 不建 | 新 AGENTS 已定 refresh 用 Spring Session JDBC，不重复建会话表 |
+| `auth_sessions` | 不建 | refresh 使用 Spring Session JDBC，不重复建会话表 |
 | `user_settings` | 不建 | 设置字段少，直接放 `users` |
 | `practice_sessions` | 不建 | 题数/正确率/连续天数由 attempts + 用户时区派生 |
 | `sentence_answer_variants` | 不建 | 已接受申诉作为 `appeals` overlay 参与判分，不物理改题目 |
 | `content_changes` | 不建 | 用 `sentences.version` 银行级游标 + `sentence_versions` 快照 |
-| `question_stats` | 暂不建 | 坏题探测到 M3 有真实数据后再加 |
+| `question_stats` | 暂不建 | 坏题探测需要真实数据后再加 |
 | `fsrs_optimization_runs` | 不建 | 优化结果写 `fsrs_parameter_versions`，失败进 `error_log` |
-| `operation_log` | 改名 | 统一为 PRD §18.1 的 `admin_audit_log` |
-| `import_batch` | 改名/重建 | 统一为 `import_batches` + `import_batch_rows` |
 
 ---
 
@@ -103,14 +100,16 @@
 ```mermaid
 erDiagram
     USERS ||--o{ INVITE_CODES : creates
+    USERS ||--o{ USER_2FA_RECOVERY_CODES : owns
     USERS ||--o{ SENTENCE_BANKS : owns
+    USERS ||--o{ IMPORT_BATCHES : creates
     USERS ||--o{ ATTEMPTS : submits
     USERS ||--o{ APPEALS : raises
     USERS ||--o{ REVIEWS : owns
     USERS ||--o{ REVIEW_LOGS : reviews
     USERS ||--o{ FSRS_PARAMETER_VERSIONS : owns
     USERS ||--o{ ADMIN_AUDIT_LOG : acts
-    USERS ||--o{ USER_DAILY_STATS : aggregates
+    USERS ||--o{ LLM_USAGE : uses
 
     SENTENCE_BANKS ||--o{ SENTENCES : contains
     SENTENCE_BANKS ||--o{ IMPORT_BATCHES : imports
@@ -118,6 +117,7 @@ erDiagram
     SENTENCES ||--o{ ATTEMPTS : targets
     SENTENCES ||--o{ REVIEWS : tracks
     SENTENCES ||--o{ REVIEW_LOGS : logs
+    SENTENCES ||--o{ LLM_USAGE : relates
 
     SENTENCE_VERSIONS ||--o{ ATTEMPTS : binds
     SENTENCE_VERSIONS ||--o{ IMPORT_BATCH_ROWS : produces
@@ -126,17 +126,14 @@ erDiagram
     ATTEMPTS ||--o{ ATTEMPT_GRADINGS : graded_by
     ATTEMPTS ||--o{ APPEALS : raises
     ATTEMPTS ||--o{ REVIEW_LOGS : triggers
-
     REVIEWS ||--o{ REVIEW_LOGS : logs
     FSRS_PARAMETER_VERSIONS ||--o{ REVIEW_LOGS : weights
 
-    LLM_PROVIDERS ||--o{ LLM_MODELS : offers
-    LLM_MODELS ||--o{ LLM_USAGE : metered
-    PROMPT_TEMPLATES ||--o{ PROMPT_VERSIONS : versions
-    PROMPT_VERSIONS ||--o{ LLM_USAGE : used_by
+    PROMPT_VERSIONS ||--o{ ATTEMPT_GRADINGS : prompts
+    PROMPT_VERSIONS ||--o{ APPEALS : prompts
 ```
 
-`APP_SETTINGS`、`ERROR_LOG` 为独立表；`LLM_*` 为 M3 预留，不随 M1/M2 建。
+关系图中的连线表达逻辑引用（V10 起全部物理外键已移除，见 §4.5），不是数据库外键约束。`APP_SETTINGS`、`ERROR_LOG`、`LLM_PROVIDER_KEYS`、`IDEMPOTENCY_RECORD`、`SPRING_SESSION*` 等为独立表或基础设施表。
 
 ---
 
@@ -144,11 +141,11 @@ erDiagram
 
 ### 4.1 命名与类型
 
-- 表名、列名用 `snake_case`；表名用复数（历史 `error_log` 除外，沿用 PRD）。
+- 表名、列名用 `snake_case`；表名用复数（`error_log` 等沿用既有命名）。
 - 主键：业务内部 ID 用 `BIGINT AUTO_INCREMENT`；客户端提交的 attempt 用 `CHAR(36)` UUID；句子用 `CHAR(26)` ULID。
 - 对外 JSON 中所有 `BIGINT` ID 一律序列化为字符串，避免 JS 精度问题；`attemptId` 保持 UUID 字符串。
 - 字符串统一 `utf8mb4` / `utf8mb4_0900_ai_ci`。
-- 布尔用 `BOOLEAN`（MySQL `TINYINT(1)`）；历史 `BIT(1)` 表在迁移时统一。
+- 布尔用 `BOOLEAN`（MySQL `TINYINT(1)`）。
 - 金额用 `DECIMAL(12,6)`；比例用 `DECIMAL(4,3)`。
 - 时间用 `DATETIME(6)`，按 UTC 写入；禁止 `TIMESTAMP`（会受服务器/会话时区影响）。
 
@@ -156,25 +153,26 @@ erDiagram
 
 | 字段 | 规则 |
 |---|---|
-| `created_at` | 所有表都有（除纯关联表）；UTC |
+| `created_at` | 业务表通常都有；append-only/审计/日志表必有；`llm_provider_keys` 仅保留 `updated_at`；UTC |
 | `updated_at` | 可变表才有；append-only 表没有 |
 | `created_by` / `updated_by` | 管理端写入或需要追溯的表才有；存 `users.id` |
 | `deleted_at` / `deleted_by` | 可软删表才有；`NULL` 表示未删 |
-| `enabled` | 只用于账号/邀请码/配置的启停，不等于删除 |
-| `status` | 内容生命周期；回收站 = `RECYCLED` + `deleted_at` 非空 |
+| `enabled` | 只用于账号/邀请码的启停，不等于删除 |
+| `status` | 状态枚举字段；内容回收站 = `RECYCLED` + `deleted_at` 非空 |
 
 ### 4.3 只增不改
 
-以下表禁止应用层 UPDATE/DELETE，迁移中加 `BEFORE UPDATE` / `BEFORE DELETE` 触发器（`SIGNAL SQLSTATE '45000'`）：
+以下表只允许 INSERT，应用层禁止 UPDATE/DELETE；其中带触发器的表在迁移中加 `BEFORE UPDATE` / `BEFORE DELETE` 触发器（`SIGNAL SQLSTATE '45000'`）：
 
-- `sentence_versions`
-- `attempts`
-- `attempt_gradings`
-- `review_logs`
-- `admin_audit_log`（UPDATE 禁止；保留期通过月分区 DROP 清理，不按行 DELETE）
+- `sentence_versions`（触发器禁止 UPDATE/DELETE）
+- `attempts`（触发器禁止 UPDATE/DELETE）
+- `attempt_gradings`（触发器禁止 UPDATE/DELETE）
+- `review_logs`（触发器禁止 UPDATE/DELETE）
+- `admin_audit_log`（仅 INSERT；保留期通过月分区 DROP 清理，不按行 DELETE/UPDATE）
 - `error_log`（同上）
+- `llm_usage`（append-only 用量账本，仅 INSERT）
 
-`reviews`、`appeals`、`import_batches`、`import_batch_rows`、`users`、`sentences`、`sentence_banks`、`prompt_versions`（label 流转；行内容 name/version/content 不改写）、`llm_provider_keys`（027B 密钥投影：录入即 upsert 覆盖密文、目录删除即删行，变更经管理端 `@OperationLog` 审计留痕）是可变投影/状态表，允许受控 UPDATE/DELETE；其余变更必须写 `admin_audit_log` 或 `review_logs`。
+`reviews`、`appeals`、`import_batches`、`import_batch_rows`、`users`、`sentences`、`sentence_banks`、`fsrs_parameter_versions`（仅 status 流转）、`prompt_versions`（label 流转；行内容 name/version/content 不改写）、`llm_provider_keys`（密钥投影：录入即加密 upsert 覆盖密文、目录删除即删行，变更经管理端 `@OperationLog` 审计留痕）是可变投影/状态表，允许受控 UPDATE/DELETE；其余变更必须写 `admin_audit_log` 或 `review_logs`。
 
 ### 4.4 时区与日界
 
@@ -182,11 +180,11 @@ erDiagram
 - `users.timezone` 存 IANA 时区（如 `Asia/Shanghai`）。
 - “今天到期/今日已练”按 `LocalDate.now(ZoneId.of(users.timezone))` 计算本地日界，再转成 UTC 区间查询。
 - `reviews.due_at` 用 `DATETIME(6)` UTC，不用 `DATE`。原因：跨时区/夏令时下 DATE 无法表达“下一次到期瞬间”，且 PRD 的“今日”是用户本地概念。
-- `user_daily_stats.stat_date` 是唯一使用 `DATE` 的业务列，表示用户本地日期；同时快照 `timezone`。
+- 候选表 `user_daily_stats.stat_date` 是唯一拟使用 `DATE` 的业务列，表示用户本地日期并快照 `timezone`；当前 schema 不含该表。
 
 ### 4.5 逻辑外键约定
 
-> **V10 起物理外键全部移除**（`V10__drop_fks_index_tuning.sql`）：下表是**逻辑外键清单**——关系由应用层在写路径校验存在性与归属，普通索引支撑查询；唯一约束（uk_*）、CHECK 约束、触发器、分区全部保留，幂等与去重语义由唯一索引兜底。删 FK 的动机见 `V10__drop_fks_index_tuning.sql` 的注释；旧评审记录已随历史资料清理。InnoDB 删 FK 后原支撑索引保留为普通索引，查询计划不受影响。
+> **V10 起物理外键全部移除**（`V10__drop_fks_index_tuning.sql`）：下表是**逻辑外键清单**——关系由应用层在写路径校验存在性与归属，普通索引支撑查询；唯一约束（uk_*）、CHECK 约束、触发器、分区全部保留，幂等与去重语义由唯一索引兜底。InnoDB 删 FK 后原支撑索引保留为普通索引，查询计划不受影响。
 
 | 子表.列 | 父表.列 | 原约束 | 说明 |
 |---|---|---|---|
@@ -216,10 +214,18 @@ erDiagram
 | `review_logs.sentence_id` | `sentences.id` | RESTRICT | 题目；同 attempt.sentence_id |
 | `review_logs.attempt_id` | `attempts.id` | RESTRICT | 触发提交；构造性保证 |
 | `review_logs.weights_version_id` | `fsrs_parameter_versions.id` | RESTRICT | 参数版本；`findActiveGlobalId` 存在性校验 |
-| `fsrs_parameter_versions.user_id` | `users.id` | RESTRICT | 仅 USER owner；当前仅 V9 种子 GLOBAL 行，无运行时写入口 |
+| `fsrs_parameter_versions.user_id` | `users.id` | RESTRICT | 仅 USER owner；当前只有 GLOBAL 行（原型种子与优化器候选），无 USER 行写入口 |
 | `admin_audit_log.actor_id` | `users.id` | （无物理外键，分区表） | 保留 `actor_name` 快照 |
 | `error_log.user_id` | `users.id` | （无物理外键，分区表） | 保留 `operator` 快照 |
-| `user_daily_stats.user_id` | `users.id` | RESTRICT | 聚合表（M3 预留，未建） |
+| `user_2fa_recovery_codes.user_id` | `users.id` | （无物理外键） | 逻辑引用；应用层同事务清理 |
+| `reviews.last_attempt_id` | `attempts.id` | （无物理外键） | 最近触发排程的提交；应用层写入 |
+| `reviews.last_weights_version_id` | `fsrs_parameter_versions.id` | （无物理外键） | 最近使用的权重版本；应用层写入 |
+| `attempt_gradings.prompt_version_id` | `prompt_versions.id` | （无物理外键） | 产生判分行的 Prompt 版本；缺行时 NULL 降级 |
+| `appeals.prompt_version_id` | `prompt_versions.id` | （无物理外键） | 产生初裁的 Prompt 版本 |
+| `llm_usage.user_id` | `users.id` | （无物理外键，V11） | 逻辑引用；系统级调用为 NULL |
+| `llm_usage.sentence_id` | `sentences.id` | （无物理外键，V11） | 逻辑引用；与题目无关的调用为 NULL |
+| `llm_provider_keys.provider_id` | `app_settings.value`（`llm.providers` 条目 id） | （无物理外键，V14） | 逻辑引用 provider 目录条目；目录删除同事务删行 |
+| `spring_session_ATTRIBUTES.SESSION_PRIMARY_ID` | `spring_session.PRIMARY_ID` | （V10 移除外键） | 孤儿属性由 `PartitionMaintenanceJob` 清理 |
 
 **禁止**：硬删任何父表行制造孤儿引用；答题链路（`attempts`/`attempt_gradings`/`review_logs`/`reviews`）永远不允许 `ON DELETE CASCADE` 语义（含应用层联删）。
 
@@ -236,7 +242,7 @@ erDiagram
 | `id` | BIGINT | 否 | AUTO | 主键 |
 | `email` | VARCHAR(255) | 是 | NULL | 登录/通知；唯一；删号 30 天后匿名化 |
 | `username` | VARCHAR(64) | 否 | — | 唯一登录名/展示名 |
-| `password_hash` | VARCHAR(255) | 否 | — | BCrypt 现在；Argon2id 预留长度 |
+| `password_hash` | VARCHAR(255) | 否 | — | BCrypt 现在；兼容 Argon2id 长度 |
 | `role` | VARCHAR(16) | 否 | `USER` | `USER` / `ADMIN` |
 | `enabled` | BOOLEAN | 否 | `TRUE` | 账号启停；停用立即吊销 refresh 会话 |
 | `password_changed` | BOOLEAN | 否 | `FALSE` | 首次登录是否已改密 |
@@ -247,15 +253,15 @@ erDiagram
 | `desired_retention` | DECIMAL(4,3) | 否 | `0.900` | FSRS 期望保留率，0.800–0.970 |
 | `theme` | VARCHAR(8) | 否 | `paper` | `paper` / `night`；前端也可本地覆盖 |
 | `notifications_enabled` | BOOLEAN | 否 | `FALSE` | 通知默认关闭 |
-| `totp_secret_cipher` | VARCHAR(512) | 是 | NULL | TOTP 密钥密文（032）：SecretCipher AES-256-GCM（主密钥 `YILIAN_SECRET_MASTER_KEY`），列上无明文；未 setup 为 NULL |
-| `totp_enabled` | BOOLEAN | 否 | `FALSE` | 登录第二步开关（032）：activate 后 TRUE，disable/reset-2fa 清回 FALSE |
-| `totp_enrolled_at` | DATETIME(6) | 是 | NULL | 2FA 启用时刻（032）；未启用 NULL |
+| `totp_secret_cipher` | VARCHAR(512) | 是 | NULL | TOTP 密钥密文：SecretCipher AES-256-GCM（主密钥 `YILIAN_SECRET_MASTER_KEY`），列上无明文；未 setup 为 NULL |
+| `totp_enabled` | BOOLEAN | 否 | `FALSE` | 登录第二步开关：activate 后 TRUE，disable/reset-2fa 清回 FALSE |
+| `totp_enrolled_at` | DATETIME(6) | 是 | NULL | 2FA 启用时刻（UTC）；未启用 NULL |
 | `last_login_at` | DATETIME(6) | 是 | NULL | 最近登录成功 |
 | `disabled_reason` | VARCHAR(255) | 是 | NULL | 停用原因，管理员必填 |
 | `disabled_at` | DATETIME(6) | 是 | NULL | 停用时间 |
 | `deleted_at` | DATETIME(6) | 是 | NULL | 软删；30 天后匿名化 |
-| `deleted_by` | BIGINT | 是 | NULL | 操作者（管理员删=管理员 id；036 自助删=本人 id） |
-| `anonymized_at` | DATETIME(6) | 是 | NULL | 匿名化完成时刻（036，V17）：冷静期到期由日调度落值，NULL=未匿名化；落值即不可逆终态 |
+| `deleted_by` | BIGINT | 是 | NULL | 操作者（管理员删除=管理员 id；自助删除=本人 id） |
+| `anonymized_at` | DATETIME(6) | 是 | NULL | 匿名化完成时刻（UTC，V17）：冷静期到期由日调度落值，NULL=未匿名化；落值即不可逆终态 |
 | `created_at` | DATETIME(6) | 否 | — | UTC |
 | `updated_at` | DATETIME(6) | 否 | — | UTC |
 
@@ -269,14 +275,14 @@ erDiagram
 
 软删：`deleted_at` / `deleted_by`。`enabled=FALSE` 是停用，不是删除。
 
-匿名化口径（036）：删号当下只软删（018 管理员删与 036 自助删同口径）+ 吊销全部会话 + 清 TOTP 注册
+匿名化口径：删号当下只软删（管理员删除与自助删除同口径）+ 吊销全部会话 + 清 TOTP 注册
 （凭据投影不留给已删账号）；**30 天冷静期内数据原样保留**，到期由日调度 `AccountAnonymizationJob`
-（§11 Job 登记）逐用户执行不可逆匿名化——`username`→`deleted_user_<id>`（占位保留外键语义引用完整性，
+（§11）逐用户执行不可逆匿名化——`username`→`deleted_user_<id>`（占位保留引用完整性，
 `attempts.user_id` 指向的 id 不变）、`email`→NULL、`password_hash`→无效常量（非 BCrypt 格式，
 不可登录不可还原）、个人化设置（timezone/daily_goal/rating_standard/desired_retention/theme/
 notifications_enabled）回注册默认、TOTP 三列清+恢复码行删、按软删时的用户名吊销会话，
 最后落 `anonymized_at`。学习记录（attempts/attempt_gradings/appeals/review_logs）append-only
-一律不动（D-011 语义不冲突：匿名化≠清理）。无自助撤销（删号后登录不可达）。
+一律不动（匿名化≠清理）。无自助撤销（删号后登录不可达）。
 
 ### 5.2 `invite_codes`
 
@@ -340,13 +346,13 @@ notifications_enabled）回注册默认、TOTP 三列清+恢复码行删、按�
 |---|---|---|---|---|
 | `id` | CHAR(26) | 否 | — | ULID，全局唯一 |
 | `bank_id` | BIGINT | 否 | — | 所属题库 |
-| `external_key` | VARCHAR(64) | 是 | NULL | 导入源 id（如 `s_0001`）；同题库**活跃行**唯一（V11） |
+| `external_key` | VARCHAR(64) | 是 | NULL | 导入源 id（如 `s_0001`）；同题库**活跃行**唯一 |
 | `status` | VARCHAR(16) | 否 | `DRAFT` | 同题库生命周期 |
 | `current_version_id` | BIGINT | 是 | NULL | 指向 `sentence_versions.id`；插入时先空，同事务回填 |
 | `version` | BIGINT | 否 | `0` | 银行级修订号（用于增量 `sinceVersion`） |
-| `fingerprint` | CHAR(64) | 否 | — | 归一化 `zh|ref|chunks` 的 SHA-256 |
+| `fingerprint` | CHAR(64) | 否 | — | 归一化 `zh / ref / chunks` 的 SHA-256 |
 | `active_fingerprint` | CHAR(64) | 是 | 生成列 | `IF(deleted_at IS NULL, fingerprint, NULL)`；用于未删重复硬拦 |
-| `active_external_key` | VARCHAR(64) | 是 | 生成列 | `IF(deleted_at IS NULL, external_key, NULL)`（V11）；未删重复硬拦与重导放行 |
+| `active_external_key` | VARCHAR(64) | 是 | 生成列 | `IF(deleted_at IS NULL, external_key, NULL)`：未删重复硬拦与重导放行 |
 | `created_by` | BIGINT | 是 | NULL | 创建者 |
 | `updated_by` | BIGINT | 是 | NULL | 最近修改者 |
 | `created_at` | DATETIME(6) | 否 | — | UTC |
@@ -357,12 +363,11 @@ notifications_enabled）回注册默认、TOTP 三列清+恢复码行删、按�
 索引/约束：
 
 - 主键 `(id)`
-- 唯一 `uk_sentence_active_external (bank_id, active_external_key)`（V11 起替代全行唯一的
-  `uk_sentence_bank_external`：回收行 `active_external_key` 为 NULL 不参与唯一性，
-  批次回滚后同文件重导放行；活跃行互斥由本键 + 导入事务 `lockById` 锁承接，并发导入兜底不变）
+- 唯一 `uk_sentence_active_external (bank_id, active_external_key)`：回收行 `active_external_key` 为 NULL 不参与唯一性，
+  批次回滚后同文件重导放行；活跃行互斥由本键 + 导入事务 `lockById` 锁承接，并发导入兜底不变
 - 唯一 `uk_sentence_bank_active_fingerprint (bank_id, active_fingerprint)`
 - 普通 `idx_sentence_bank_version (bank_id, version)`（增量拉取）
-- `version` 在导入提交/回滚中「每题递增」：同批次每行获得独立银行修订号（P1-1），增量分页不丢行。
+- `version` 在导入提交/回滚中「每题递增」：同批次每行获得独立银行修订号，增量分页不丢行。
 - 普通 `idx_sentence_bank_status (bank_id, status, deleted_at)`
 - 普通 `idx_sentence_current_version (current_version_id)`
 
@@ -397,7 +402,7 @@ notifications_enabled）回注册默认、TOTP 三列清+恢复码行删、按�
 - 唯一 `uk_sentence_version (sentence_id, version_no)`
 - 普通 `idx_sentence_version_bank (bank_id, created_at)`
 - 普通 `idx_sentence_version_hash (content_hash)`
-- 逻辑外键 `fk_sentence_version_sentence (sentence_id) -> sentences(id)`；`fk_sentence_version_batch (import_batch_id) -> import_batches(id)`（V10 起由应用层校验 + 普通索引支撑，见 §4.5）
+- 逻辑外键 `fk_sentence_version_sentence (sentence_id) -> sentences(id)`；`fk_sentence_version_batch (import_batch_id) -> import_batches(id)`（应用层校验 + 普通索引支撑，见 §4.5）
 
 不可变：无 `updated_at`/`deleted_at`；触发器禁止 UPDATE/DELETE。修改题目 = 新增 `version_no` + 更新 `sentences.current_version_id`。
 
@@ -485,9 +490,9 @@ notifications_enabled）回注册默认、TOTP 三列清+恢复码行删、按�
 
 - 主键 `(id)`
 - 普通 `idx_attempt_user_created (user_id, created_at)`
-- 普通 `idx_attempt_user_sentence (user_id, sentence_id, created_at, mode)`（V10 重排：mode 移到末位，恢复「最新一次提交」的索引序）
+- 普通 `idx_attempt_user_sentence (user_id, sentence_id, created_at, mode)`（支持「最新一次提交」索引序）
 - 普通 `idx_attempt_version (sentence_version_id)`
-- 逻辑外键 `retry_of_id -> attempts(id)`（V10 起由 `validateRetryChain` 应用层校验 + 本索引支撑，见 §4.5）
+- 逻辑外键 `retry_of_id -> attempts(id)`（`validateRetryChain` 应用层校验，见 §4.5）
 
 幂等：`id` 是唯一约束。重复提交时：
 
@@ -510,8 +515,8 @@ notifications_enabled）回注册默认、TOTP 三列清+恢复码行删、按�
 | `result` | JSON | 否 | — | 批注明细，见 §6.5 |
 | `normalizer_version` | VARCHAR(16) | 否 | — | 归一化算法版本 |
 | `rubric_version` | VARCHAR(16) | 是 | NULL | 评分标准版本 |
-| `prompt_version_id` | BIGINT | 是 | NULL | M3 Prompt 版本 |
-| `model_snapshot` | VARCHAR(128) | 是 | NULL | 产生本行判分的模型快照（`providerId:model`）；本地判分为 NULL，模型复核行（024 起）必填 |
+| `prompt_version_id` | BIGINT | 是 | NULL | 产生本行判分的 `prompt_versions.id`；本地判分为 NULL |
+| `model_snapshot` | VARCHAR(128) | 是 | NULL | 产生本行判分的模型快照（`providerId:model`）；本地判分为 NULL，模型复核行必填 |
 | `latency_ms` | INT | 是 | NULL | 模型调用耗时毫秒（整体墙钟，含重试）；本地判分为 NULL |
 | `created_at` | DATETIME(6) | 否 | — | UTC |
 
@@ -522,7 +527,7 @@ notifications_enabled）回注册默认、TOTP 三列清+恢复码行删、按�
 - 普通 `idx_grading_created (created_at)`
 - 普通 `idx_grading_grader (grader)`
 
-只增不改；改判 = 新 sequence，不覆盖旧分。模型复核（024，API §6.13）按 `sequence=首判+1` 追加 `grader=MODEL` 行：`model_snapshot`/`latency_ms`（V8 预留列）落值、`normalizer_version`/`rubric_version` 沿用首判行、`prompt_version_id` 暂不落（025 注册表）；复核不改排程与错题——错题池与 `wrongCount` 消费按首判行（`sequence=1`）口径。025 起 MODEL 行的 `prompt_version_id` 落 PromptRegistry 的 review 版本 id（`prompt_versions` V13 注册表；注册表缺行时 NULL 降级），本地判分行为 NULL。
+只增不改；改判 = 新 sequence，不覆盖旧分。模型复核（API.md §6.13）按 `sequence=首判+1` 追加 `grader=MODEL` 行：`model_snapshot`/`latency_ms` 落值、`normalizer_version`/`rubric_version` 沿用首判行、`prompt_version_id` 落 PromptRegistry 的 review 版本 id（`prompt_versions` 注册表缺行时 NULL 降级）；本地判分行为 NULL。复核不改排程与错题——错题池与 `wrongCount` 消费按首判行（`sequence=1`）口径。
 
 ### 5.10 `appeals`
 
@@ -538,12 +543,12 @@ notifications_enabled）回注册默认、TOTP 三列清+恢复码行删、按�
 | `status` | VARCHAR(16) | 否 | `PENDING` | `PENDING`/`ACCEPTED`/`REJECTED`/`WITHDRAWN` |
 | `proposed_answer` | VARCHAR(255) | 是 | NULL | 用户认为可接受的答案 |
 | `reason` | VARCHAR(500) | 是 | NULL | 理由 |
-| `decision` | JSON | 是 | NULL | LLM/人工裁决原文（M3） |
+| `decision` | JSON | 是 | NULL | LLM 初裁 JSON 原文（`{"verdict":"SUPPORT / OPPOSE / UNCERTAIN","reason":...}`）；人工终审保留不覆盖 |
 | `decision_reason` | VARCHAR(500) | 是 | NULL | 可展示理由 |
 | `decided_by` | VARCHAR(16) | 是 | NULL | `USER`/`LLM`/`ADMIN` |
-| `decided_at` | DATETIME(6) | 是 | NULL | 裁决时间 |
-| `model_snapshot` | VARCHAR(128) | 是 | NULL | M3 |
-| `prompt_version_id` | BIGINT | 是 | NULL | M3 |
+| `decided_at` | DATETIME(6) | 是 | NULL | 决定时间（初裁或终审落值） |
+| `model_snapshot` | VARCHAR(128) | 是 | NULL | 产生初裁的模型快照（`providerId:model`）；无 AI 意见时为 NULL |
+| `prompt_version_id` | BIGINT | 是 | NULL | 产生初裁的 `prompt_versions.id`；无 AI 意见时为 NULL |
 | `created_at` | DATETIME(6) | 否 | — | UTC |
 | `updated_at` | DATETIME(6) | 否 | — | UTC |
 
@@ -554,12 +559,12 @@ notifications_enabled）回注册默认、TOTP 三列清+恢复码行删、按�
 - 普通 `idx_appeal_overlay (sentence_id, status, chunk_index)`
 - 普通 `idx_appeal_user_status (user_id, status)`
 
-`DISPUTE` 由用户即时生效（`status='ACCEPTED'`），只影响错题/统计的批注排除，不改题目内容。`APPEAL` 的裁决两级流转（025 落地）：
+`DISPUTE` 由用户即时生效（`status='ACCEPTED'`），只影响错题/统计的批注排除，不改题目内容。`APPEAL` 的两级流转：
 
 - **LLM 初裁（提交时同步）**：落 `decision`（JSON 原文 `{"verdict":"SUPPORT|OPPOSE|UNCERTAIN","reason":...}`）、`decision_reason`（AI 理由）、`decided_by='LLM'`、`decided_at`、`model_snapshot`、`prompt_version_id`；**`status` 保持 `PENDING`**。失败/超时/非法输出（重试 1 次）与限流（独立 scene `appeal-adjudication`，5 次/分钟/账号）→ `decision` 落 `{"verdict":"UNAVAILABLE"}` + 占位理由，`decided_by`/`decided_at`/快照/版本保持 NULL（「无 AI 意见」读端按 `decided_by` 判定），不阻塞申诉提交。
-- **人工终审（管理端 §8.16）**：仅 `PENDING` 可裁决，落 `status`（`ACCEPTED`/`REJECTED`）+ `decision_reason`（终审理由，覆盖语义）+ `decided_by='ADMIN'` + `decided_at`；初裁 `decision` JSON 保留不覆盖。status 流转仅 `PENDING→(ACCEPTED|REJECTED)`，无 `WITHDRAWN` 入口（登记 backlog）。
+- **人工终审（管理端 API.md §8.16）**：仅 `PENDING` 可终审，落 `status`（`ACCEPTED`/`REJECTED`）+ `decision_reason`（终审理由，覆盖语义）+ `decided_by='ADMIN'` + `decided_at`；初裁 `decision` JSON 保留不覆盖。status 流转仅 `PENDING→(ACCEPTED|REJECTED)`，当前无 `WITHDRAWN` 入口。
 
-通过后作为 overlay 参与判分：本句（`sentence_id`）后续服务端判分把 `chunk_index` 槽的 `proposed_answer` 追加为额外可接受答案（与 `chunks[].answers[]` 同 norm-1 归一化口径），**不物理追加 `sentence_versions.chunks[].answers`**（D-015）；`PENDING`/`REJECTED` 不参与；`DISPUTE` 的 ACCEPTED 是排除语义，不进判分 overlay。裁决列的 UPDATE 只允许定向更新裁决列（判分/提交数据 append-only 纪律不变）。
+通过后作为 overlay 参与判分：本句（`sentence_id`）后续服务端判分把 `chunk_index` 槽的 `proposed_answer` 追加为额外可接受答案（与 `chunks[].answers[]` 同 norm-1 归一化口径），**不物理追加 `sentence_versions.chunks[].answers`**；`PENDING`/`REJECTED` 不参与；`DISPUTE` 的 ACCEPTED 是排除语义，不进判分 overlay。决定列的 UPDATE 只允许定向更新决定列（判分/提交数据 append-only 纪律不变）。
 
 ### 5.11 `reviews`（FSRS 当前投影）
 
@@ -568,7 +573,7 @@ notifications_enabled）回注册默认、TOTP 三列清+恢复码行删、按�
 | `id` | BIGINT | 否 | AUTO | 主键 |
 | `user_id` | BIGINT | 否 | — | 用户 |
 | `sentence_id` | CHAR(26) | 否 | — | 题目身份（跨版本） |
-| `mode` | VARCHAR(16) | 否 | — | `CLOZE`/`FREE`；**最近一次练习的模式**（Q1 决策：一句一卡，换模式练习会改写本列，不是独立排程维度） |
+| `mode` | VARCHAR(16) | 否 | — | `CLOZE`/`FREE`；**最近一次练习的模式**（一句一卡，换模式练习会改写本列，不是独立排程维度） |
 | `state` | VARCHAR(16) | 否 | `NEW` | UI 三档：`NEW`/`LEARNING`/`MASTERED` |
 | `fsrs_state` | VARCHAR(16) | 否 | `NEW` | `NEW`/`LEARNING`/`REVIEW`/`RELEARNING` |
 | `due_at` | DATETIME(6) | 否 | — | UTC 下次到期 |
@@ -588,17 +593,17 @@ notifications_enabled）回注册默认、TOTP 三列清+恢复码行删、按�
 索引/约束：
 
 - 主键 `(id)`
-- 唯一 `uk_review_card (user_id, sentence_id)`（Q1 决策：**一句一卡**——原三键 `(user_id, sentence_id, mode)` 会让同句出现两行复习卡/错题行，与本地引擎「每句单卡」语义冲突；V9 迁移已改键，`mode` 保留为「最近练习模式」列）
-- 普通 `idx_review_state_due (user_id, state, due_at)`（V10 起 due 队列唯一支撑索引；原 `idx_review_due (user_id, due_at)` 零查询使用且劫持计划，已删除）
+- 唯一 `uk_review_card (user_id, sentence_id)`：**一句一卡**；`mode` 保留为「最近练习模式」列，切换模式不产生新卡
+- 普通 `idx_review_state_due (user_id, state, due_at)`：due 队列唯一支撑索引
 
-UI 三档映射（确定性投影）：
+UI 三档与 FSRS 状态的当前写入关系：
 
-- `reps = 0` → `NEW`
-- `fsrs_state in (LEARNING, RELEARNING)` → `LEARNING`
-- `fsrs_state = REVIEW AND scheduled_days >= 14` → `MASTERED`
-- 其余 `REVIEW` → `LEARNING`
+- 未入队/已重置：`state=NEW`、`fsrs_state=NEW`
+- 学习中：`state=LEARNING`、`fsrs_state=LEARNING`
+- 归档：`state=MASTERED`、`fsrs_state=REVIEW`；学习分支间隔达到 `min(7, scheduled_days + 2) >= 5` 时归档
+- `RELEARNING` 为枚举保留值，当前排程不写该状态
 
-`MASTERED` 是展示标签，不是 FSRS 内部状态；答错后回到 `LEARNING/RELEARNING`，不复用“已掌握”掩盖遗忘。
+`MASTERED` 是展示标签，不是 FSRS 内部状态；答错后回到 `LEARNING`，不复用“已掌握”掩盖遗忘。
 
 ### 5.12 `review_logs`
 
@@ -609,7 +614,7 @@ UI 三档映射（确定性投影）：
 | `user_id` | BIGINT | 否 | — | 用户 |
 | `sentence_id` | CHAR(26) | 否 | — | 题目 |
 | `mode` | VARCHAR(16) | 否 | — | 模式 |
-| `attempt_id` | CHAR(36) | 是 | NULL | 触发本次排程的提交；RETRY 不写 |
+| `attempt_id` | CHAR(36) | 是 | NULL | 触发该次排程的提交；RETRY 不写 |
 | `rating` | SMALLINT | 否 | — | 1=AGAIN / 2=HARD / 3=GOOD / 4=EASY |
 | `state_before` | VARCHAR(16) | 否 | — | FSRS state |
 | `state_after` | VARCHAR(16) | 否 | — | FSRS state |
@@ -619,11 +624,11 @@ UI 三档映射（确定性投影）：
 | `stability_after` | DOUBLE | 否 | — | 新 S |
 | `difficulty_before` | DOUBLE | 是 | NULL | 原 D |
 | `difficulty_after` | DOUBLE | 否 | — | 新 D |
-| `elapsed_days` | INT | 否 | — | 本次间隔 |
+| `elapsed_days` | INT | 否 | — | 该次间隔 |
 | `scheduled_days` | INT | 否 | — | 新间隔 |
 | `review_at` | DATETIME(6) | 否 | — | 复习时间 UTC |
 | `duration_ms` | INT | 是 | NULL | 作答耗时 |
-| `weights_version_id` | BIGINT | 否 | — | 本次使用的参数版本 |
+| `weights_version_id` | BIGINT | 否 | — | 该次使用的参数版本 |
 | `created_at` | DATETIME(6) | 否 | — | UTC |
 
 索引/约束：
@@ -634,7 +639,7 @@ UI 三档映射（确定性投影）：
 - 普通 `idx_review_log_review (review_id, review_at)`
 - 普通 `idx_review_log_sentence (sentence_id, mode)`
 
-只增不改；保留期不短于 FSRS 参数优化所需（V1 不清理，见 §11）。
+只增不改；保留期不短于 FSRS 参数优化所需（当前不清理，见 §11）。
 
 ### 5.13 `fsrs_parameter_versions`
 
@@ -644,7 +649,7 @@ UI 三档映射（确定性投影）：
 | `owner_type` | VARCHAR(8) | 否 | — | `GLOBAL` / `USER` |
 | `user_id` | BIGINT | 是 | NULL | `USER` 时必填 |
 | `algorithm` | VARCHAR(16) | 否 | `FSRS-6` | 算法版本 |
-| `weights` | JSON | 否 | — | 21 个 double，见 §6.8 |
+| `weights` | JSON | 否 | — | 权重 JSON，双形态见 §6.8（V9 原型种子 18 维对象 / 优化器 21 维数组） |
 | `sample_count` | INT | 否 | `0` | 优化样本数 |
 | `status` | VARCHAR(16) | 否 | `CANDIDATE` | `CANDIDATE`/`ACTIVE`/`RETIRED` |
 | `metrics` | JSON | 是 | NULL | 优化指标，见 §6.9 |
@@ -664,9 +669,8 @@ UI 三档映射（确定性投影）：
 
 - 每个 owner 最多一个 `ACTIVE`；新版本先 `CANDIDATE`，管理员启用后旧的置 `RETIRED`。
 - `weights` 不可变；改参数 = 新行。
-- 全局默认权重由启动引导幂等写入（无则插入），不走 Flyway 数据文件。
-- 口径澄清（2026-11-03，014/M2.1）：当前仓库以 V9 Flyway 种子行充当这一行（GLOBAL 原型占位权重，迁移随 V9 一次性落库）——「启动引导写入」的最终形态以优化器/种子链路落地时为准，两者幂等语义一致：有 ACTIVE 则不覆盖。
-- 完整 FSRS 优化器写入 `CANDIDATE`；没有真实复习数据前不产生候选，不伪造优化结果。M2.1 已落地：优化器读指定用户 `review_logs`，BCE 损失全批 Adam（确定性、无随机种子），产出 21 维候选（§8.5）；样本 <50 拒绝。
+- 全局默认权重由 V9 Flyway 种子行提供（GLOBAL 原型占位权重，一次性落库）；已有 ACTIVE 时不覆盖，启动引导保证存在默认行。
+- 优化器写入 `CANDIDATE`；没有真实复习数据前不产生候选，不伪造优化结果。优化器读指定用户 `review_logs`，BCE 损失全批 Adam（确定性、无随机种子），产出 21 维候选（§8.5）；样本 <50 拒绝。
 
 ### 5.14 `admin_audit_log`
 
@@ -722,7 +726,7 @@ UI 三档映射（确定性投影）：
 
 - 主键 `(id, created_at)`
 - 普通 `idx_error_log_created_at (created_at)`
-- 普通 `idx_error_module_created (module, created_at)`（V10 起模块+时间检索唯一支撑索引；原单列 `idx_error_log_module` 为其最左前缀冗余且致 filesort，已删除）
+- 普通 `idx_error_module_created (module, created_at)`：模块+时间检索支撑索引
 - 普通 `idx_error_log_trace_id (trace_id)`
 - 普通 `idx_error_user (user_id, created_at)`
 
@@ -739,9 +743,11 @@ UI 三档映射（确定性投影）：
 | `updated_by` | BIGINT | 是 | NULL | 管理员 |
 | `updated_at` | DATETIME(6) | 否 | — | UTC |
 
-索引：主键 `(key)`。不放密钥；LLM API Key 只在 `llm_providers.api_key_cipher`（M3）。
+索引：主键 `(key)`。不放密钥；LLM API Key 只在 `llm_provider_keys.secret_cipher`。
 
-### 5.17 `user_daily_stats`（M3 预留，不建）
+### 5.17 `user_daily_stats`（未建表候选）
+
+当前 schema 不含本表；统计直接查询 `attempts`。以下为若引入日聚合时的候选形状（无迁移/实体，仅供评估）。
 
 | 字段 | 类型 | 可空 | 默认 | 说明 |
 |---|---|---|---|---|
@@ -759,61 +765,58 @@ UI 三档映射（确定性投影）：
 | `created_at` | DATETIME(6) | 否 | — | UTC |
 | `updated_at` | DATETIME(6) | 否 | — | UTC |
 
-主键 `(user_id, stat_date)`；索引 `(stat_date)`。M3 统计页使用；M2 统计先查 `attempts`。
+候选主键 `(user_id, stat_date)`；索引 `(stat_date)`。
 
 ### 5.18 AI 域表
 
-#### `llm_usage`（V11 已建；V16 补估算成本列）
+#### `llm_usage`
 
 append-only 用量账本：每次 LLM 调用的**终态**写一行，只记元数据——问题与回答内容一律不落
-（AGENTS §3.6 口径）。无物理外键（V10 决策）：`user_id`/`sentence_id` 为逻辑引用，仅建查询索引。
-由答疑链路（`TutorServiceImpl`）落库：结构化日志 + 落库双写，落库失败只记告警不阻塞主链路。
-内部表，不暴露端点（API.md §8.15 内部表注；管理端用量视图为只读聚合端点，API.md §8.17，033）。
+（AGENTS §3.6 口径）。无物理外键：`user_id`/`sentence_id` 为逻辑引用，仅建查询索引。
+由答疑、模型复核与申诉初裁链路落库：结构化日志 + 落库双写，落库失败只记告警不阻塞主链路。
+内部表，不暴露写端点；管理端用量视图为只读聚合端点（API.md §8.17）。
 
-| 字段 | 类型 | 可空 | 说明 |
-|---|---|---|---|
-| `id` | BIGINT PK | 否 | 自增 |
-| `user_id` | BIGINT | 是 | 逻辑引用 `app_user.id`；系统级调用为 NULL |
-| `sentence_id` | CHAR(26) | 是 | 逻辑引用 `sentences.id`（ULID）；与题目无关的调用为 NULL |
-| `scene` | VARCHAR(32) | 否 | 调用场景（`tutor-ask` 答疑 / `review` 模型复核，与结构化日志 scene 同源） |
-| `protocol` | VARCHAR(32) | 是 | 当次生效协议快照（`anthropic-messages`/`openai-chat`/`openai-responses`） |
-| `model` | VARCHAR(128) | 是 | 当次生效模型名快照（模型可能下线，快照使历史行自解释） |
-| `prompt_tokens` | INT | 是 | 提示词 token；失败未取得为 NULL |
-| `completion_tokens` | INT | 是 | 回复 token；失败未取得为 NULL |
-| `duration_ms` | BIGINT | 是 | 调用耗时（毫秒）；失败路径同样记录 |
-| `ok` | BOOLEAN | 否 | 是否成功（拿到非空回复）；失败/空回复为 false |
-| `estimated_cost_micro_cny` | BIGINT | 是 | 估算成本（微元，1 CNY=1e6 微元，ROUND_HALF_UP；V16，033）：按当次模型定价（`app_settings` 键 `llm.budget`）推算，输入/输出分开计价后整体一次取整；**无定价为 NULL=不计入预算**（fail-open，护栏只对已定价模型生效，管理端补价后自下次调用生效，历史行不回填——append-only） |
-| `created_at` | DATETIME(6) | 否 | UTC，默认 CURRENT_TIMESTAMP(6) |
+| 字段 | 类型 | 可空 | 默认 | 说明 |
+|---|---|---|---|---|
+| `id` | BIGINT | 否 | AUTO | 主键 |
+| `user_id` | BIGINT | 是 | NULL | 逻辑引用 `users.id`；系统级调用为 NULL |
+| `sentence_id` | CHAR(26) | 是 | NULL | 逻辑引用 `sentences.id`（ULID）；与题目无关的调用为 NULL |
+| `scene` | VARCHAR(32) | 否 | — | 调用场景（`tutor-ask` 答疑 / `review` 模型复核 / `appeal` 申诉初裁，与结构化日志 scene 同源） |
+| `protocol` | VARCHAR(32) | 是 | NULL | 当次生效协议快照（`anthropic-messages`/`openai-chat`/`openai-responses`） |
+| `model` | VARCHAR(128) | 是 | NULL | 当次生效模型名快照（模型可能下线，快照使历史行自解释） |
+| `prompt_tokens` | INT | 是 | NULL | 提示词 token；失败未取得为 NULL |
+| `completion_tokens` | INT | 是 | NULL | 回复 token；失败未取得为 NULL |
+| `duration_ms` | BIGINT | 是 | NULL | 调用耗时（毫秒）；失败路径同样记录 |
+| `ok` | BOOLEAN | 否 | — | 是否成功（拿到非空回复）；失败/空回复为 false |
+| `estimated_cost_micro_cny` | BIGINT | 是 | NULL | 估算成本（微元，1 CNY=1e6 微元，ROUND_HALF_UP）：按当次模型定价（`app_settings` 键 `llm.budget`）推算，输入/输出分开计价后整体一次取整；**无定价为 NULL=不计入预算**（fail-open，护栏只对已定价模型生效，管理端补价后自下次调用生效，历史行不回填——append-only） |
+| `created_at` | DATETIME(6) | 否 | CURRENT_TIMESTAMP(6) | UTC |
 
-索引：`(user_id, created_at)`（按用户聚合）、`(sentence_id)`（按题排障）、`(created_at)`（时段报表/清扫）。
-保留策略未定（M3 用量页一并裁决），先经 `idx_llm_usage_created` 支撑清扫扫描。
+索引：`idx_llm_usage_user_created (user_id, created_at)`（按用户聚合）、`idx_llm_usage_sentence (sentence_id)`（按题排障）、`idx_llm_usage_created (created_at)`（时段报表/清扫）。
+保留策略：当前未设自动清理；append-only，`idx_llm_usage_created` 支撑时段报表与后续清扫扫描。
 
-> 预算护栏消费口径（033，PRD §17）：月度判定 = UTC 自然月 `created_at >= 月初` 的
+> 预算护栏消费口径（PRD §17）：月度判定 = UTC 自然月 `created_at >= 月初` 的
 > `SUM(estimated_cost_micro_cny)`（整数域比较，杜绝浮点求和误差）对比月度预算（元→微元），
 > 三态 OK/WARN(≥80%)/EXCEEDED(≥100%)；管理端用量视图见 API.md §8.17。列语义是**估算值**
 > （定价 × token 推算），非厂商账单——列名以 `estimated_` 前缀如实表达。
 
-> 原 §5.18 形状（M3 预留版，含 provider_id/cost/purpose/attempt_grading_id 等）作废——
-> 全量模型配置域（`llm_providers`/`llm_models`/`prompt_templates`/`prompt_versions`）仍 M3 预留，
-> 届时如需成本核算可加列或另建映射，不回改本表已有行。
+本表只记元数据，无 `prompt_version_id` 列；候选模型目录/模板表见 §5.22，不回改本表已有行。
 
-### 5.19 `prompt_versions`（V13 已建；034 起带应用内写路径）
+### 5.19 `prompt_versions`
 
-Prompt 版本注册表（025 建表）：三条 LLM 链路的系统提示登记为版本快照，判分/裁决经
+Prompt 版本注册表：三条 LLM 链路的系统提示登记为版本快照，判分与申诉判定经
 `prompt_version_id` 可追溯到产生它的提示词版本。行内容（`name`/`version`/`content`）一经
 登记不改写（原地改写等于伪造历史快照）；新版本追加更高 `version`，启用态由 `label` 流转
 表达。运行时经 `PromptRegistry` 按 `name` 取 `label='ACTIVE'` 版本（L1 Caffeine 缓存，
 写后失效；缺行时调用方回退同文代码常量，主链路降级不中断）。内容是版本快照非密钥，
 无敏感数据。
 
-**写路径（034，API §8.18）**：应用内写入口为管理端三端点——登记（版本号服务端分配
+**写路径（API.md §8.18）**：应用内写入口为管理端三端点——登记（版本号服务端分配
 「现存最大 +1」、`label=CANDIDATE`，INSERT 只增不改；并发登记撞 `uk_prompt_name_version`
 按 40900 收敛）、激活（同事务「旧 ACTIVE 降 CANDIDATE → 新行置 ACTIVE →
 `PromptRegistry.evictAll()` 即时换轨」；对已 ACTIVE 行重复激活幂等返回；历史版本可再激活=
 回滚语义）与分页检索。label 流转只经定向 UPDATE（SET 面仅 `label` 一列，行内容三列在 SQL
 面不可达），无 DELETE 端点（历史快照不删）；写操作经 `@OperationLog` 审计
-（PROMPT_REGISTER/PROMPT_ACTIVATE）。`evictAll` 的零生产调用状态（GAP 029 余量 C-01）
-随激活端点接线解除。
+（PROMPT_REGISTER/PROMPT_ACTIVATE）。
 
 | 字段 | 类型 | 可空 | 默认 | 说明 |
 |---|---|---|---|---|
@@ -822,7 +825,7 @@ Prompt 版本注册表（025 建表）：三条 LLM 链路的系统提示登记�
 | `version` | INT | 否 | — | 同 name 内递增，1 起始 |
 | `content` | TEXT | 否 | — | 系统提示全文（版本快照） |
 | `label` | VARCHAR(16) | 否 | — | `ACTIVE`（当前取用）/ `CANDIDATE`（候选待启用） |
-| `created_at` | DATETIME(6) | 否 | UTC | 默认 CURRENT_TIMESTAMP(6) |
+| `created_at` | DATETIME(6) | 否 | CURRENT_TIMESTAMP(6) | UTC |
 
 索引/约束：
 
@@ -833,21 +836,19 @@ Prompt 版本注册表（025 建表）：三条 LLM 链路的系统提示登记�
 种子（V13，`INSERT ... SELECT ... WHERE NOT EXISTS` 幂等）：ask/review/appeal 各一条
 `version=1`、`label='ACTIVE'`，内容与代码兜底常量逐字同文。消费：`attempt_gradings`
 （MODEL 行）与 `appeals`（初裁行）的 `prompt_version_id` 指向本表；`llm_usage` 无
-`prompt_version_id` 列（保持元数据最小口径，025 不扩列）。
+`prompt_version_id` 列（保持元数据最小口径，不扩列）。
 
-**035 注（strict JSON 契约双执行点，种子不动）**：复核/初裁的输出契约执行点在
+**输出契约双执行点（种子不动）**：复核/初裁的输出契约执行点在
 `ModelReviewPromptBuilder`/`AppealAdjudicationPromptBuilder` 的用户消息末尾指令块
-（builder 代码侧静态文本）——受控实验实证现网网关不生效 top-level `system` 字段，
-只写在系统提示里的契约模型收不到（回复自由文本、解析必败），契约必须经用户消息
-wire 级可达。系统提示语义未变，故 **V13 种子不追加行、无迁移**：输出契约的 wire 级
-执行点移到代码侧用户消息、`prompt_versions` 只覆盖系统提示面，这是「最小改动」与
-「治理完备」的如实权衡（治理面如需覆盖指令块，登记新版本时把双执行点声明写进新
-系统提示内容即可，历史行不改写）。ask 链路自由文本无契约，不动。
+（builder 代码侧静态文本）——网关可能不生效 top-level `system` 字段，只写在系统提示里的
+契约模型收不到（回复自由文本、解析必败），契约必须经用户消息 wire 级可达。系统提示语义
+未变，故 V13 种子不追加行、无迁移：输出契约的执行点在代码侧用户消息、`prompt_versions`
+只覆盖系统提示面。治理面如需覆盖指令块，登记新版本时把双执行点声明写进新系统提示内容
+即可，历史行不改写。ask 链路自由文本无契约，不涉及。
 
-### 5.20 `llm_provider_keys`（V14 已建）
+### 5.20 `llm_provider_keys`
 
-provider 条目密钥投影表（027B）：022 起条目密钥走 env 按 id 索引（不入库）；027B 把「密钥」
-扩为管理端可动态录入——API Key 经 `ProviderKeyCrypto` 以 **AES-256-GCM**（随机 12 字节 IV
+provider 条目密钥投影表：API Key 经 `ProviderKeyCrypto` 以 **AES-256-GCM**（随机 12 字节 IV
 每次加密、128 位 auth tag）加密落本表，主密钥只走环境变量 `YILIAN_SECRET_MASTER_KEY`
 （prod 缺失启动失败 fail-fast；local 允许 application-local.yml 的 `local-dev-only` 开发值，
 禁复用；解析口径 hex/base64/原始口令 SHA-256 派生，见 ProviderKeyCrypto 类注释）。
@@ -856,14 +857,14 @@ provider 条目密钥投影表（027B）：022 起条目密钥走 env 按 id 索
 本表是密钥投影表（与 prompt_versions 的 append-only 不同）：录入即 upsert 覆盖旧密文、
 目录条目删除即同事务删行（零物理外键下的一致性由应用层保证，审计经 `@OperationLog`
 留痕）；`updated_at` 每次变更留痕。明文只在加密前内存短暂存在，不落任何表/日志/审计/响应；
-`key_last4` 仅尾 4 位辨识用（预披露裁决），不算明文泄露；密钥不进缓存（AGENTS §3.8）。
-内部表，无端点；目录条目密钥经 §8.15 五端点读写。
+`key_last4` 仅尾 4 位辨识用，不算明文泄露；密钥不进缓存（AGENTS §3.8）。
+内部表，无端点；目录条目密钥经 API.md §8.15 五端点读写。
 
-**预留 id `tutor`（028）**：答疑 LLM 自身的密钥行，复用本表与加密基建、不新建表（028 预披露
-裁决）——它不属于任何目录条目，目录增删/激活切换不触碰本行；只在 legacy 形态（目录空）的
-tutor 覆盖轨生效，密钥链为 **本行密文解密 > `YILIAN_LLM_API_KEY` env > 空**（API.md §8.14）。
-写入经 `PUT /api/admin/llm/config`（apiKey 非空白=加密 upsert，clearKey=true=删行），与覆盖
-写（`app_settings` 键 `llm.tutor`）同事务；行数上限 = 目录条目数 + 1（本预留行）。
+**固定 id `tutor`**：答疑 LLM 自身的密钥行，复用本表与加密基建、不新建表——它不属于任何
+目录条目，目录增删/激活切换不触碰本行；只在 legacy 形态（目录空）的 tutor 覆盖轨生效，
+密钥链为 **本行密文解密 > `YILIAN_LLM_API_KEY` env > 空**（API.md §8.14）。写入经
+`PUT /api/admin/llm/config`（apiKey 非空白=加密 upsert，clearKey=true=删行），与覆盖写
+（`app_settings` 键 `llm.tutor`）同事务；行数上限 = 目录条目数 + 1（含 `tutor` 行）。
 
 | 字段 | 类型 | 可空 | 默认 | 说明 |
 |---|---|---|---|---|
@@ -875,20 +876,20 @@ tutor 覆盖轨生效，密钥链为 **本行密文解密 > `YILIAN_LLM_API_KEY`
 索引/约束：
 
 - 主键 `(provider_id)`——一目录条目至多一把入库密钥；无其余索引（按主键查唯一路径）。
-- 零物理外键（仓库纪律）；`provider_id` 逻辑引用目录条目 id，随目录删除同事务删行。
+- 零物理外键；`provider_id` 逻辑引用目录条目 id，随目录删除同事务删行。
 
 消费：`LlmProviderKeys`（解析链与入库存取）→ `LlmClientRegistry`（激活条目装配，缓存指纹
-含本表状态）→ `AdminLlmProviderController`（§8.15 写-only apiKey / keyLast4 投影）。
+含本表状态）→ `AdminLlmProviderController`（API.md §8.15 写-only apiKey / keyLast4 投影）。
 
-### 5.21 `user_2fa_recovery_codes`（V15 已建，032）
+### 5.21 `user_2fa_recovery_codes`
 
-两步验证一次性恢复码投影表：activate 时生成 10 个 8 位数字（首位非零）明文只随 §4.10 activate
+两步验证一次性恢复码投影表：activate 时生成 10 个 8 位数字（首位非零）明文只随 API.md §4.10 activate
 响应返回一次，库内只存 BCrypt 哈希；使用即落 `used_at`（append-only 语义：不删行、不重置，
-登录第二步按 user_id 取未用行逐条 BCrypt 比对，命中即标记并随响应回显剩余数）。**行不是答题/审计类
-历史而是凭据投影**：disable / reset-2fa 清 enrollment 时由服务层在同一事务内删行——残留旧码在重新
-注册后仍可登录，保留即安全漏洞。零物理外键（仓库纪律），`user_id` 逻辑引用 `users.id`，级联清理由
+登录第二步按 user_id 取未用行逐条 BCrypt 比对，命中即标记并随响应回显剩余数）。**恢复码是凭据投影
+而非答题/审计历史**：disable / reset-2fa 清 enrollment 时由服务层在同一事务内删行——残留旧码在重新
+注册后仍可登录，删除是安全要求。零物理外键，`user_id` 逻辑引用 `users.id`，级联清理由
 应用层保证。密钥本体在 `users.totp_secret_cipher`（AES-256-GCM 密文），本表与主密钥纪律同 §5.20。
-内部表，无端点；经 §4.10 自助端点与 §8.2d 管理端重置读写。
+内部表，无端点；经 API.md §4.10 自助端点与 API.md §8.2d 管理端重置读写。
 
 | 字段 | 类型 | 可空 | 默认 | 说明 |
 |---|---|---|---|---|
@@ -903,7 +904,10 @@ tutor 覆盖轨生效，密钥链为 **本行密文解密 > `YILIAN_LLM_API_KEY`
 - 主键 `(id)`
 - 普通 `idx_2fa_recovery_user (user_id)`——登录第二步与清行的唯一访问路径。
 
-#### M3 预留表（只登记，不建）
+### 5.22 未建表候选（模型目录与模板）
+
+以下表当前无迁移、无实体，仅保留候选形状供评估；当前 provider 目录存 `app_settings`
+（`llm.providers` / `llm.active`），系统提示面使用 `prompt_versions`（§5.19）。
 
 #### `llm_providers`
 
@@ -919,7 +923,7 @@ tutor 覆盖轨生效，密钥链为 **本行密文解密 > `YILIAN_LLM_API_KEY`
 
 #### `prompt_versions`
 
-（M3 预留形状已作废）025 的最小注册表已按 §5.19 建表（`name`/`version` 直挂、`label` 启用态）；`prompt_templates`/`variables`/`status` 四态模板体系仍 M3 预留，届时在本表上加列或另建映射，不回改已有行。
+当前最小注册表已按 §5.19 建表（`name`/`version` 直挂、`label` 启用态）；`prompt_templates`/`variables`/`status` 四态模板体系仅在评估中，若引入则在本表加列或另建映射，不回改已有行。
 
 ---
 
@@ -1109,14 +1113,26 @@ tutor 覆盖轨生效，密钥链为 **本行密文解密 > `YILIAN_LLM_API_KEY`
 
 ### 6.8 `fsrs_parameter_versions.weights`
 
+优化器候选（21 维纯数组，FSRS-6 官方默认权重顺序，与 java-fsrs 1.0.0 `Scheduler.DEFAULT_PARAMETERS` 一致）：
+
 ```json
 [0.2172, 1.1771, 3.2602, 16.1507, 7.0114, 0.57, 2.0966, 0.0069,
  1.5261, 0.112, 1.0178, 1.849, 0.1133, 0.3127, 2.2934, 0.2191,
  3.0004, 0.7536, 0.3332, 0.1437, 0.2]
 ```
 
-- 21 个 double，FSRS-6 默认权重顺序（与 java-fsrs 1.0.0 `Scheduler.DEFAULT_PARAMETERS` 一致，2026-11-03 勘误原第二个值 1.1177→1.1771）；长度必须为 21。
-- 只允许追加新版本，不改旧行；`java-fsrs` 的 `Scheduler.parameters(double[])` 接受该数组。
+V9 原型种子（18 维对象形，启动排程解码为五个常数）：
+
+```json
+{
+  "schemaVersion": 1,
+  "w": [0.4, 1.2, 2.4, 5.3, 3.2, 0.8, 0.6, 2.0, 1.5, 0.3, 1.0, 2.0, 40.0, 0.6, 3.0, 5.1, 0.9, 0.4],
+  "note": "prototype placeholder; …"
+}
+```
+
+- 优化器行长度必须为 21；V9 原型种子行按对象取 `w`，排程解码使用 `w[2]`（失败稳定度）、`w[3]`（失败难度）、`w[4]`（学习稳定度）、`w[15]`（学习难度）、`w[12]`（归档稳定度）。
+- 只允许追加新版本，不改旧行；`FsrsScheduleParams` 是权重 JSON 的唯一解码点，`java-fsrs` 的 `Scheduler.parameters(double[])` 接受 21 维数组。
 - 参数版本与 `algorithm` 绑定；换算法必须新版本。
 
 ### 6.9 `fsrs_parameter_versions.metrics`
@@ -1125,15 +1141,19 @@ tutor 覆盖轨生效，密钥链为 **本行密文解密 > `YILIAN_LLM_API_KEY`
 {
   "schemaVersion": 1,
   "sampleCount": 1200,
-  "logLoss": 0.4213,
-  "rmse": 0.0812,
-  "optimizer": "offline-py-fsrs",
-  "optimizerVersion": "6.0"
+  "lossEvents": 1050,
+  "logLoss": 0.2279,
+  "rmse": 0.2544,
+  "optimizer": "java-sgd-m2.1",
+  "optimizerVersion": "1.0",
+  "iterations": 300,
+  "learningRate": 0.05,
+  "initialLoss": 0.2557
 }
 ```
 
-- 没有真实优化结果时为空；禁止写假指标。
-- `optimizer` 记录实际使用的优化器；M2 运行时可以先只有默认权重，没有候选。
+- 没有真实优化结果时为空（V9 种子行 `metrics` 为 NULL）；禁止写假指标。
+- `optimizer` 记录实际优化器标识 `java-sgd-m2.1`（`optimizerVersion` 为 `1.0`）；`iterations`、`learningRate`、`initialLoss` 记录训练超参与初始损失，`lossEvents` 为参与损失计算的复习事件数（每卡首评不计入）。
 
 ### 6.10 `admin_audit_log.detail`
 
@@ -1157,20 +1177,16 @@ tutor 覆盖轨生效，密钥链为 **本行密文解密 > `YILIAN_LLM_API_KEY`
 { "schemaVersion": 1, "value": 0.9 }
 ```
 
-已登记 key：
+当前实际使用的 key（均带 `schemaVersion`）：
 
 | key | 形状 | 说明 |
 |---|---|---|
-| `fsrs.default_desired_retention` | `{"schemaVersion":1,"value":0.9}` | 全局默认；用户可覆盖 |
-| `fsrs.default_weights` | `{"schemaVersion":1,"weights":[...]}` | 首次启动种子；不覆盖已有 ACTIVE |
-| `daily_goal.default` | `{"schemaVersion":1,"value":3}` | 1/3/5 |
-| `registration.invite_required` | `{"schemaVersion":1,"value":true}` | prod true；local 可 false |
-| `llm.tutor` | `{"schemaVersion":1,"enabled":bool,"baseUrl":"…或null","model":"…或null"}` | 答疑开关 + legacy 形态覆盖值（017 建键只含 enabled；028 扩 baseUrl/model——null=无覆盖回退 `YILIAN_LLM_*` env；fail-closed 解析，兼容 017 早期裸布尔值；密钥不入本键，走 `llm_provider_keys` 预留 id=`tutor`，见 §5.20）。生效优先级：目录激活 > 本覆盖 > env（API.md §8.14） |
-| `llm.providers` | `{"schemaVersion":1,"providers":[{id,name,protocol,baseUrl,model}...]}` | provider 目录（022）；apiKey 不入目录 |
-| `llm.active` | `{"schemaVersion":1,"providerId":"…"}` | 激活 provider（022）；激活唯一 |
-| `llm.budget` | `{"schemaVersion":1,"monthlyBudgetCny":数字或null,"pricing":{"模型名":{"inputPerMillionCny":数字,"outputPerMillionCny":数字}}或null}` | 月度预算与模型定价（033，PRD §17 预算护栏）：未设预算=护栏不生效、未设定价=成本不计入预算；fail-closed 解析（键不存在/JSON 损坏/版本不识别按未设预算+无定价处理，条目级非法条目跳过）；管理端经 §8.14.2 写入（API.md §8.14），判定与用量见 API.md §8.17 |
-| `llm.monthly_budget_cny` | `{"schemaVersion":1,"value":30}` | **作废**（原 M3 预留键）：033 已以 `llm.budget` 键投产（预算+定价一体），本键不再使用 |
-| `llm.default_model` | `{"schemaVersion":1,"providerId":"1","modelId":"2"}` | M3 |
+| `llm.tutor` | `{"schemaVersion":1,"enabled":bool,"baseUrl":"…或null","model":"…或null"}` | 答疑开关 + legacy 形态覆盖值（null=无覆盖，回退 `YILIAN_LLM_*` env；fail-closed 解析，兼容早期裸布尔值；密钥不入本键，走 `llm_provider_keys` 固定 id=`tutor`，见 §5.20）。生效优先级：目录激活 > 本覆盖 > env（API.md §8.14） |
+| `llm.providers` | `{"schemaVersion":1,"providers":[{id,name,protocol,baseUrl,model}...]}` | provider 目录；`apiKey` 不入目录 |
+| `llm.active` | `{"schemaVersion":1,"providerId":"…"}` | 激活 provider；激活唯一 |
+| `llm.budget` | `{"schemaVersion":1,"monthlyBudgetCny":数字或null,"pricing":{"模型名":{"inputPerMillionCny":数字,"outputPerMillionCny":数字}}或null}` | 月度预算与模型定价（PRD §17 预算护栏）：未设预算=护栏不生效、未设定价=成本不计入预算；fail-closed 解析（键不存在/JSON 损坏/版本不识别按未设预算+无定价处理，条目级非法条目跳过）；管理端经 API.md §8.14 写入，判定与用量见 API.md §8.17 |
+
+其他配置键映射：`registration.invite_required` 语义由配置 `yilian.registration.invite-required` 控制（local 默认 false，prod 默认 true），不存 `app_settings`；`fsrs.default_desired_retention` / `daily_goal.default` 的默认值分别由 `users.desired_retention`（0.900）/`users.daily_goal`（3）承载；`fsrs.default_weights` 由 V9 GLOBAL 种子行承载；`llm.monthly_budget_cny` 的预算语义由 `llm.budget` 承载。
 
 ---
 
@@ -1181,10 +1197,10 @@ tutor 覆盖轨生效，密钥链为 **本行密文解密 > `YILIAN_LLM_API_KEY`
 | `UserRole` | `USER` / `ADMIN` | `users.role` | `ADMIN` 才能访问 `/api/admin/**` |
 | `BankVisibility` | `PUBLIC` / `PRIVATE` | `sentence_banks.visibility` | 官方题库 public |
 | `ContentStatus` | `DRAFT` / `PUBLISHED` / `DISABLED` / `RECYCLED` / `ARCHIVED` | `sentence_banks.status`、`sentences.status` | 回收站 = `RECYCLED` + `deleted_at` |
-| `PracticeMode` | `CLOZE` / `FREE` | `attempts.mode`、`reviews.mode` | 同句两模式两张卡 |
-| `AttemptKind` | `FIRST` / `RETRY` / `REVEAL` | `attempts.kind` | 只有 FIRST/REVEAL 可能触发 FSRS |
-| `Grader` | `LOCAL` / `GRAMMAR` / `MODEL` / `HUMAN` | `attempt_gradings.grader` | M2 只有 LOCAL |
-| `AppealKind` | `APPEAL` / `DISPUTE` | `appeals.kind` | APPEAL 待 LLM；DISPUTE 用户即时排除 |
+| `PracticeMode` | `CLOZE` / `FREE` | `attempts.mode`、`reviews.mode` | 一句一卡；`reviews.mode` 为最近练习模式 |
+| `AttemptKind` | `FIRST` / `RETRY` / `REVEAL` | `attempts.kind` | 只有 FIRST/REVEAL 可能触发排程 |
+| `Grader` | `LOCAL` / `GRAMMAR` / `MODEL` / `HUMAN` | `attempt_gradings.grader` | 当前判分由 LOCAL 与 MODEL 复核写入 |
+| `AppealKind` | `APPEAL` / `DISPUTE` | `appeals.kind` | APPEAL 走 LLM 初裁 + 人工终审；DISPUTE 用户即时排除 |
 | `AppealStatus` | `PENDING` / `ACCEPTED` / `REJECTED` / `WITHDRAWN` | `appeals.status` | — |
 | `ReviewState` | `NEW` / `LEARNING` / `MASTERED` | `reviews.state` | UI 三档投影 |
 | `FsrsState` | `NEW` / `LEARNING` / `REVIEW` / `RELEARNING` | `reviews.fsrs_state`、`review_logs.state_*` | FSRS 内部状态 |
@@ -1195,9 +1211,9 @@ tutor 覆盖轨生效，密钥链为 **本行密文解密 > `YILIAN_LLM_API_KEY`
 | `ImportFormat` | `JSON` / `CSV` | `import_batches.format` | 大小上限 5MB |
 | `AuditOutcome` | `SUCCESS` / `FAILURE` | `admin_audit_log.outcome` | — |
 | `ErrorModule` | `account` / `content` / `practice` / `ai` / `admin` / `analytics` / `system` | `error_log.module` | 与日志 module 同源 |
-| `PromptLabel` | `ACTIVE` / `CANDIDATE` | `prompt_versions.label` | 025 V13 注册表：同 name 约定至多一个 ACTIVE（应用层纪律，多 ACTIVE 时取最高 version）；原 M3 `PromptStatus` 四态形状随 §5.19 作废 |
-| `ModelStatus` | `ONLINE` / `OFFLINE` | `llm_models.status` | M3 |
-| `LlmPurpose` | `GRADE` / `APPEAL` / `TEST` | 原 `llm_usage.purpose`（V11 建表未收录；scene 字段承载场景维度，GRADE/APPEAL 等 purpose 随 M3 申诉/深度批改落地再评估加列） | M3 |
+| `PromptLabel` | `ACTIVE` / `CANDIDATE` | `prompt_versions.label` | 同 name 约定至多一个 ACTIVE（应用层纪律，多 ACTIVE 时取最高 version） |
+| `ModelStatus` | `ONLINE` / `OFFLINE` | `llm_models.status`（未建表候选，见 §5.22） | 候选模型表 |
+| `LlmPurpose` | `GRADE` / `APPEAL` / `TEST` | 未落库；场景维度由 `llm_usage.scene` 承载 | — |
 
 ### 7.1 CHECK 约束（MySQL 8.0.16+ 强制执行）
 
@@ -1230,9 +1246,9 @@ tutor 覆盖轨生效，密钥链为 **本行密文解密 > `YILIAN_LLM_API_KEY`
 
 ## 8. FSRS 设计
 
-### 8.1 为什么是 FSRS
+### 8.1 设计目标与当前排程模型
 
-PRD §5.3 的三档 + `streak` 无法表达“同一档内难度差异”和“个体遗忘曲线”，且 `due` 只有日期，跨时区会漂移。FSRS 用 `stability`（记忆稳定性）、`difficulty`（题目难度）、`retrievability`（可提取概率）和期望保留率计算下次间隔，能同时满足“答错次日再来”和“长期少复习”。
+题目采用四档评分（`AGAIN` / `HARD` / `GOOD` / `EASY`）、FSRS 状态字段（`NEW` / `LEARNING` / `REVIEW` / `RELEARNING`）与稳定性/难度字段，复用 FSRS-6 可召回模型和参数优化器；**实际到期时间**由与学员端本地引擎逐值对齐的四分支排程公式推进，`fsrs_parameter_versions` 中的 ACTIVE 权重决定公式里的五个稳定度/难度常数。这样既保持游客本地练习与服务端排程节奏一致，也允许用 `review_logs` 优化权重版本并切换参数。
 
 ### 8.2 四档评分从哪来
 
@@ -1240,46 +1256,56 @@ PRD §5.3 的三档 + `streak` 无法表达“同一档内难度差异”和“�
 
 | 条件 | Rating | 说明 |
 |---|---|---|
-| `kind=REVEAL` 或 `score < 60` | `AGAIN(1)` | 没想起来 / 看答案 |
+| `kind=REVEAL` 或 `score < 60`（含无分） | `AGAIN(1)` | 没想起来 / 看答案 |
 | `60 <= score < 100` | `HARD(2)` | 部分对，仍要重打 |
 | `score = 100` 且 `hints_used > 0` | `GOOD(3)` | 全对但用了提示 |
 | `score = 100`、`hints_used = 0`、`duration_ms <= 60000` | `EASY(4)` | 首次全对且快 |
 | `score = 100`、`hints_used = 0`、`duration_ms > 60000` 或空 | `GOOD(3)` | 全对但不轻松 |
 
-只有 `kind=FIRST` 和“没有 FIRST 的 REVEAL”会触发排程；`RETRY` 不触发。`review_logs.attempt_id` 唯一约束保证一个提交最多排程一次。
+只有 `kind=FIRST` 和「同用户同题同模式没有 FIRST 的 REVEAL」会触发排程；`RETRY` 不触发（响应带回当前卡投影，排程字段不变）。`review_logs.attempt_id` 唯一约束保证一个提交最多排程一次。
 
-### 8.3 调度库与参数
+### 8.3 调度与权重参数
 
-- 调度使用 `io.github.open-spaced-repetition:fsrs:1.0.0`（MIT，Java 17，2025-07 发布；白名单外依赖，理由见 D-017）。它提供 `Scheduler`、`Card`、`ReviewLog`、四档 `Rating`、`desiredRetention`、`learningSteps`/`relearningSteps`、`maximumInterval`、`enableFuzzing`。
-- 该库**不提供参数优化器**。完整 FSRS 的优化器是独立切片：读取 `review_logs`，产出 `CANDIDATE` 权重，写 `fsrs_parameter_versions`；管理员启用后旧 `ACTIVE` 置 `RETIRED`，写 `admin_audit_log`。
-- M2 运行时先用全局默认权重 + 用户 `desired_retention`；没有真实数据前不生成候选权重，不伪造“已优化”。
-- `desired_retention` 默认 0.90，范围 0.80–0.97；用户可在设置中改，重建 Scheduler。
-- 学习步长：`learning_steps = [1m, 10m]`，`relearning_steps = [10m]`，`maximum_interval = 36500` 天，`enable_fuzzing = true`；具体值放 `app_settings`，不硬编码在代码。
+四分支排程公式（`PracticeServiceImpl.scheduleReview`）：
+
+- 失败（`REVEAL` 或 `score < 100`）：新建或更新卡为 `state=LEARNING` / `fsrs_state=LEARNING`，`due_at=now+1d`，`stability`/`difficulty` 取 `failStability`/`failDifficulty`（原型种子下为 2.4/5.3），`reps+1`、`lapses+1`、`scheduled_days=1`。
+- 学习中全对：`interval = min(7, scheduled_days + 2)`；`interval < 5` 保持 `LEARNING`（`fsrs_state=LEARNING`，稳定度 3.2、难度 5.1），`interval >= 5` 归档 `state=MASTERED` / `fsrs_state=REVIEW`（稳定度 40.0、难度 5.1），`due_at=now+interval 天`。
+- 已归档全对：保持归档，只刷新 `reps`、`last_rating`、`last_review_at`、`last_attempt_id`。
+- 新题全对、以及已有 `NEW` 卡全对：不建卡 / 不推进（答错才入队）。
+- `reset`：回到 `NEW`，`due_at=now`，计数与排程痕迹清零（不写 `review_logs`）；`postpone`：`due_at` 顺延 3 天（降载顺延，不写 `review_logs`）。
+
+权重来源：
+
+- 排程读取 GLOBAL 且 `status='ACTIVE'` 的 `fsrs_parameter_versions` 行，经 `FsrsScheduleParams` 解码五个常数；`review_logs.weights_version_id` 记录该次排程使用的版本行。缺失或非法权重按内部错误拒绝，不静默回退。
+- 权重 JSON 双形态见 §6.8：V9 原型种子为 18 维对象形（解码结果与本地引擎常量 2.4/5.3/3.2/5.1/40.0 逐值一致），优化器候选为 21 维纯数组。
+- 依赖 `io.github.open-spaced-repetition:fsrs:1.0.0`（MIT）提供 FSRS-6 默认权重常量、可提取率与记忆状态模拟（优化器直接调用库对象对拍）；排程四分支公式与优化器为仓库内自研实现。
+- `users.desired_retention` 默认 0.900、范围 0.800–0.970；当前仅作为账号设置存储与接口透出，四分支排程不读取该值。
 
 ### 8.4 状态机
 
 ```
-NEW --FIRST/REVEAL--> LEARNING/RELEARNING --rating>=GOOD--> REVIEW
-REVIEW --AGAIN--> RELEARNING
-RELEARNING --rating>=GOOD--> REVIEW
-任意状态 --连续多次 AGAIN--> LEARNING（由 FSRS 库决定）
+（新题首次全对）--保持 NEW（不入队）
+NEW / 任意状态 --失败（REVEAL 或 score<100）--> LEARNING（due=+1d，lapses++）
+LEARNING --全对且 interval<5--> LEARNING（interval=min(7, scheduled_days+2)）
+LEARNING --全对且 interval>=5--> REVIEW（state=MASTERED）
+REVIEW --失败--> LEARNING（state=LEARNING，不复用“已掌握”掩盖遗忘）
+REVIEW --全对--> REVIEW（仅刷新复习痕迹）
+任意状态 --reset--> NEW（due_at=now，不写 review_logs）
+任意状态 --postpone--> due_at += 3d（不写 review_logs）
 ```
 
-- 答错：`AGAIN`，`lapses++`，`due_at` 由 FSRS 给出（通常是分钟级学习步，而非 PRD 的“次日”）。  
-  **注意**：PRD §5.3 写“答错次日到期”；FSRS 默认学习步是 1 分钟/10 分钟。为兼顾产品预期，V1 将 `learning_steps` 配成 `[1d]`/`[1d]`，即答错次日；后续可通过 `app_settings` 改成分钟级。该取舍登记在 D-006。
-- 答对：按 FSRS 计算 `stability/difficulty/due_at`。
-- `MASTERED` 只是 UI：`fsrs_state=REVIEW AND scheduled_days >= 14`。
-- 复习队列：`WHERE user_id=? AND due_at <= now()`，按 `due_at` 升序；不额外维护“今日队列”表。
+- `fsrs_state=RELEARNING` 为枚举保留值，当前排程不写入。
+- 复习队列查询：`WHERE user_id=? AND state='LEARNING' AND due_at <= now()`，按 `due_at` 升序；不额外维护“今日队列”表。
+- `MASTERED` 是展示标签（`state=MASTERED` / `fsrs_state=REVIEW`），不是 FSRS 内部状态。
 
 ### 8.5 参数优化
 
-- 数据源：`review_logs`（rating、时间、S/E/D 前后值、间隔）。
-- 触发：管理员手动触发（`POST /api/admin/fsrs/optimize`，body 指定训练数据所属用户）；样本数 < 50 不运行（014/M2.1 收紧自原 500：单人产品日志量级下 500 永远不触发），避免过拟合。
-- 实现：M2.1 内置 `java-sgd-m2.1`（practice/optimizer，FSRS-6 可召回模型 BCE 损失 + 全批 Adam，确定性无随机种子；训练读数直接调用 fsrs 库对象与 FSRS-6 公式对拍）。原计划的「离线 py-fsrs」不采用，无需 sidecar。
-- 输出：`fsrs_parameter_versions` 新 `CANDIDATE`，`metrics` 记录 logLoss/RMSE；不自动 ACTIVE。
-- 启用：管理员确认后 ACTIVE；旧 ACTIVE RETIRED；写 `admin_audit_log`。
-- 回滚：把旧版本重新 ACTIVE，新版本 RETIRED；不删除版本。
-- 实现位置：M2.1 已落地（014 切片）：`practice/optimizer`（SGD 核心）+ `practice/scheduler`（权重解码）+ `practice/controller/AdminFsrsController`（三端点）；调度消费 ACTIVE 权重走同一四分支公式换参，GLOBAL 原型种子下与本地引擎常量逐值一致。
+- 数据源：指定用户的 `review_logs`（`review_id` 分组、`review_at` 排序、`rating` 1–4；每张卡首评无复习前状态，不进损失）。单次取最近最多 5000 条样本。
+- 触发：管理员手动触发（`POST /api/admin/fsrs/optimize`，body 指定训练数据所属用户）；样本数 < 50 直接拒绝且不写任何行，避免过拟合与“伪优化”。
+- 实现：`FsrsOptimizer`（`java-sgd-m2.1`）——FSRS-6 可召回模型 BCE 损失 + 全批中心差分梯度 + Adam（确定性、无随机种子）+ 回溯减半步长；固定 300 次迭代、初始学习率 0.05；记忆状态与可提取率直接调用 fsrs 库对象与 FSRS-6 公式对拍。
+- 输出：`fsrs_parameter_versions` 新增 GLOBAL `CANDIDATE` 行（21 维纯数组权重、`sample_count`、`metrics` 见 §6.9、`reason` 记录优化目标用户、`created_by` 为触发管理员、`optimized_at`）；不自动 ACTIVE。
+- 启用：管理员确认后调用 `POST /api/admin/fsrs/parameters/{id}/enable`；仅 `CANDIDATE` 可启用，同事务内旧 GLOBAL `ACTIVE` 置 `RETIRED`、候选置 `ACTIVE`，写 `admin_audit_log`（`FSRS_ENABLE`）；下一次排程起消费新权重。不提供回滚到旧版本的状态回跳（`RETIRED` 行不能经该端点重新激活），`weights`/`metrics` 不可改写。
+- 实现位置：`practice/optimizer`（SGD 核心）、`practice/scheduler`（权重解码与 ACTIVE 读取）、`practice/service/impl/FsrsAdminServiceImpl`（优化与启用状态机）、`practice/controller/AdminFsrsController`（优化/列表/启用三端点，API.md §8.13）。
 
 ---
 
@@ -1291,10 +1317,12 @@ RELEARNING --rating>=GOOD--> REVIEW
 | 跨设备离线重放 | 同上 | 同一用户复用它，返回原结果；不重复扣复习/统计 |
 | 游客升级 | 游客不落服务端 | 注册时把本地未上传 attempt 作为新用户提交；不回填 `user_id` |
 | 判分复核 | `(attempt_id, sequence)` 唯一 | 追加新 grading；不覆盖 |
-| 复习排程 | `(user_id, sentence_id, mode)` 唯一；`review_logs.attempt_id` 唯一 | 一次 due 周期只排一次 |
+| 复习排程 | `(user_id, sentence_id)` 唯一（一句一卡）；`review_logs.attempt_id` 唯一 | 一次 due 周期只排一次；同一 attempt 最多排程一次 |
 | 导入提交 | `import_batches.id` PK；行 `(batch_id,row_no)` 唯一 | 提交幂等；重复提交返回已有批次 |
 | 注册邀请码 | `code_hash` 唯一；`used_by` 唯一 | 事务锁码；一码一人 |
-| 题库/句子精确重复 | `(bank_id, active_fingerprint)` 唯一 | 未删重复硬拦；已删可重新导入 |
+| 题库/句子精确重复 | `(bank_id, active_fingerprint)` 唯一；`(bank_id, active_external_key)` 唯一 | 未删行重复硬拦；已删可重新导入 |
+| Prompt 版本登记 | `(name, version)` 唯一 | 版本只增不改；并发登记冲突按 40900 收敛 |
+| FSRS 激活权重 | `active_owner_key` 唯一 | 同一 owner 至多一个 `ACTIVE` |
 
 ---
 
@@ -1304,25 +1332,31 @@ RELEARNING --rating>=GOOD--> REVIEW
 
 | 表 | 索引 | 访问模式 |
 |---|---|---|
-| `users` | `(email)`、`(username)`、`(role, enabled)`、`(deleted_at)` | 登录、后台筛选、软删过滤 |
+| `users` | `(email)`、`(username)`、`(role, enabled)`、`(deleted_at)` | 登录、后台筛选、软删过滤与匿名化扫描 |
 | `invite_codes` | `(code_hash)`、`(used_by)`、`(expires_at)` | 注册校验、后台列表、过期清理 |
-| `sentence_banks` | `(owner_id, status)`、`(visibility, status)` | 我的题库、公共题库 |
-| `sentences` | `(bank_id, version)`、`(bank_id, status, deleted_at)`、`(bank_id, active_fingerprint)` | 增量拉取、练习选题、导入去重 |
-| `sentence_versions` | `(sentence_id, version_no)`、`(bank_id, created_at)` | 当前版本、回放 |
-| `import_batches` | `(bank_id, created_at)`、`(status)` | 批次列表、恢复 |
-| `import_batch_rows` | `(batch_id, row_no)`、`(batch_id, status)` | 逐行原因、提交 |
-| `attempts` | `(user_id, created_at)`、`(user_id, sentence_id, mode, created_at)`、`(sentence_version_id)` | 统计、错题、回放 |
-| `attempt_gradings` | `(attempt_id, sequence)`、`(created_at)` | 最新判分、审计 |
-| `appeals` | `(attempt_id, annotation_key, kind)`、`(sentence_id, status, chunk_index)`、`(user_id, status)` | 申诉、overlay |
+| `user_2fa_recovery_codes` | `(user_id)` | 登录第二步校验、清行 |
+| `sentence_banks` | `(owner_id, status)`、`(visibility, status)`、`(updated_at)` | 我的题库、公共题库、最近更新 |
+| `sentences` | `(bank_id, active_external_key)`、`(bank_id, active_fingerprint)`、`(bank_id, version)`、`(bank_id, status, deleted_at)`、`(current_version_id)` | 导入去重、增量拉取、练习选题、当前版本 |
+| `sentence_versions` | `(sentence_id, version_no)`、`(bank_id, created_at)`、`(content_hash)` | 当前版本、回放、内容去重 |
+| `import_batches` | `(bank_id, created_at)`、`(status)`、`(created_by, created_at)` | 批次列表、状态收敛、创建者查询 |
+| `import_batch_rows` | `(batch_id, row_no)`、`(batch_id, status)`、`(sentence_id)` | 逐行原因、提交、回查题目 |
+| `attempts` | `(user_id, created_at)`、`(user_id, sentence_id, created_at, mode)`、`(sentence_version_id)` | 统计、错题、最新一次提交、回放 |
+| `attempt_gradings` | `(attempt_id, sequence)`、`(created_at)`、`(grader)` | 最新判分、审计、按判分方检索 |
+| `appeals` | `(attempt_id, annotation_key, kind)`、`(sentence_id, status, chunk_index)`、`(user_id, status)` | 申诉、overlay、用户申诉列表 |
 | `prompt_versions` | 唯一 `(name, version)` | 注册表取用（name + label=ACTIVE） |
-| `reviews` | `(user_id, due_at)`、`(user_id, state, due_at)`、`(user_id,sentence_id,mode)` | 到期队列、筛选、卡片 |
-| `review_logs` | `(user_id, review_at)`、`(review_id, review_at)`、`(attempt_id)` | FSRS 优化、回放 |
-| `fsrs_parameter_versions` | `(owner_type,user_id,status,created_at)`、`active_owner_key` | 取 ACTIVE、版本历史 |
-| `admin_audit_log` | `(created_at)`、`(module, created_at)`、`(actor_id, created_at)`、`(action, created_at)`、`(target_type,target_id)` | 后台筛选 |
+| `reviews` | 唯一 `(user_id, sentence_id)`、`(user_id, state, due_at)` | 卡片唯一、到期队列与状态筛选 |
+| `review_logs` | 唯一 `(attempt_id)`、`(user_id, review_at)`、`(review_id, review_at)`、`(sentence_id, mode)` | 幂等、FSRS 优化、回放 |
+| `fsrs_parameter_versions` | 唯一 `(active_owner_key)`、`(owner_type, user_id, status, created_at)` | 取 ACTIVE、版本历史 |
+| `admin_audit_log` | `(created_at)`、`(module, created_at)`、`(actor_id, created_at)`、`(action, created_at)`、`(target_type, target_id)` | 后台筛选 |
 | `error_log` | `(created_at)`、`(module, created_at)`、`(trace_id)`、`(user_id, created_at)` | 后台检索 |
-| `user_daily_stats` | `(user_id, stat_date)`、`(stat_date)` | 统计 |
+| `llm_usage` | `(user_id, created_at)`、`(sentence_id)`、`(created_at)` | 用户聚合、按题排障、时段报表/清扫 |
+| `llm_provider_keys` | 主键 `(provider_id)` | 按条目 id 查密钥 |
+| `app_settings` | 主键 `(key)` | 配置读取/upsert |
+| `idempotency_record` | 唯一 `(owner_id, scope, idempotency_key)`、`(expires_at)` | 通用幂等、过期清理 |
+| `spring_session` | 唯一 `(SESSION_ID)`、`(EXPIRY_TIME)`、`(PRINCIPAL_NAME)` | 会话读写、过期清理、按用户吊销 |
+| `spring_session_ATTRIBUTES` | 主键 `(SESSION_PRIMARY_ID, ATTRIBUTE_NAME)` | 会话属性读写、孤儿清理 |
 
-**不建**：全文索引、JSON 多值索引、向量索引。AGENTS §7 明确禁止在未实测慢查询前上；V1 的后台日志关键字检索用 `LIKE`，数据量小，等有慢查询证据再加。
+**不建**：全文索引、JSON 多值索引、向量索引。AGENTS §7 禁止在未实测慢查询前上；后台日志关键字检索用 `LIKE`，等有慢查询证据再加。
 
 ### 10.2 分区
 
@@ -1333,8 +1367,8 @@ RELEARNING --rating>=GOOD--> REVIEW
 
 - 分区表主键必须含 `created_at`：`PRIMARY KEY (id, created_at)`。
 - 应用层不做 `DELETE FROM error_log/admin_audit_log`；保留期用分区 DDL。
-- 迁移时预建当前月 + 未来 3 个月分区；定时任务补未来分区。
-- `attempts`、`review_logs` 不分区；V1 数据量小，且 `review_logs` 是 FSRS 优化数据，不能按 90 天清。
+- 迁移时预建当前月 + 未来 3 个月分区；`PartitionMaintenanceJob` 定时补未来分区并按保留期 DROP。
+- `attempts`、`review_logs` 不分区；`review_logs` 是 FSRS 优化数据，不能按短期清理。
 
 ---
 
@@ -1342,23 +1376,24 @@ RELEARNING --rating>=GOOD--> REVIEW
 
 | 数据 | 策略 |
 |---|---|
-| `users` | 软删 30 天后匿名化（036 已上线为日调度）：身份字段处置见 §5.1 匿名化口径；答题/审计保留 |
+| `users` | 软删 30 天后匿名化（日调度）：身份字段处置见 §5.1 匿名化口径；答题/审计保留 |
+| `sentence_banks` / `sentences` | 软删进回收站；不硬删；删除 bump `version` |
+| `sentence_versions` | 永不删除；随题目保留 |
+| `attempts` / `attempt_gradings` | 只增不改；当前不按 90 天清理，保留完整历史（append-only 与错题/复习回放优先） |
+| `review_logs` | 只增不改；当前不清理，至少保留至 FSRS 优化所需（不短于 2 年） |
+| `admin_audit_log` | 1 年，月分区 DROP |
+| `error_log` | 30 天，月分区 DROP |
+| `import_batches` / `import_batch_rows` | 策略：批次 1 年；原文件 30 天；行级 raw 90 天（当前无自动清理任务，按需清理） |
+| `llm_usage` | 只增不改；当前未设自动清理，按需经 `idx_llm_usage_created` 清扫 |
+| `app_settings` | 长期；变更写审计 |
 
-**调度任务登记（036）**：`AccountAnonymizationJob`（system/job）——每日扫
+**调度任务登记**：`AccountAnonymizationJob`（system/job）——每日扫
 `deleted_at <= now-30d AND anonymized_at IS NULL` 逐用户匿名化；幂等重入（已匿名化不再命中、
 重复跑零变更）；单用户独立事务，单个失败只记日志不阻塞批次；冷静期天数走配置键
 `yilian.account.anonymize-grace-days`（默认 30，与删号回执 anonymizeAtUtc 同键读取，不漂移），
 调度 cron 走 `yilian.account.anonymization-cron`（默认每日 03:40）。审计口径：匿名化是自动化动作，
 操作者为调度任务而非管理员，不落 `admin_audit_log`（该表以管理员操作者为语义前提）；自动化可见性由
 结构化日志承接（逐用户一行含 userId/deletedAt/anonymizedAt），删号行为本身已有 SELF_DELETE 审计行。
-| `sentence_banks` / `sentences` | 软删进回收站；不硬删；删除 bump `version` |
-| `sentence_versions` | 永不删除；随题目保留 |
-| `attempts` / `attempt_gradings` | 只增不改；V1 不按 90 天清理（PRD §16 的 90 天保留与 AGENTS §2.5 冲突，登记为待定，见 D-011） |
-| `review_logs` | 只增不改；至少保留 2 年或至用户删号，FSRS 优化需要 |
-| `admin_audit_log` | 1 年，月分区 DROP |
-| `error_log` | 30 天，月分区 DROP |
-| `import_batches` / `import_batch_rows` | 批次保留 1 年；原文件 30 天；行级 raw 90 天（后续清理任务） |
-| `app_settings` | 长期；变更写审计 |
 
 **禁止**：硬删题目、级联删 attempt、原地 UPDATE 覆盖历史分数、删除 `sentence_versions`。
 
@@ -1366,150 +1401,122 @@ RELEARNING --rating>=GOOD--> REVIEW
 
 ## 12. 迁移顺序与 Flyway 规划
 
-### 12.1 版本规划
+### 12.1 当前迁移清单
 
-> 当前仓库已有 V1–V6 的历史（V5/V6 顺序错位，测试库曾用 out-of-order）。本次收口后**不使用 out-of-order**；`yilian_test` 可重建；`yilian` 本地库只到 V3。
-
-| 版本 | 内容 | 说明 |
+| 版本 | 迁移文件 | 内容 |
 |---|---|---|
-| `V1__baseline.sql` | 历史 `app_user`、`spring_session`、`spring_session_attributes` | 保留已应用历史，不重写 |
-| `V2__error_log.sql` | `error_log` | 30 天 |
-| `V3__operation_log.sql` | 历史 `operation_log` | 保留已应用历史 |
-| `V4__rate_limit_idempotency.sql` | `idempotency_record` | 通用幂等；attempts 不用它 |
-| `V5__account_and_admin_audit.sql` | `app_user` → `users`，补 §5.1 字段；新建分区 `admin_audit_log`，复制旧 `operation_log` 可保留字段，补 `actor_id/actor_name/actor_role/target_*/reason`，最后删除旧表 | 账号与审计收口；历史日志无法恢复真实 actor 的置空 |
-| `V6__import_batches.sql` | `import_batches` + `import_batch_rows`（按 PRD 重建） | 预览/提交/回滚；旧 `import_batch` 删除并重建 |
-| `V7__content_core.sql` | `sentence_banks`、`sentences`、`sentence_versions` | 版本与增量 |
-| `V8__practice_core.sql` | `attempts`、`attempt_gradings`、`appeals`、`reviews`、`review_logs`、`fsrs_parameter_versions` | M2 |
-| `V9__review_card_single.sql` | 复习卡唯一键收敛 `(user_id, sentence_id)`；GLOBAL FSRS 权重种子 | Q1「一句一卡」 |
-| `V10__drop_fks_index_tuning.sql` | 三处索引调整 + 全部物理外键改逻辑外键（§4.5） | schema 合理化 |
-| `V13__prompt_versions.sql` | `prompt_versions`（ask/review/appeal 首版种子） | 025 申诉裁决：prompt 版本注册与 prompt_version_id 落值 |
-| `V14__llm_provider_keys.sql` | `llm_provider_keys`（provider_id 主键/AES-GCM 密文/key_last4/updated_at） | 027B：provider 条目密钥管理端加密入库（主密钥 env `YILIAN_SECRET_MASTER_KEY`，AGENTS §3.4 修订） |
-| `V15__user_totp_2fa.sql` | `users` 加 `totp_secret_cipher/totp_enabled/totp_enrolled_at` 三列 + `user_2fa_recovery_codes` 表 | 032：管理员 2FA（TOTP 自研 RFC 6238）——密文列与恢复码投影表（§5.21），迁移前 mysqldump 快照 `server/data/pre-v15-2fa-snapshot.sql` |
-| `V16__llm_usage_estimated_cost.sql` | `llm_usage` 加 `estimated_cost_micro_cny BIGINT NULL` | 033：预算护栏（PRD §17）——估算成本微元列（无定价 NULL=不计入预算，append-only 不回填），迁移前 mysqldump 快照 `server/data/pre-v16-budget-snapshot.sql` |
-| `V17__user_anonymized_at.sql` | `users` 加 `anonymized_at DATETIME(6) NULL`（AFTER deleted_by，不新增索引——复用 idx_users_deleted_at） | 036：自助删号 30 天冷静期匿名化（§5.1 匿名化口径 + §11 Job 登记），迁移前 mysqldump 快照 `server/data/pre-v17-self-delete-snapshot.sql` |
-| 未来版本（M3） | `user_daily_stats`、`llm_*` 五表 | 暂不建，版本号顺延 |
+| V1 | `V1__baseline.sql` | 建 `app_user`（V5 迁移为 `users` 并补字段）、`spring_session`、`spring_session_attributes`（V12 对齐运行时表名） |
+| V2 | `V2__error_log.sql` | 建 `error_log`（V5 重建字段与分区） |
+| V3 | `V3__operation_log.sql` | 建 `operation_log`（V5 迁移后删除） |
+| V4 | `V4__rate_limit_idempotency.sql` | 建 `idempotency_record` |
+| V5 | `V5__account_and_admin_audit.sql` | `app_user` 迁移为 `users` 并补字段；建 `invite_codes`、`app_settings`、分区 `admin_audit_log`；`error_log` 改真实 `user_id`+`operator` 并月分区；`idempotency_record` 增 `owner_id` 并重做唯一键；迁移 `operation_log` 数据后删除该表 |
+| V6 | `V6__import_batches.sql` | 建 `import_batches`、`import_batch_rows` |
+| V7 | `V7__content_core.sql` | 建 `sentence_banks`、`sentences`、`sentence_versions` 与不可变触发器 |
+| V8 | `V8__practice_core.sql` | 建 `attempts`、`attempt_gradings`、`appeals`、`reviews`、`review_logs`、`fsrs_parameter_versions` 与 append-only 触发器 |
+| V9 | `V9__review_card_single.sql` | 复习卡唯一键收敛 `(user_id, sentence_id)`（一句一卡）；播种 GLOBAL FSRS 原型权重行 |
+| V10 | `V10__drop_fks_index_tuning.sql` | 移除全部物理外键（改为 §4.5 逻辑外键）；调整 `reviews`、`error_log`、`attempts` 三处索引 |
+| V11 | `V11__active_external_key_llm_usage.sql` | `sentences` 增 `active_external_key` 生成列与 `uk_sentence_active_external`，删除 `uk_sentence_bank_external`；建 `llm_usage` |
+| V12 | `V12__session_attributes_case_align.sql` | 属性表更名为 `spring_session_ATTRIBUTES`，对齐 Spring Session JDBC 运行时拼写 |
+| V13 | `V13__prompt_versions.sql` | 建 `prompt_versions`；幂等播种 ask / review / appeal 首版 ACTIVE 行 |
+| V14 | `V14__llm_provider_keys.sql` | 建 `llm_provider_keys`（`provider_id` 主键、AES-GCM 密文、`key_last4`、`updated_at`） |
+| V15 | `V15__user_totp_2fa.sql` | `users` 增 `totp_secret_cipher` / `totp_enabled` / `totp_enrolled_at`；建 `user_2fa_recovery_codes` |
+| V16 | `V16__llm_usage_estimated_cost.sql` | `llm_usage` 增 `estimated_cost_micro_cny BIGINT NULL` |
+| V17 | `V17__user_anonymized_at.sql` | `users` 增 `anonymized_at DATETIME(6) NULL`（位于 `deleted_by` 之后，复用 `idx_users_deleted_at`，不新增索引） |
+
+下一支迁移从 **V18** 起顺序递增；不跳号、不改写已应用迁移。当前 schema 不含用户日统计与模型目录/模板表（见 §2、§5.17、§5.22）。
 
 规则：
 
-1. 已应用的迁移不改 checksum；新增变更一律新版本号。
-2. `V5`/`V6` 重排后，`yilian_test` 直接 drop 重建；`yilian` 本地库从 V3 顺序升到 V6。
-3. 生产迁移前自动快照：`mysqldump --single-transaction --routines --triggers`；快照文件不进 git。
-4. `out-of-order` 在所有 profile 固定 `false`；不靠它掩盖版本错位。
-5. 迁移在一个 `V*` 文件内按“表 → 索引 → 约束 → 触发器 → 分区”顺序；不要跨文件循环依赖。
-6. `sentence_versions` 的不可变触发器必须在建表后立刻创建；`attempts`/`attempt_gradings`/`review_logs` 同理。
-7. `error_log`/`admin_audit_log` 的分区建表语句与索引一起；后续月份由 `PartitionMaintenanceJob` 补，不走 Flyway。
+1. 已应用迁移不改写（含注释）；新增变更一律使用新版本号，文件名 `V{n}__snake_case.sql`。
+2. `spring.flyway.out-of-order=false` 在所有 profile 固定；不靠 out-of-order 掩盖版本错位。
+3. 迁移前快照与恢复流程见 `docs/BACKUP-RESTORE.md` §4；已应用迁移 checksum 对齐（flyway repair）见 `docs/BACKUP-RESTORE.md` §5；快照文件不进 git。
+4. 单个 `V*` 文件内按「表 → 索引 → 约束 → 触发器 → 分区」顺序；不要跨文件循环依赖。
+5. `sentence_versions` 的不可变触发器随建表立即创建；`attempts` / `attempt_gradings` / `review_logs` 同理。
+6. `error_log` / `admin_audit_log` 的分区建表语句与索引一起落；后续月份由 `PartitionMaintenanceJob` 补，不走 Flyway。
+7. 禁止手改生产库；未知异常/业务变更一律经新迁移与发布流程。
 
 ### 12.2 前置快照
 
-- 本地：`scripts/snapshot-local.ps1`（待建）在 `mvn flyway:migrate` 前执行 `mysqldump` 到 `.runtime/snapshots/`（已忽略）。
-- 生产：发布流水线第一步做全量快照 + binlog 位点；失败即停止迁移。
-- 恢复演练：每季度一次，记录 RPO/RTO。
+- 本地与生产迁移前快照、binlog 位点及恢复步骤按 `docs/BACKUP-RESTORE.md` §4 执行；快照文件不进 git。
+- 已应用迁移的 checksum 对齐（flyway repair）按 `docs/BACKUP-RESTORE.md` §5 执行。
+- 季度恢复演练按 `docs/BACKUP-RESTORE.md` §7 执行。
 
 ### 12.3 测试库
 
-- `yilian_test` 由集成测试创建；本次收口时允许 `DROP DATABASE yilian_test` 后重建。
-- 测试不使用 `out-of-order`；`AuthFlowIntegrationTest` 去掉 `spring.flyway.out-of-order=true`。
-- 本地 `application-local.yml` 去掉 `spring.flyway.out-of-order: true`。
+- `yilian_test` 由集成测试创建，可 `DROP DATABASE` 后重建；重建与恢复步骤见 `docs/BACKUP-RESTORE.md` §5。
+- 测试不使用 `out-of-order`；本地 `application-local.yml` 不启用 `spring.flyway.out-of-order=true`。
 
 ---
 
 ## 13. 决策记录
 
-| 编号 | 决定 | 理由 | 被否方案 | 影响面 |
-|---|---|---|---|---|
-| D-001 | `attempts` 拆提交 + `attempt_gradings` 判分；重复 attemptId 返回原结果；游客只落本地 | 幂等、改判追加、统计不污染、append-only 一次满足 | 单表 UPDATE；复核写新 attempt；游客服务端落库+所有权迁移表 | practice 表、API、统计、游客升级 |
-| D-002 | `sentences` 身份 + `sentence_versions` 快照；`sentences.version` 为银行级游标 | 改题可回放、增量 tombstone、导入回滚 | 只保留 `sentences.version` 原地更新；单独 `content_changes` 表 | content 表、增量接口、attempt 绑定 |
-| D-003 | 软删统一 `deleted_at/deleted_by`；`enabled` 仅启停 | 避免“disabled 当删除”歧义；审计可追溯 | `enabled=false` 当软删；`is_deleted` 布尔 | 所有可软删表 |
-| D-004 | `due_at DATETIME(6)` UTC；日界用用户 IANA 时区；`stat_date DATE` 仅用于本地日聚合 | DATE 无法表达跨时区到期瞬间 | `due DATE`；全库本地时间 | reviews、统计、API |
-| D-005 | `error_log`/`admin_audit_log` 存真实 actor/user id + 快照名；JSON 日志仍脱敏 | 后台要按用户检索；脱敏只针对日志输出 | 表里也存 `u***56` | 审计、异常页、日志 |
-| D-006 | 采用完整 FSRS：四档评分、期望保留率、参数版本；M2 先调度+默认权重，优化器 M2.1 | 用户明确选择 FSRS；无数据时优化器不可验证 | 三档 SRS；FSRS 只预留字段；现在上完整优化器 | M2 范围、`reviews`/`review_logs`、依赖、测试 |
-| D-007 | 导入按 PRD 重建：预览→提交→批次；现有 `import_batch` 仅上传基础设施 | PRD §16 要求行级原因/整批回滚；异步轮询不能替代预览 | 保留现有 upload→PROCESSING→resume；只做前端 mock | content/import API、前端 ImportPage、V5/V6 |
-| D-008 | 最终表名：`users`、`admin_audit_log`、`import_batches`；弃用 `app_user`/`operation_log`/`import_batch` | 与 PRD §8/§18 对齐 | 保留旧名 + 文档映射 | 迁移、JPA 实体、测试 SQL |
-| D-009 | 不建全文/JSON/向量索引；后台日志用 LIKE，等慢查询实测 | AGENTS §7 明确禁止提前上 | 先上 FULLTEXT/多值索引 | 日志检索性能、后续迁移 |
-| D-010 | Flyway 版本连续；移除 `out-of-order`；测试库可重建；已应用迁移不改 | 迁移必须可复现 | 保留 out-of-order；改历史迁移 | 迁移、CI、本地启动 |
-| D-011 | V1 不按 90 天清理 attempts；保留 append-only | PRD §16 与 AGENTS §2.5 冲突；先保证错题/复习可回放 | 90 天硬删；拆原始文本表 | 保留策略、存储、后续归档 |
-| D-012 | 内部 ID BIGINT，attempt UUID，sentence ULID；API 中 BIGINT 序列化为字符串 | 避免 JS 精度；客户端 UUID 幂等 | 全 BIGINT 自增 attempt；全 UUID | API 类型、前端 Zod |
-| D-013 | REST 统一 `ApiResponse` + `ApiCode`，不用 `ProblemDetail` | 新 AGENTS §3.6 已改；前端已按信封实现 | ProblemDetail + 枚举 | API.md、openapi、前端 |
-| D-014 | 邀请码只存 SHA-256 + 前缀；一码一人 | 不在库中存明文凭据；可展示列表 | 明文 code；JWT 邀请 | 注册、后台 |
-| D-015 | 申诉通过不物理追加 `chunks[].answers`，用 `appeals` overlay | 已发布题目不可变；避免原地 UPDATE | 追加到 sentence_versions；新建版本 | 判分、申诉、内容版本 |
-| D-016 | 不建 `practice_sessions`/`user_settings`/`sentence_answer_variants` | 分别可派生/并入 users/用 overlay | 各建一张表 | 表数量、查询 |
-| D-017 | 新增 `io.github.open-spaced-repetition:fsrs:1.0.0`（MIT，Java 17）；优化器不随库提供 | 自研调度风险高；库维护活跃、API 覆盖四档/保留率/参数 | 自研 FSRS；JNI `fsrs-rs`；Python sidecar | 依赖白名单、构建、漏洞面 |
-| D-018 | attempt 幂等以 `attempts.id` PK 为准；同 ID 不同载荷 409 | AGENTS §3 唯一约束兜底；离线重放要返回成功 | 通用 `idempotency_record` 409；应用层内存去重 | practice API、错误码 |
-| D-019 | `review_logs` 不按 90 天清理；至少 2 年 | FSRS 参数优化需要历史 | 与 attempts 一起清 | 存储、优化器 |
-| D-020 | FSRS UI 三档是投影：`REVIEW && scheduled_days>=14` 才显示已掌握 | 保留 PRD 三档，又不丢 FSRS 内部状态 | 直接用 FSRS 四态展示；两次全对即掌握 | 复习页、API、测试 |
-| D-021 | `error_log`/`admin_audit_log` 月分区，保留期 DROP PARTITION | 避免大表 DELETE；满足 30 天/1 年 | 单表 DELETE；月表 | 迁移、运维、清理任务 |
-| D-022 | 迁移前自动快照；生产禁止 `flyway clean` | AGENTS §3 迁移前快照 | 无快照直接 migrate | 发布流程、恢复 |
-
----
-
-## 14. 需求增量登记
-
-| 编号 | 需求 | 来源 | 判断 | 理由 / 影响 |
-|---|---|---|---|---|
-| R-01 | 完整 FSRS（四档、期望保留率、参数优化） | 本轮 Q4 用户选择 | **进本次范围（扩大）** | 超出 PRD §5.3 三档；新增 `review_logs`/`fsrs_parameter_versions`/依赖；M2 出口改为“FSRS 调度可用”，优化器 M2.1 |
-| R-02 | 导入按 PRD 重建（预览/提交/行级原因/回滚） | 本轮 Q2 用户选择 | **进本次范围** | 现有异步 `import_batch` 只保留为上传基础设施；前端 ImportPage 需改 |
-| R-03 | attempts 拆提交/判分；重复返回原结果；游客本地 | 本轮 Q1 用户选择 | **进本次范围** | 影响 practice 表、API、统计 |
-| R-04 | 句库身份 + 不可变快照 + 增量游标 | 本轮 Q2 用户选择 | **进本次范围** | 影响 content 表、增量接口、attempt 绑定 |
-| R-05 | 迁移顺序收口 + 移除 out-of-order | 本轮 Q5 用户选择 | **进本次范围** | 影响 V5/V6、测试库、CI |
-| R-06 | 三题定级 | GAP P0 / 原型 | **推后** | 本次页面清单未列；不建表、不写 API |
-| R-07 | 积压熔断 / 顺延 | GAP P0 / 原型 | **推后 V2** | FSRS 已负责调度；降载 UI 后续 |
-| R-08 | LLM 申诉裁决 / 复核 | PRD §5.1 / M3 | **M3 实现** | M2 只记录 appeal/dispute；不伪造 LLM |
-| R-09 | 模型目录 / Prompt / 用量 / 系统配置 | PRD §17 | **M3 建表** | 只登记；`app_settings` M1 例外 |
-| R-10 | 统计看板 / user_daily_stats | PRD §4 / M3 | **M3** | M2 先查 attempts；M3 建聚合表 |
-| R-11 | 2FA / IP 白名单 | GAP P0 | **推后公网前** | 不影响本次表结构 |
-| R-12 | 用户导出 / 删号匿名化 | GAP P0 | **推后** | `users.deleted_at` 预留；30 天后匿名化 |
-| R-13 | PWA / 离线队列 | PRD M4 | **推后** | 前端可做离线提示；不做同步表 |
-| R-14 | 题库五态 / 回收站 | GAP P0 / PRD §16 | **进本次** | `status` + `deleted_at` |
-| R-15 | 90 天 attempts 清理 | PRD §16 | **推后/待定** | 与 append-only 冲突；见 D-011 |
-| R-16 | 全文索引 / 向量库 | AGENTS §7 | **否决** | 未实测慢查询 |
-| R-17 | 申诉通过物理追加 `answers` | PRD §5.1 | **否决“原地追加”** | 用 appeals overlay；不改已发布版本 |
-| R-18 | `auth_sessions` 自建会话表 | 早期建议 | **否决** | 新 AGENTS 已定 Spring Session JDBC |
-| R-19 | `user_settings` / `practice_sessions` / `sentence_answer_variants` | 早期候选 | **否决** | 并入 users / 派生 / overlay |
-
----
-
-## 15. 待确认 / 默认值
-
-| 项 | 默认 | 需要你确认 |
+| 主题 | 当前决定 | 理由 / 取舍 |
 |---|---|---|
-| FSRS 优化器上线时间 | M2.1，不阻塞 M2 调度 | 是否接受“表先建、优化器后置”；否则 M2 需再扩 |
-| FSRS 学习步长 | `[1d]`，答错次日 | 是否坚持 PRD 的“次日”；若改成分钟级，产品文案要改 |
-| FSRS 四档映射 | 按 §8.2 | 是否接受由分数/提示/耗时派生，不新增自评按钮 |
-| 邀请码 | M1 建表；local 可关、prod 开 | 注册是否 V1 就强制邀请码 |
-| `users` 改名 | 由 `app_user` 迁移为 `users` | 是否保留 `app_user` 兼容旧代码 |
-| `admin_audit_log` 改名 | 由 `operation_log` 迁移 | 同上 |
-| attempts 90 天保留 | V1 不清理 | 是否接受与 PRD §16 的偏差 |
-| `java-fsrs` 依赖 | 批准 | 白名单外依赖；需要你确认 D-017 |
-| 三题定级 | 已闭环（2026-10-24）：纯本地前端先行 | 不建表、不写 API，R-06 维持；经用户确认纳入本轮页面清单 |
+| 提交与判分 | `attempts` 存一次提交，`attempt_gradings` 存每次判分/复核/改判；两者 append-only；重复 `attemptId` 返回原结果；游客只落本地 | 幂等、改判追加、统计不污染；不采用单表 UPDATE 或复核写新 attempt |
+| 句子身份与内容快照 | `sentences` 存身份/当前版本指针/银行级游标，`sentence_versions` 存不可变内容 | 改题可回放、增量 tombstone、导入回滚；不采用只原地更新 `sentences` 或另建 `content_changes` |
+| 软删口径 | 统一 `deleted_at` / `deleted_by`；`enabled` 只表示启停 | 避免“disabled 当删除”歧义；不采用 `is_deleted` 布尔 |
+| 时间口径 | 全库 UTC `DATETIME(6)`；`reviews.due_at` 为 UTC 到期瞬间；日界用用户 IANA 时区；`stat_date DATE` 仅用于候选日聚合 | `DATE` 无法表达跨时区到期瞬间；不采用全库本地时间 |
+| 审计与日志标识 | `admin_audit_log`/`error_log` 存真实 `actor_id`/`user_id` 与快照名；JSON 日志脱敏 | 后台可按用户检索；脱敏只作用于日志输出 |
+| 复习排程 | 四档评分 + FSRS-6 状态/稳定性字段；到期按与本地引擎对齐的四分支公式推进，消费 GLOBAL ACTIVE 权重版本；优化器独立产出候选权重 | 保持本地游客与服务端节奏一致，同时复用 FSRS-6 模型与参数优化；不采用完整 FSRS 调度器的学习步/模糊化路径 |
+| 导入流程 | 预览 → 提交 → 批次查询/回滚，`import_batches` + `import_batch_rows` 记录逐行原因 | 支持行级校验与整批回滚；不采用上传→PROCESSING→resume 的异步轮询 |
+| 表名 | 统一使用 `users`、`admin_audit_log`、`import_batches`、`import_batch_rows` | 与 PRD §8/§18 对齐；不保留旧实体名映射 |
+| 索引策略 | 不建全文索引、JSON 多值索引、向量索引；后台日志用 `LIKE` | AGENTS §7 禁止在未实测慢查询前引入；等有慢查询证据再加 |
+| 迁移纪律 | Flyway 版本连续（当前 V1–V17，下一支 V18 起）；禁用 out-of-order；已应用迁移不改；测试库可重建 | 迁移必须可复现；不靠 out-of-order 掩盖版本错位 |
+| attempts 保留 | 不按 90 天清理，保留 append-only 历史 | PRD §16 的 90 天保留与 AGENTS §2.5 冲突；错题/复习回放优先 |
+| ID 类型 | 内部 ID `BIGINT AUTO_INCREMENT`；attempt `CHAR(36)` UUID；sentence `CHAR(26)` ULID；对外 JSON 中 BIGINT 序列化为字符串 | 避免 JS 精度问题；客户端 UUID 支撑幂等 |
+| 响应信封 | REST 统一 `ApiResponse` + `ApiCode`，不使用 `ProblemDetail` | AGENTS §3.6 契约；前端已按信封实现 |
+| 邀请码 | 只存规范化邀请码的 SHA-256 与前缀；一码一人（`used_by` 唯一） | 不在库中存明文凭据；可展示列表 |
+| 申诉 overlay | 已通过申诉作为 `appeals` overlay 参与后续判分，不物理追加 `sentence_versions.chunks[].answers` | 已发布题目不可变，避免原地 UPDATE；不新建内容版本 |
+| 不建表 | 不建 `practice_sessions`、`user_settings`、`sentence_answer_variants` | 分别可派生、并入 `users`、用 `appeals` overlay 表达 |
+| FSRS 依赖 | 使用 `io.github.open-spaced-repetition:fsrs:1.0.0`（MIT）；优化器为仓库内自研 SGD 实现 | 复用官方 FSRS-6 常量与可提取率/记忆状态公式；避免自研调度库或外部 sidecar |
+| attempts 幂等 | 以 `attempts.id` 主键为准；同 ID 不同载荷返回 409 | 唯一致约兜底；离线重放返回成功；不经过通用 `idempotency_record` |
+| review_logs 保留 | 不按 90 天清理，至少保留 2 年 | FSRS 参数优化需要完整历史；不与 attempts 一起短期清理 |
+| UI 三档投影 | `state=NEW/LEARNING/MASTERED` 与 `fsrs_state` 并存；学习分支间隔 ≥5 归档为 `MASTERED`/`REVIEW`；失败回炉 `LEARNING` | 保留 PRD 三档展示，又不丢 FSRS 内部状态；不直接用四态展示 |
+| 日志分区 | `error_log`/`admin_audit_log` 按 `created_at` 月分区，保留期用 `DROP PARTITION` | 避免大表行级 DELETE；满足 30 天/1 年保留 |
+| 迁移前快照 | 迁移前留存可恢复快照；生产禁止 `flyway clean` | AGENTS §3 迁移前快照要求；流程见 `docs/BACKUP-RESTORE.md` §4–§5 |
 
 ---
 
-## 16. 对现有骨架的直接改动
+## 14. 需求与字段映射约定
 
-| 现有实现 | 目标 | 影响文件 |
-|---|---|---|
-| `app_user` | 迁移为 `users`，补账号字段 | `AppUser.java`、`AppUserDao`、`AuthFlowIntegrationTest`、所有 SQL |
-| `operation_log` + 脱敏 `user_id` | 新建 `admin_audit_log`，存 `actor_id/actor_name` | `JdbcOperationLogRecorder`、`OperationLogAspect`、`LogCleanupJob`、测试 |
-| `error_log.user_id VARCHAR(32)` 脱敏值 | `user_id BIGINT` + `operator`；月分区 | `V2` 重建、`JdbcErrorLogRecorder`、后台检索 |
-| `import_batch`（upload→PROCESSING→resume） | `import_batches` + `import_batch_rows`（preview→commit→rollback） | `upload/**`、`ImportPage.tsx`、`ImportPage.test.tsx`、API 客户端 |
-| `spring.flyway.out-of-order=true` | 移除；V5/V6 重排；测试库重建 | `application-local.yml`、`AuthFlowIntegrationTest`、迁移文件 |
-| `RateLimitDecision.allowed()` 静态工厂与 record accessor 冲突 | 已修为 `permit()`；保留测试 | `RateLimitDecision`、`RateLimitService` |
-| `StorageProperties` 格式 | `mvn fmt:format` 归一 | `StorageProperties.java` |
+当前数据模型以 §2–§13 为当前状态；新增需求按以下规则落位：
 
-> 这些改动应在 `docs/API.md` 冻结前完成最小收口；字段变更同步 `docs/DATA-MODEL.md` 变更记录。
+- 仅涉及接口行为或展示：更新 `docs/PRD.md` 与 `docs/API.md`，不改 schema。
+- 涉及表、字段、约束、索引或保留策略：先更新本文件（§5–§11），再新增 Flyway 迁移（§12），并同步 `docs/API.md`、`server/` 实体/DTO 与 `web/`/`admin/` 类型。
+- 优先复用既有结构：可由 `attempts`、`reviews`、`review_logs`、`sentence_versions` 派生，或由 `appeals` overlay 表达的需求不新增表。
+- 未建表候选（`user_daily_stats`、`llm_providers`、`llm_models`、`prompt_templates`）仅在需求确认后按新迁移引入，不改写既有迁移。
 
 ---
 
-## 17. 变更记录
+## 15. 当前默认值与约定
 
-| 日期 | 版本 | 变更 | 作者 |
-|---|---|---|---|
-| 2026-10-24 | v0.1 | 初稿：实体边界、FSRS、表结构、迁移规划 | 技术负责人 |
-| 2026-10-24 | v0.1.1 | 补 `admin_audit_log.module`，满足后台按模块筛选 | 技术负责人 |
-| 2026-11-06 | v0.2 | 025 申诉 LLM 裁决：§5.10 补两级裁决口径（LLM 初裁产 AI 意见 status 保持 PENDING → 人工终审 ACCEPTED/REJECTED；UNAVAILABLE 占位语义；ACCEPTED 经判分 overlay 参与判分，DISPUTE 排除语义不变）；新增 §5.19 `prompt_versions` 注册表（V13，ask/review/appeal 首版种子幂等，行内容不改写、label 流转表达启用态）；§6 枚举 `PromptStatus`→`PromptLabel`（M3 四态模板形状作废）；§5.9 MODEL 行 prompt_version_id 落值；V13 进迁移清单；可变投影表清单补 prompt_versions | 实现工程师 |
-| 2026-11-17 | v0.3 | 027B provider 密钥加密入库：新增 §5.20 `llm_provider_keys`（V14，provider_id 主键逻辑引用目录条目、AES-256-GCM 密文、key_last4 尾 4 位辨识、updated_at 留痕；密钥投影表允许受控 UPDATE/DELETE，与 prompt_versions 的 append-only 区分）；§2 表清单补 ai/llm_provider_keys 行；§4 可变投影表清单补 llm_provider_keys；迁移清单 V14 行；主密钥 `YILIAN_SECRET_MASTER_KEY` 口径（prod fail-fast、local dev 值禁复用）与解析链 DB>env>legacy 见 §5.20 | 实现工程师 |
-| 2026-11-17 | v0.4 | 028 答疑 LLM 配置全可改：§6.11 登记 `llm.tutor` 键形状扩展（017 的 `{"schemaVersion":1,"enabled":bool}` → 028 扩 `baseUrl`/`model` 可空覆盖字段，fail-closed 解析 + 裸布尔兼容；生效优先级目录激活 > 覆盖 > env，API.md §8.14）；§5.20 注明 `llm_provider_keys` **预留 id=`tutor`** 行（答疑密钥复用本表与 027B 加密基建，不新建表、不新建迁移；不属于任何目录条目、目录增删不触碰；密钥链本行密文 > `YILIAN_LLM_API_KEY` env > 空；与覆盖写同事务）；§6.11 补登记 `llm.providers`/`llm.active` 两键形状（022 已投产，随本批一并入表） | 实现工程师 |
-| 2026-11-18 | v0.5 | 032 管理员 2FA：§5.1 `users` 补三列（totp_secret_cipher AES-256-GCM 密文/totp_enabled/totp_enrolled_at，存量账号默认未启用——黑盒套件登录路径零变化）；新增 §5.21 `user_2fa_recovery_codes`（V15，BCrypt 哈希投影、使用落 used_at 不删行、disable/reset-2fa 同事务删行——凭据投影删除非历史抹除）；§2 实体清单补 account 行；迁移清单 V15 行（快照 pre-v15-2fa-snapshot.sql）；主密钥纪律复用 §5.20 的 `YILIAN_SECRET_MASTER_KEY`（SecretCipher 由 027B 加密器抽取至 common/security，TOTP 密钥入库复用同一加密） | 实现工程师 |
-| 2026-11-18 | v0.6 | 033 预算护栏：§5.18 `llm_usage` 补 `estimated_cost_micro_cny BIGINT NULL` 列（V16，微元整数口径 ROUND_HALF_UP，按 `llm.budget` 定价推算——无定价 NULL=不计入预算 fail-open、历史行不回填 append-only）与预算护栏消费口径注（UTC 自然月 SUM、三态 OK/WARN/EXCEEDED，管理端用量视图 API.md §8.17）；§2 实体清单 llm_usage 行同步；迁移清单 V16 行（快照 pre-v16-budget-snapshot.sql）；配置事实键 `llm.budget`（`{"schemaVersion":1,"monthlyBudgetCny":数字或null,"pricing":对象或null}`，API.md §8.14.2）随 §6.11 app_settings 键域记档 | 实现工程师 |
-| 2026-11-18 | v0.7 | 035 strict JSON 契约双执行点（GAP 029 DEF-01 方向①）：§5.19 增「035 注」——复核/初裁输出契约的 wire 级执行点移到 builder 用户消息末尾指令块（代码侧静态文本），系统提示语义未变故 **V13 种子不追加行、无迁移**，与「治理完备」的权衡如实披露（治理面覆盖指令块=登记新版本时写进新系统提示内容，历史行不改写）；ask 链路自由文本不动 | 实现工程师 |
-| 2026-11-19 | v0.8 | 036 自助删号（GAP pending-20261117 P0-05）：§5.1 `users` 补 `anonymized_at DATETIME(6) NULL` 列（V17，紧跟 deleted_by、不新增索引复用 idx_users_deleted_at）+ 匿名化口径注（身份字段处置清单/设置回默认/学习记录 append-only 不动/无自助撤销/占位 username 保留外键语义）；§11 保留与删除 users 行改「已上线为日调度」并登记 `AccountAnonymizationJob`（扫描条件/幂等重入/单用户事务/配置键 `yilian.account.anonymize-grace-days`+`yilian.account.anonymization-cron`/审计=结构化日志不落 admin_audit_log 的理由）；§12.1 迁移清单 V17 行（快照 pre-v17-self-delete-snapshot.sql） | 实现工程师 |
+| 项 | 当前口径 |
+|---|---|
+| FSRS 四档映射 | 由 `kind`、`score`、`hints_used`、`duration_ms` 派生，见 §8.2；不新增自评按钮 |
+| FSRS 排程节奏 | 失败/看答案次日到期；学习中全对间隔 `min(7, scheduled_days+2)`，达到 5 归档；已归档全对只刷新痕迹，见 §8.3 |
+| FSRS 权重 | 默认消费 V9 GLOBAL 原型种子；管理员可经优化器产出 21 维候选并启用为 ACTIVE；单 owner 至多一个 ACTIVE，见 §5.13、§8.5 |
+| 邀请码 | 注册是否强制由配置 `yilian.registration.invite-required` 控制（local 默认 false，prod 默认 true）；邀请码只存 SHA-256 与前缀 |
+| attempts 保留 | 当前不按 90 天清理，append-only 历史完整保留 |
+| 账号删除 | 软删后 30 天冷静期（配置 `yilian.account.anonymize-grace-days` 默认 30），到期由 `AccountAnonymizationJob` 匿名化 |
+| 第三方依赖 | `io.github.open-spaced-repetition:fsrs:1.0.0`（MIT）；优化器内置 `java-sgd-m2.1`，不依赖 Python/sidecar |
+| 迁移基线 | 当前迁移 V1–V17；下一支从 V18 起；快照与 repair 见 `docs/BACKUP-RESTORE.md` §4–§5 |
+
+---
+
+## 16. 当前落地状态与实现约定
+
+- 表结构以 `server/src/main/resources/db/migration/` 的 V1–V17 为最终事实；JPA 实体放模块 `entity`，复杂查询返回 DTO/VO，不维护两套映射（AGENTS §3.1）。
+- 全部物理外键已移除，逻辑关系与应用层校验见 §4.5；幂等与去重由唯一索引兜底（§9）。
+- 不可变表触发器、软删、月分区、保留策略与调度任务见 §4.3、§10.2、§11。
+- 已落地能力：账号/2FA/恢复码/匿名化、题库与不可变句子版本、导入批次、答题/判分/申诉/复习/权重优化、Prompt 版本、LLM 用量与 provider 密钥、审计与异常分区、系统配置。
+- 下一支迁移从 V18 起；字段变更顺序：本文件 → Flyway 迁移 → 实体/DTO → `docs/API.md` 与前端类型。
+
+---
+
+## 17. 变更约定
+
+本文件是当前数据模型的唯一事实源，随代码与迁移保持同步；历史改动见 git 提交历史。
+
+- 新增或修改表、字段、约束、索引、分区或保留策略：先更新本文件，再新增 Flyway 迁移（§12），并同步 `docs/API.md`、实体/DTO 与前端类型。
+- 已应用迁移不可改写（含注释）；下一支版本从 V18 起。
+- 本文件只描述当前 schema 与当前设计约定。

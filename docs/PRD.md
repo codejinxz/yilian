@@ -1,17 +1,16 @@
-# 译练 · 产品需求文档（V1）
+# 译练 · 产品需求文档
 
-| 项 | 内容 |
-|---|---|
-| 版本 | v1.0 |
-| 日期 | 2026-10-23 |
-| 状态 | 定稿 |
-| 范围 | V1：语块填空 + 整句翻译 |
+本文件描述译练的产品定位、能力边界与验收口径。实现细节以当前代码、`docs/API.md` 与 `docs/DATA-MODEL.md` 为准；三者不一致时先修正文档再改实现。
 
 ## 0. 一页速览
 
-「译练」是面向中文母语者的中译英刻意练习工具。用户看到中文句子，先以语块填空把关键表达写对，再过渡到整句自由翻译；系统即时给出可解释的批改，并把错句排进复习队列。
+「译练」是面向中文母语者的中译英刻意练习工具。用户看到中文句子，先以语块填空把关键表达写对，也可以直接做整句自由翻译；系统即时给出可解释的批改与批注，并把错句排进复习队列。
 
-V1 是单机部署的 Web 应用（PWA），先本机使用，但预留多用户注册与管理员题库导入。
+项目包含三端：
+
+- `server/`：Spring Boot 后端，提供账号、题库、练习判分、FSRS 复习、统计、AI 增强与管理接口。
+- `web/`：学员端 PWA（React），一屏一句的练习界面；游客与离线场景由前端本地引擎承担。
+- `admin/`：独立管理端（Skyroc Admin / Ant Design 6），覆盖运营、内容、模型、申诉、日志与运维。
 
 ## 1. 定位与非目标
 
@@ -25,106 +24,112 @@ V1 是单机部署的 Web 应用（PWA），先本机使用，但预留多用户
 - 自由翻译无人批改，写了也不知道错在哪
 - 逐词对照会强化直译习惯，反而损害语感
 
-### 1.3 非目标（V1 明确不做）
+### 1.3 非目标（当前明确不做）
 
 - 不做社交、排行榜、打卡社区
 - 不做语音与口语评分
 - 不做原生 App
 - 不做多语言界面
 - 不做付费与订阅
-- 不做公开题库市场
+- 不做公开题库市场与开放 UGC
+- 不做 AI 外教：题目答疑只做面向当前题目的被动一问一答，不主动教学、不自由对话、不参与判分
 
 ## 2. 用户与身份
 
 | 身份 | 标识 | 数据归属 | 能力 |
 |---|---|---|---|
-| 游客 | `device_id`（浏览器生成 UUID） | 本地 IndexedDB | 刷公共题库，记录留本地 |
-| 用户 | `user_id` | 服务端 | 错题、复习队列、个人题库、跨设备 |
-| 管理员 | `user_id` + `role=ADMIN` | 服务端 | 导入/发布公共题库、管理用户 |
+| 游客 | `device_id`（浏览器生成 UUID） | 本地 IndexedDB | 匿名浏览公开题库，用本地引擎完成定级、练习、复习与统计；记录只存本机，不产生服务端练习数据 |
+| 用户 | `user_id` | 服务端 | 邀请码注册后使用完整练习主链路：错题、FSRS 复习队列、统计、AI 答疑/复核/申诉 |
+| 管理员 | `user_id` + `role=ADMIN` | 服务端 | 通过独立管理端管理用户、题库、导入、申诉、模型、Prompt、日志与运维；`/api/admin/**` 由服务端强制 `ROLE_ADMIN` |
 
-游客升级：注册时按 `device_id` 把本地 attempts 迁移到新账号，迁移成功后清空本地队列。
+游客与登录用户共用同一套页面与交互契约，按登录态切换数据源：
 
-游客练习引擎（2026-10-24 增补）：在服务端练习切片落地前，游客与登录用户的练习/复习/统计由前端本地引擎承担——匿名拉取公开题库（`GET /api/banks/**`，PUBLIC_OR_USER），判分与排程全部本地完成，记录只存本机；服务端零游客态（DATA-MODEL D-001）。
+- 游客：匿名拉取公开题库（`GET /api/banks/**`），判分、排程、统计与离线队列全部在浏览器本地完成，服务端不保存游客态数据。
+- 登录用户：练习、复习、统计请求直达服务端；本机未提交的离线答卷与游客期记录可通过 `guest-upgrade` 批量并入账号。
+- 游客升级：登录或注册成功后，前端把本机尚未迁移的 attempt 按批提交到账号（每批最多 100 条，按 `attemptId` 幂等，载荷冲突整批拒绝）。本机原始记录保留，完成标记按 `attemptId` 增量记录，失败批次保留在本地可重试。
+- 管理员职责包含邀请码生成、用户启停/角色/重置密码/重置两步验证/软删、答题原文受控查看、单用户导出、题库与题目管理、导入批次、申诉终审、模型与 Prompt 配置、异常/操作日志检索、会话吊销与限流观测。
 
 ## 3. 核心循环
 
 取题 → 作答 → 即时判定 → 批注 → 入错题 → 到期复习
 
-一屏一句。没有侧边栏，没有仪表盘。
+一屏一句。没有侧边栏，没有仪表盘。「今日」只做启动台，一次点击进入第一题；练习页可打开当前题库的题目清单，按已练/未练状态直接跳题。
 
-## 4. V1 范围
+## 4. 范围
 
-| 模块 | V1 | 说明 |
+| 模块 | 当前状态 | 说明 |
 |---|---|---|
-| 语块填空 | ✅ | 主练习模式，判定 100% 本地 |
-| 整句翻译 | ✅ | 本地即时反馈 + 服务端深度批改 |
-| 语块排序 | ❌ V2 | |
-| 改错 | ❌ V2 | |
-| 账号与权限 | ✅ | 注册、登录、游客升级、管理员 |
-| 题库导入 | ✅ | 管理员，JSON/CSV |
-| 错题与复习 | ✅ | 简化三档 SRS（见 5.3） |
-| 统计 | ✅ | 基础：正确率、错误类型分布 |
-| 离线 | ✅ | 填空完全离线；整句离线仅本地反馈 |
+| 语块填空 | 已实现 | 主练习模式；服务端与本地引擎共用同一归一化与判分口径 |
+| 整句翻译 | 已实现 | 本地要点覆盖粗判；登录用户可对已判分提交发起模型复核（append-only） |
+| 语块排序 / 改错 | 未实现 | 不在当前范围 |
+| 三题定级 | 已实现 | 首次打开本地完成，可整体跳过，设置页可重新定级；只给起点，不贴等级标签 |
+| 账号与权限 | 已实现 | 邀请码注册、登录、图形验证码、双 token 会话、CSRF、改密、TOTP 两步验证、bootstrap 管理员、管理员接口鉴权 |
+| 题库管理与导入 | 已实现 | 管理端题库/题目 CRUD、文件导入 preview → commit → rollback、行级错误预览、指纹去重、版本快照 |
+| 错题与复习 | 已实现 | FSRS 权重驱动的四分支排程、复习队列、错题本、积压降载与顺延 |
+| 统计 | 已实现 | 正确率、平均分、按模式统计、14 天趋势、最近记录、连续天数、错误考点分布 |
+| 离线 | 已实现 | 游客本地引擎；登录用户当前页断网可作答并进入本地离线队列，恢复网络自动补交；整页离线冷启动不支持 |
+| 题目答疑 / 模型复核 / 申诉初裁 | 已实现 | 被动答疑、复核追加 MODEL 判分行、申诉 LLM 初裁 + 管理员人工终审；失败均有固定文案降级 |
+| 模型与预算配置 | 已实现 | 多 Provider 目录、三协议、密钥写-only 加密入库或环境变量、Prompt 版本、用量账本、月度预算护栏 |
+| 导出与删号 | 已实现 | 本机 JSON 导出、本人服务端数据导出、自助删号（30 天冷静期后匿名化） |
+| 管理端 | 已实现 | 独立应用 `admin/`，10 个管理页面，默认 `/overview` |
 
 ## 5. 练习模式
 
 ### 5.1 语块填空
 
-界面：中文原句在上，需要填的语块用朱红下划线标出并编号；英文骨架在下，挖空按单词拆分，一个单词一个输入框。
+界面：中文原句在上，需要填的语块用朱红下划线标出并编号；英文骨架在下，输入框随内容变宽，长单词不截断；英文原句较长时自动缩小字号，避免单词被遮挡。
 
-判定流程：
+判定流程（`norm-1` / `rubric-1`，客户端本地引擎与服务端逐值同口径）：
 
-1. 归一化：转小写、去首尾空格、压缩连续空格、弯引号→直引号、全角→半角、去句末标点
-2. 逐词与 `answers[]` 对应位置比对；整块连续输入命中任一 answer 时，整个语块算全对
-3. 全对 100 分；部分对 = 命中词数 / 总词数 × 100
-4. 任一词未命中 → 该句进入错题
+1. 归一化：NFKC、全角转半角、弯引号转直引号、转小写、压缩空白、去句末标点
+2. 整块命中任一可接受答案时，该语块算全对
+3. 否则按规范答案（`answers[0]`）逐词按位置比对；部分对 = 命中词数 / 总词数 × 100
+4. 任一词未命中即产生带考点标签的批注（含规范答案与最小修改）；`score < 100` 进入错题/复习判定
 
-提示：首字母 / 词数 / 答案三级，按语块编号给出。
+提示：按语块编号提供三级提示阶梯——首字母 → 词数 → 答案；默认收起，按需展开。第三级只展示规范答案，不自动代填。
 
-看答案：直接填入正确单词，本题记为学习中，不计入正确率；参考译文与解析照常展示。
+改对才过：`score < 100` 的首次提交必须重打（`RETRY`）或显式选择「看答案」（`REVEAL`）才能进入下一题。看答案记为学习中，不计入正确率；参考译文与解析照常展示。`RETRY` 不触发复习排程。
 
-布局：输入框随输入内容变宽，长单词不截断；英文原句较长时自动缩小字号，避免单词被遮挡。
+批注与申诉：
 
-申诉：每槽旁有「我觉得也对」。异步送 LLM 裁决；通过则把答案追加进 `answers`，标记 `source: "llm"`，并记录一次 `appeal` 事件。
-
-提示：首字母按钮，默认关闭。
-
-两种模式都支持一次「模型复核」：本地判分后，用户可请求复核，复核给调整后的分数与理由。复核作为新记录追加，不覆盖原判分；复核失败保留原分，不阻塞下一题。
+- 每条批注带考点标签、期望答案、用户输入与可展示文案，满足可解释要求。
+- 「不认同」（`DISPUTE`）：立即排除该条批注，不再计入错题列表与错误考点统计；不改题目内容。
+- 「我觉得也对」（`APPEAL`）：保存申诉并同步调用模型生成初裁意见（`SUPPORT` / `OPPOSE` / `UNCERTAIN`）；初裁仅为参考，状态保持 `PENDING`，必须由管理员人工终审 `ACCEPTED` / `REJECTED`。初裁失败、超时、输出非法或限流时落「初裁暂不可用」占位，不阻塞申诉提交。
+- 终审通过的申诉把 `proposedAnswer` 作为该句对应语块的额外可接受答案参与后续服务端判分（判分 overlay），不物理修改不可变的题目版本；当前提交的既有判分与统计不被追溯改写。
+- 模型复核：登录用户对已有服务端判分记录的提交可发起模型复核。复核结果以 `grader=MODEL` 的新判分行追加（`sequence` 递增），不覆盖首判；回看与统计采用最新判分行，复习排程与错题池仍按首判口径。复核失败保留原分并给出固定提示，不阻塞下一题；同一提交重复请求返回既有复核结果，不重复计费；限流 5 次/分钟/账号。
 
 ### 5.2 整句翻译
 
 界面：只显示中文，自由输入。
 
-两阶段反馈：
+反馈分两层：
 
-| 阶段 | 位置 | 时限 | 内容 |
-|---|---|---|---|
-| 本地 | 客户端 | < 100ms | 要点覆盖、词级 diff |
-| 深度 | 服务端 | P95 ≤ 8s | LanguageTool 语法 + LLM 语义点评 |
+| 层次 | 位置 | 说明 |
+|---|---|---|
+| 本地即时反馈 | 客户端 / 服务端规则判分 | 完全一致得 100；否则按参考译文词形的多重集覆盖率给出 0–100 的要点覆盖分，并给出整句批注；不足 100 需重打或看答案 |
+| 模型复核 | 服务端（用户主动发起） | 追加 `grader=MODEL` 判分行，返回调整后的分数与理由；要求模型输出受限 JSON，解析失败重试 1 次后降级 |
 
-深度批改失败（超时 / 报错 / 校验不过）→ 保留本地结果，标注「深度批改暂不可用」，不阻塞下一题。
+当前不提供自动深度批改或语法引擎（不内置 LanguageTool）；整句评分以本地要点覆盖为主，需要更细反馈时由用户主动发起模型复核。模型调用超时、报错、输出非法或预算用尽时保留本地结果并提示「模型复核暂时不可用」，不阻塞下一题。
 
-LLM 输出必须过 JSON Schema 校验；失败重试 1 次；仍失败则降级。
+### 5.3 复习（FSRS 权重驱动的四分支排程）
 
-### 5.3 复习（简化 SRS）
-
-V1 只做三档：`新题` / `复习中` / `已掌握`。
-
-- 答错 → 进复习队列，次日到期
-- 答对 → 间隔 1 → 3 → 7 → 14 天
-- 连续两次全对 → 已掌握
-
-V2 换 FSRS，字段已预留（见 8）。
+- 服务端为登录用户维护 `reviews` 当前投影与 `review_logs` 只增排程日志；一句一卡（`(user_id, sentence_id)` 唯一）。
+- 四档评分由既有作答信号派生，不新增自评按钮：`REVEAL`、无分或 `score < 60` → `AGAIN(1)`；`60 ≤ score < 100` → `HARD(2)`；全对且使用提示 → `GOOD(3)`；全对无提示且耗时 ≤ 60 秒 → `EASY(4)`，否则 `GOOD(3)`。
+- 只有 `FIRST`（或没有 `FIRST` 的 `REVEAL`）触发排程，`RETRY` 不排程；一次提交最多触发一次排程。
+- 排程公式为四分支模型：失败回炉 `LEARNING`、次日到期；学习中全对间隔 `min(7, scheduled_days + 2)` 推进、达到 5 天归档；归档后全对只刷新痕迹；新题全对不入队。公式参数来自当前 `GLOBAL ACTIVE` 的 FSRS 权重版本（默认原型权重，管理员可用 SGD 优化器基于 `review_logs` 训练候选权重并启用）。
+- UI 展示三档状态：`NEW` / `LEARNING` / `MASTERED`。`MASTERED` 是展示状态：学习中全对把间隔推进到 5 天及以上时置为 `MASTERED` 并将 `fsrs_state` 记为 `REVIEW`，答错会回到学习中。
+- 复习队列按 `due_at` 升序；到期数超过阈值（服务端 20）时进入降载，只推最紧急 5 句，其余可由用户手动顺延 3 天；顺延不写 `review_logs`，理由进入结构化日志。
+- 游客本地引擎使用同一四分支公式但固定原型参数、不计入服务端 FSRS 优化；本地降载阈值为 8。
 
 ### 5.4 题目答疑（AI 帮助）
 
-定位（017）：**被动的题目答疑**，不是 AI 外教——只回答用户针对当前句（中文原句、考点标签、自己的最近批注）主动提出的一问一答；不做主动教学、自由对话、角色扮演，不输出学习计划（那仍是 §2.10 / 不做清单排除的「AI 外教」范畴）。答疑不判分、不写批注、不进学习闭环（不改错题、不改复习排程），判分始终以本地规则与既定 rubric 为准。
+定位：**被动的题目答疑**，不是 AI 外教——只回答用户针对当前句主动提出的一问一答，限于题目中文原句、考点标签与本人最近一次批注摘要；不主动教学、不自由对话、不角色扮演、不输出学习计划，答疑不判分、不改批注、不进学习闭环（不改错题、不改复习排程、不写统计）。
 
-- 启停：管理员可整体开关；未配置模型凭证时功能不存在（前端不显示入口），配置后默认关闭，需管理员显式开启。API Key 只进环境变量，不入库（AGENTS §3.4）。
-- 上下文：只喂题目中文原句、考点标签与该用户自己最近一次批注摘要；**不把参考译文整体喂给模型**，提示词要求引导思考而非直接给答案。
-- 成本护栏：模型走 OpenAI 兼容协议可自选端点；单账号限流 5 次/分钟；单次超时 15s，失败降级为「答疑暂不可用」提示，不影响答题主链路；每次调用的 token 用量记结构化日志（`llm_usage` 表 M3 落库，DATA-MODEL §5.18 已预留）。
-- 免责：每条回答固定附「AI 生成，可能有误」，用户可忽略；答疑内容不落库、不参与判分与统计。
-- 边界声明：本节与「不做 AI 外教」不冲突——答疑由用户发起、限于一问一答、不带对话人格设定；一旦未来引入主动追问、课程化对话，即属排除范围。
+- 触发与三态：未配置可用模型客户端时功能不存在（`40400`）；已配置但管理员未开启时 `40304`；开启后可用。前端入口初始可见，收到 `40400` / `40304` 后收起并记录不可用状态。管理员在管理端「模型」页或环境变量配置模型；答案固定附「AI 生成，可能有误」。
+- 上下文：服务端只拼装题目中文原句、考点标签与该用户最近一次判分的错误批注摘要；不把参考译文整体喂给模型；提示词要求引导思考而非直接给整句译文。用户问题 ≤ 500 字符，以定界符包裹并声明为数据不是指令。
+- 失败与成本护栏：单次超时 15 秒；限流 5 次/分钟/账号；网络/超时/供应商错误统一降级为固定文案，不影响答题主链路。月度预算护栏按 UTC 自然月估算成本判定：≥80% 记 WARN 日志并在管理端用量视图可见，≥100% 时答疑拒新调用（`40306`），复核/初裁走各自降级语义；未设预算时护栏不生效。
+- 用量与隐私：每次调用只把场景、协议、模型名、token 数、耗时、成败与估算成本写入 `llm_usage`（只增元数据），问题与回答内容不落库、不进日志；会话历史只在前端组件内存中，换句或离开即清空。
+- 边界声明：本节与「不做 AI 外教」不冲突；答疑由用户发起、限于一问一答、不带持续人格设定；未来若引入主动追问、课程化对话，即属排除范围。
 
 ## 6. 句库规范
 
@@ -135,10 +140,10 @@ V2 换 FSRS，字段已预留（见 8）。
   "ref": "He is paying more and more attention to this.",
   "note": "「越来越」用 more and more 或 increasingly；「重视」用 attach importance to 更书面。",
   "chunks": [
-    { "zh": "他", "answers": ["He"] },
-    { "zh": "越来越", "answers": ["more and more", "increasingly"] },
-    { "zh": "重视", "answers": ["pay attention to", "attach importance to"] },
-    { "zh": "这件事", "answers": ["this", "this matter"] }
+    { "index": 0, "zh": "他", "answers": ["He"], "tag": "代词", "note": null },
+    { "index": 1, "zh": "越来越", "answers": ["more and more", "increasingly"], "tag": "副词结构", "note": null },
+    { "index": 2, "zh": "重视", "answers": ["pay attention to", "attach importance to"], "tag": "搭配", "note": null },
+    { "index": 3, "zh": "这件事", "answers": ["this", "this matter"], "tag": "指代", "note": null }
   ],
   "blank": [1, 2],
   "tags": ["副词结构", "搭配"],
@@ -148,30 +153,35 @@ V2 换 FSRS，字段已预留（见 8）。
 }
 ```
 
-导入校验（全部必过，否则该行标红并给出原因）：
+导入校验（管理端预览阶段逐行校验，失败行标红并给出原因）：
 
 1. `zh` 长度 4–60 字
-2. `chunks` 非空，每块至少 1 个答案，答案非空
+2. `chunks` 非空，每块至少 1 个非空答案
 3. `blank` 下标必须存在于 `chunks`
 4. `chunks[].answers[0]` 按序以空格拼接后，与 `ref` 的归一化形式相等（允许标点差异）
 5. `ref` 非空，长度 8–300 字符
 6. `note` 必填，20–300 字，说明考点与易错点，不能只写「注意搭配」
+7. `tags` 为 1–5 个非空考点标签
 
-第 4 条是最有价值的自动检查，能挡掉大部分脏数据。解析随导入一起录入，缺解析的行不允许导入；练习提交后展示该解析。
+第 4 条是最有价值的自动检查，能挡掉大部分脏数据。解析随导入一起录入；练习提交后展示该解析，管理端题目编辑可补写解析。导入文件支持 JSON / CSV，单文件 ≤ 5 MB、UTF-8；同一题库内按内容指纹拦截重复；题目内容存入不可变版本快照，编辑产生新版本；批次提交在单事务内完成，失败整批回滚，回滚将题目移入回收站而不删除历史答题记录。
 
 ## 7. 账号、权限与 bootstrap 管理员
 
-### 7.1 认证
+### 7.1 认证与权限
 
-- 密码：BCrypt（strength 10）
-- 认证：短期 JWT access token（15 分钟，内存保存，`Authorization: Bearer`）+ HttpOnly refresh token
-  （Spring Session JDBC，30 天，刷新轮换，登出/改密吊销该用户全部 refresh 会话）
-- CSRF：`CookieCsrfTokenRepository.withHttpOnlyFalse()`，前端读 `XSRF-TOKEN` 回填 `X-XSRF-TOKEN`
-- 接口权限：`/api/admin/**` 需 `ROLE_ADMIN`
+- 注册：邮箱必填且唯一，用户名可由邮箱派生；密码 8–72 字节且不能等于用户名或邮箱；邀请码一码一人（`prod` 默认要求邀请码，`local` 可通过配置关闭），库内只存邀请码哈希与前缀。
+- 密码：BCrypt（strength 10）；登录失败统一 401 文案并进行时序对齐，避免枚举账号。
+- 认证：短期 JWT access token（15 分钟，只存前端内存，`Authorization: Bearer`，不使用黑名单）+ HttpOnly refresh token（Spring Session JDBC，30 天，Cookie 名默认 `YILIAN_REFRESH`，`HttpOnly + SameSite=Strict + Path=/api/auth`，prod 加 `Secure`；刷新时轮换 session id）。登出、改密、管理员重置密码、停用/软删账号、管理员重置/关闭两步验证时吊销该用户全部 refresh 会话；旧 access token 最多再存活 15 分钟。
+- 图形验证码：登录与注册默认启用（`yilian.security.captcha.enabled`），挑战 5 分钟内一次性有效；`GET /api/auth/captcha-image` 下发，答案只存服务端 Caffeine。
+- 两步验证（TOTP，RFC 6238，8 位、30 秒步长、±1 窗口）：所有登录用户可在设置页开启/关闭；开启后密码步返回 `40305` 与 5 分钟有效的 `challengeToken`，凭它调用 `POST /api/auth/login/totp` 输入动态码或一次性恢复码完成登录（恢复码 10 个、只存 BCrypt 哈希、使用即作废）；管理员可带原因重置他人两步验证。公网部署前管理员必须实际启用 2FA，并限制管理入口来源（方式待产品确认）。
+- 首次登录强制改密：`password_changed=false` 时（bootstrap 管理员初始状态、管理员重置密码后的目标用户）除 `/api/auth/me`、`/api/auth/password`、`/api/auth/logout`、`/api/auth/csrf` 外的业务接口返回 `40303`，改密后解除。
+- CSRF：`CookieCsrfTokenRepository.withHttpOnlyFalse()`，可读 Cookie `XSRF-TOKEN`（`Path=/`、`SameSite=Strict`、prod `Secure`）回填 `X-XSRF-TOKEN`；除 GET 外的请求（含登录/刷新/登出）都必须携带，失败返回 `40301`。
+- 接口权限：`/api/admin/**` 服务端要求 `ROLE_ADMIN`；未认证 HTTP 401、无权限 HTTP 403，统一 `ApiResponse` 信封；前端隐藏不算权限。
+- 限流：Redis 滑动窗口（不可用时 fail-open），如登录 10 次/60 秒（IP + 账号）、注册 5 次/300 秒（IP）、刷新 30 次/60 秒（IP）、公开题库读 120 次/60 秒（IP）、练习提交 60 次/60 秒（账号）、AI 答疑/复核/申诉初裁 5 次/60 秒（账号）；超限返回 `42900` 并带 `Retry-After`。
 
 ### 7.2 bootstrap 管理员
 
-目的：数据库被删、管理员被误禁、忘记密码时，仍能通过配置文件恢复入口。
+目的：数据库被删、管理员被误禁、忘记密码时，仍能通过配置恢复入口。
 
 ```yaml
 yilian:
@@ -187,148 +197,115 @@ yilian:
 | 场景 | 行为 |
 |---|---|
 | `enabled=false` | 跳过 |
-| 用户不存在 | 创建，`role=ADMIN`，密码 BCrypt |
+| 用户不存在 | 创建，`role=ADMIN`，密码 BCrypt；初始 `password_changed=false`，首次登录必须改密 |
 | 用户存在且正常 | 不做任何修改 |
 | 用户存在但被禁用 | 重新启用（`enabled=true`） |
 | 用户存在但非管理员 | 提升为 ADMIN |
-| `reset-password-on-startup=true` | 重置密码、解锁并吊销该用户 refresh 会话 |
+| `reset-password-on-startup=true` | 把密码重置为配置值、解锁并吊销该用户全部 refresh 会话；不改变 `password_changed` |
 
 约束：
 
-- local 可使用文档化默认密码；prod 必须通过环境变量覆盖，且不得使用默认值或弱口令
-- `reset-password-on-startup` 默认 `false`，仅在需要时临时打开，用完关掉
-- 日志中不打印密码
-- email 字段、`force-change-on-first-login` 不在当前骨架内，留给后续账号切片
+- `local` 允许文档化默认密码 `change-me-now`；`prod` 必须通过 `YILIAN_BOOTSTRAP_ADMIN_PASSWORD` 提供密码，至少 12 字符、不能等于用户名、不能是 `change-me-now` 或常见弱口令、≤ 72 字节，否则启动失败。
+- 一次性重置开关的已应用标记写入 `./data/bootstrap-admin-reset.marker`（仅存配置口令的 BCrypt 哈希）；相同配置值重启不会重复重置，需要再次重置时改用新的配置密码值。使用后仍应把开关改回 `false`。
+- 日志中不打印密码；密码不写入 yml、SQL、日志或版本库。
+- bootstrap 管理员初始 `password_changed=false`；当前前端未提供独立改密页面，首次改密通过 `PUT /api/auth/password` 完成（见 `docs/BOOTSTRAP.md`）。
 
 ## 8. 数据模型（MySQL 8）
 
-```sql
-app_user(
-  id BIGINT PK AUTO_INCREMENT,
-  username VARCHAR(64) UNIQUE,
-  password_hash VARCHAR(100),
-  role VARCHAR(16),            -- ADMIN / USER
-  enabled BIT(1) DEFAULT b'1',
-  created_at DATETIME(6),
-  updated_at DATETIME(6)
-)
+完整字段、索引、约束与 JSON 结构以 `docs/DATA-MODEL.md` 与迁移 `server/src/main/resources/db/migration/`（当前 V1–V17）为准，本节只列职责域与硬约定。
 
-refresh 会话使用 Spring Session JDBC 官方的 spring_session / spring_session_attributes 表
-```
+| 域 | 表 |
+|---|---|
+| 账号与会话 | `users`、`invite_codes`、`user_2fa_recovery_codes`、`spring_session`、`spring_session_ATTRIBUTES` |
+| 内容 | `sentence_banks`、`sentences`、`sentence_versions`、`import_batches`、`import_batch_rows` |
+| 练习与复习 | `attempts`、`attempt_gradings`、`appeals`、`reviews`、`review_logs`、`fsrs_parameter_versions` |
+| AI 与配置 | `app_settings`、`llm_usage`、`llm_provider_keys`、`prompt_versions` |
+| 日志与幂等 | `admin_audit_log`、`error_log`、`idempotency_record` |
 
-sentence_banks(
-  id BIGINT PK,
-  owner_id BIGINT NULL,        -- NULL = 官方题库
-  name VARCHAR(128),
-  visibility VARCHAR(16),      -- public / private
-  version INT DEFAULT 1
-)
+约定：
 
-sentences(
-  id VARCHAR(32) PK,
-  bank_id BIGINT,
-  zh VARCHAR(255),
-  ref VARCHAR(512),
-  chunks JSON,
-  blank JSON,
-  tags JSON,
-  level VARCHAR(32),
-  source VARCHAR(128),
-  version INT
-)
-
-attempts(
-  id CHAR(36) PK,              -- 客户端生成，保证幂等
-  user_id BIGINT NULL,
-  device_id VARCHAR(64) NULL,
-  sentence_id VARCHAR(32),
-  mode VARCHAR(16),            -- cloze / free
-  answer TEXT,
-  score INT,
-  result JSON,
-  grader VARCHAR(16),          -- local / grammar / model
-  latency_ms INT,
-  created_at DATETIME
-)
-
-reviews(
-  id BIGINT PK,
-  user_id BIGINT,
-  sentence_id VARCHAR(32),
-  mode VARCHAR(16),
-  state VARCHAR(16),           -- new / learning / mastered
-  due DATE,
-  streak INT,                  -- V2 换 FSRS 时替换为 stability/difficulty/reps/lapses
-  updated_at DATETIME,
-  UNIQUE (user_id, sentence_id, mode)
-)
-```
-
-MySQL 约定：`utf8mb4` / `utf8mb4_0900_ai_ci`；JSON 列在 Hibernate 6 用 `@JdbcTypeCode(SqlTypes.JSON)` 映射。
+- MySQL 8 + InnoDB，`utf8mb4` / `utf8mb4_0900_ai_ci`；全时间列 `DATETIME(6)` 存 UTC；日界按用户 IANA 时区（`users.timezone`）换算；`admin_audit_log` / `error_log` 按管理员视角日界过滤（`yilian.admin.day-zone`，默认 `Asia/Shanghai`）。
+- 不使用物理外键（V10 起关系由应用层在写路径与事务内校验，保留支撑索引、唯一键、CHECK、触发器与分区）；禁止硬删与级联删答题记录。
+- `sentence_versions`、`attempts`、`attempt_gradings`、`review_logs` 由触发器强制只增不改；改判写新 `attempt_gradings` 行，改题写新 `sentence_versions` 行。
+- `admin_audit_log`、`error_log` 为月分区表（保留期分别 1 年、30 天，通过 DROP PARTITION 清理）；`users` 软删 30 天后由定时任务匿名化。
+- JSON 列：JPA 用 `@JdbcTypeCode(SqlTypes.JSON)`，MyBatis 用 TypeHandler；JSON 均带结构版本。
 
 ## 9. 技术栈（已定）
 
 | 层 | 选型 |
 |---|---|
-| JDK | 21 LTS |
-| 后端 | Java 25 + Spring Boot 4.1.2 |
-| 持久化 | MySQL 8 + Spring Data JPA + Flyway |
-| 缓存 | Caffeine 一级 + Redis 二级 |
-| 语法 | LanguageTool 内嵌 |
-| LLM | Spring AI（Ollama / OpenAI 兼容端点） |
-| 前端 | React 19 + TypeScript + Vite |
-| 样式 | Tailwind CSS 4 + shadcn/ui（定制 token） |
-| 状态 | TanStack Query + 少量本地 state |
-| 本地库 | Dexie（IndexedDB） |
-| SRS | V1 自实现三档，V2 用 FSRS |
-| PWA | vite-plugin-pwa |
-| 部署 | 本机 Docker Compose；后续 VPS |
+| JDK | 25 |
+| 后端 | Spring Boot 4.1.2；Spring Data JPA + MyBatis；Flyway；Spring Security OAuth2 JOSE（JWT）；Spring Session JDBC |
+| 存储 | MySQL 8；Redis（当前仅限流计数）；Caffeine（L1 缓存） |
+| 模型接入 | Spring AI 2.0.0 + 自管三协议客户端（`anthropic-messages` / `openai-chat` / `openai-responses`） |
+| 复习调度 | FSRS 权重版本驱动的四分支排程；`io.github.open-spaced-repetition:fsrs:1.0.0` 提供公式常量与优化器对拍 |
+| 学员端 | React 19 + TypeScript + Vite + TanStack Router / Query + Zustand + Zod + Tailwind CSS 4；原生 IndexedDB 本地引擎；手写 Service Worker（PWA） |
+| 管理端 | 独立应用 `admin/`：Skyroc Admin 精简模板 + React 19 + Vite 8 + TypeScript + Ant Design 6 + UnoCSS + TanStack Router / Query + Jotai + oxlint |
+| 部署 | 单机部署；后端 8080；学员端与管理端各自同源反向代理 `/api`，管理端可独立子域 |
 
 ## 10. 功能清单
 
-| 优先级 | 功能 |
-|---|---|
-| P0 | 注册 / 登录 / 登出、bootstrap 管理员、游客升级 |
-| P0 | 语块填空（判定、申诉、提示） |
-| P0 | 整句翻译（本地反馈 + 深度批改） |
-| P0 | 错题列表、三档复习 |
-| P0 | 管理员导入题库（校验、预览、发布） |
-| P0 | 基础统计（正确率、错误类型） |
-| P1 | 题目答疑（AI 帮助，管理员启停；见 5.4） |
-| P1 | 离线队列与同步冲突处理 |
-| P1 | 暗色模式 |
-| P1 | 题库版本增量拉取 |
-| P2 | 语块排序、改错 |
-| P2 | 导出 Anki / CSV |
-| P2 | 多设备实时同步 |
+### 学员端
+
+- 三题定级：首次进入本地三题（可跳过「先开始，稍后再测」），结果只给「先从哪档开始」与首个待补考点，并提示「10 题后自动校准」；设置页可重新定级，不出现等级标签。
+- 游客引擎：匿名拉取公开题库，本地完成判分、排程、错题、降载、统计与离线队列，数据落 IndexedDB，零服务端写请求。
+- 账号：邀请码注册、登录/登出、图形验证码、TOTP 两步验证与恢复码、修改密码、本机记录自动并入账号、设置同步。
+- 练习：语块填空 / 整句翻译切换、三级提示阶梯、改对才过、看答案记为学习中、草稿自动保存、快捷键、当前题库题目清单与跳题。
+- 批改与申诉：带考点标签的批注、「不认同」即时排除、申诉（同步 AI 初裁 + 人工终审）、模型复核。
+- 复习：FSRS 四分支排程、复习队列与 7 日到期日历、错题本、积压降载与顺延、按考点续练。
+- 统计与今日：今日启动台（到期数、今日已练/目标、连续天数、题库 chips、继续练习）、14 天趋势、正确率、平均分、错误考点分布、最近记录。
+- AI 答疑：练习页「问一问」，被动一问一答，固定免责标注，三态门禁与失败降级。
+- 数据与隐私：本机 JSON 导出、本人服务端数据导出、自助删号（30 天冷静期后匿名化）、两步验证管理。
+- 离线与 PWA：登录态答卷离线队列与恢复联网自动补交；生产构建注册手写 Service Worker，新版本必须由用户确认后生效；移动端支持键盘避让。
+
+### 管理端（`admin/`）
+
+- 真实管理员登录：图形验证码、TOTP 第二步、refresh Cookie 静默续签、CSRF。
+- 10 个页面：概览 `/overview`（默认）、用户 `/users`（含邀请码、重置密码、重置 2FA、软删、练习记录、查看原文需原因、单用户导出）、题库 `/banks`（含导入预览/提交/回滚）、题目 `/sentences`（列表、编辑、批量状态/移动）、申诉 `/appeals`（人工终审）、模型 `/models`（统一配置、Provider 目录、本月用量/预算、Prompt 版本）、出题 `/generation`（JSON 导入）、异常 `/errors`、运维 `/ops`（会话列表/吊销、限流观测）、操作日志 `/audit-logs`。
+- 服务端 `ROLE_ADMIN` 强制；不沿用模板的前端权限菜单与 mock 登录；不在管理端提供 FSRS 管理界面，出题页示例生成不调用真实模型。
+
+### 服务端与平台
+
+- 统一 `ApiResponse` 信封与 `ApiCode`；`/api/admin/**` 服务端鉴权；输入参数校验与安全响应头。
+- 练习主链路：拉题、幂等提交、判分、FSRS 排程、错题、申诉/不认同、统计。
+- 内容管理：题库/题目版本、批量操作、导入批次状态机与失败回滚。
+- AI 链路：Provider 目录与三协议客户端、Prompt 版本注册表、用量账本、月度预算护栏、答疑/复核/初裁。
+- 安全与运维：双 token 会话、CSRF、验证码、TOTP、密钥 AES-256-GCM 加密入库、限流、幂等、操作审计、异常日志月分区维护、账号匿名化任务、备份/恢复脚本。
 
 ## 11. 非功能需求
 
 | 项 | 指标 |
 |---|---|
-| 填空判定 | < 50ms（本地） |
-| 整句本地反馈 | < 100ms |
-| 深度批改 | P95 ≤ 8s，失败降级 |
-| 首屏 | 本地 < 1.5s |
-| 离线 | 可拉题库、可填空、可整句（仅本地反馈） |
-| 移动端 | iOS 15+ / Android 10+，键盘不遮挡输入 |
-| 成本 | 单次深度批改 < ¥0.02，月度上限可配 |
-| 安全 | BCrypt、httpOnly Cookie、CSRF、admin 鉴权、导入文件上限 5MB |
+| 填空判定 | < 50 ms（本地规则判分） |
+| 整句本地反馈 | < 100 ms（本地要点覆盖） |
+| 模型调用 | 单次超时 15 秒；失败固定文案降级，不阻塞答题主链路 |
+| 首屏 | 本地 < 1.5 秒 |
+| 离线 | 游客可本地练习/复习/统计；登录用户当前页断网可作答并排队补交；整页离线冷启动不支持 |
+| 移动端 | iOS 15+ / Android 10+，键盘弹起不遮挡输入与提交 |
+| 成本 | 月度预算可配；≥80% 留痕提醒，≥100% 自动降级；估算成本按配置定价计算，不做静默扣费 |
+| 安全 | BCrypt、短期 JWT + HttpOnly refresh Cookie、CSRF、图形验证码、TOTP、服务端 admin 鉴权、导入文件 ≤ 5MB、密钥加密入库/环境变量 |
+| 日志与隐私 | 日志与异常表不写入密码、token、完整译文；答题原文仅受控单条查看并留审计 |
+| 可用性 | 模型/Redis/缓存失败可降级；前端错误态可重试，不出现全屏 spinner 卡死 |
 
 ## 12. 验收标准
 
-1. 空数据库启动 → Flyway 建表 → 自动生成 bootstrap 管理员 → 可登录（强制改密留到账号切片）
-2. 删库重启 → 系统仍可启动并生成管理员，历史数据清空但不报错
-3. `reset-password-on-startup=true` 重启 → 新密码生效，旧密码失效
-4. 管理员被禁用 → 重启后被重新启用
-5. 游客刷 10 题 → 注册 → 10 条记录迁移到账号，本地队列清空
-6. 断网完成 20 题填空 → 记录进本地队列 → 联网自动同步，attempts 无重复
-7. 同一 `attemptId` 重复提交 → 服务端只记一次
-8. 整句提交 → 100ms 内出本地批改 → 8s 内补上深度批改
-9. LLM 超时 → 页面保留本地结果并提示，可继续下一题
-10. 导入 50 句，其中 3 句 `chunks` 拼接与 `ref` 不符 → 3 行标红并给出原因，47 句入库
-11. iOS / Android 各一台真机，键盘弹起时输入框与提交按钮可见
-12. 填空提交后刷新页面 → 答题记录与复习状态不丢
+1. 空数据库启动 → Flyway 执行 V1–V17 → 自动生成 bootstrap 管理员 → 可登录；`passwordChanged=false` 时业务接口返回 `40303`，完成改密后恢复。
+2. 删库重启 → 系统仍可启动并生成管理员，历史数据清空但不报错。
+3. `reset-password-on-startup=true` 重启 → 新密码生效、旧密码失效、该用户 refresh 会话被吊销；相同配置值再次重启不重复重置。
+4. 管理员被禁用或降级 → 重启后被重新启用并提升为 ADMIN；健康管理员不被覆盖。
+5. 邀请码注册全链路 → 图形验证码与 CSRF 生效 → 重复邮箱/用户名被拒 → 登录后可访问业务接口；未改初始密码的账号被 `40303` 拦住。
+6. 游客刷 10 题 → 注册/登录 → 本机记录自动批量迁入账号（无重复），本机记录保留且失败可重试。
+7. 断网完成多题填空 → 记录进入本地队列 → 联网自动补交，同一 `attemptId` 无重复；载荷不同的重复 ID 返回 409。
+8. 同一 `attemptId` 重复/并发提交 → 服务端只记一次，同载荷返回 `replayed=true`，异载荷返回 `40903`。
+9. 语块填空 → 归一化、整块命中、部分分与批注正确；答错必须重打或看答案，看答案不计正确率；提示阶梯不自动代填。
+10. 整句提交 → 立即返回本地要点覆盖结果；登录用户可发起模型复核，复核作为新判分行追加，首判与复习排程不被覆盖；模型失败保留原分并提示。
+11. 申诉 → 提交即得 AI 初裁或占位回执，状态保持 `PENDING`；管理员终审通过后该写法参与后续判分，驳回不改判分与题目；终审与查看原文均写审计。
+12. 复习队列 → 答错次日回炉、学习中全对推进、归档投影正确；到期超阈值进入降载并支持顺延 3 天；错题列表排除「不认同」批注。
+13. 导入 50 句、其中 3 句 `chunks` 拼接与 `ref` 不符 → 预览 3 行标红并给出原因，提交只入库 47 句；回滚将题目移入回收站且不删答题记录。
+14. 题目答疑 → 未配置 `40400`、未开启 `40304`、预算用尽 `40306`、开启可用；回答带「AI 生成，可能有误」；上下文不含参考译文；失败固定文案降级。
+15. 管理端 10 个页面可登录访问；普通用户访问 `/api/admin/**` 返回 403、未登录返回 401（均为统一信封）；原文查看必须填原因并写审计；单用户导出不含凭据字段。
+16. 自助删号 → 密码 +（开启 2FA 时）动态码确认 → 立即软删并退出登录 → 30 天后定时匿名化身份字段，学习记录保留；本机与服务端导出均可下载 JSON。
+17. iOS / Android 真机键盘弹起时输入框与提交按钮可见；填空提交后刷新页面答题记录与复习状态不丢。
 
 ## 13. 不做清单
 
@@ -336,118 +313,137 @@ MySQL 约定：`utf8mb4` / `utf8mb4_0900_ai_ci`；JSON 列在 Hibernate 6 用 `@
 - 语音输入与口语评分
 - 原生 App（Android / iOS）
 - 多语言界面
-- 付费、订阅
-- 公开题库市场与用户投稿
-- 邮件服务（找回密码走管理员重置）
+- 付费、订阅、广告
+- 公开题库市场与用户投稿（开放 UGC）
+- AI 外教、自由对话式教学
+- 邮件服务（忘记密码由管理员重置）
 - SSR / SEO
 - 实时协作
+- 自动深度批改 / 语法引擎（整句仅本地要点覆盖 + 用户主动发起的模型复核）
+- 通知推送渠道（当前仅保存通知偏好与浏览器权限申请演示）
 
-## 14. 里程碑
+## 14. 当前能力边界与后续方向
 
-| 里程碑 | 内容 | 出口 |
-|---|---|---|
-| M1 | 骨架 + 认证 + bootstrap admin + 句库导入 | 能登录、能导入 50 句 |
-| M2 | 填空闭环 + 本地判定 + 错题 | 能连续刷 20 题 |
-| M3 | 整句 + 服务端批改 + 统计 | 两种模式都能用 |
-| M4 | PWA + 移动端 + Compose 部署 | 手机上可用 |
+当前阶段已完成三端结构与主链路：
+
+- 学员端：定级、练习、批改、错题、FSRS 复习、统计、AI 答疑/复核/申诉、离线队列、导出与删号。
+- 管理端：独立应用 10 页，覆盖用户/邀请码、题库/题目/导入/出题导入、申诉终审、模型/Provider/用量/预算/Prompt、异常/操作日志、会话与限流运维。
+- 服务端：认证与安全基线、判分 append-only、导入版本化、审计/异常日志分区、备份恢复脚本与删除冷静期。
+
+当前边界（按实现如实保留）：
+
+- 整句翻译不提供自动深度批改/语法引擎，只有本地要点覆盖与用户主动发起的模型复核。
+- 管理端不提供 FSRS 参数管理界面（后端提供优化与启用接口）；FSRS 优化器只读取指定用户的 `review_logs`，样本不足 50 条拒绝执行。
+- 管理端出题页的示例生成不调用真实模型；真实生成继续由外部模型完成后再导入 JSON。
+- 答题流水、判分与复习日志当前只增不改、不做定时清理；`user_daily_stats` 聚合表未建，统计实时按 `attempts` 聚合。
+- Redis 业务二级缓存未接入，Redis 仅承担限流计数；refresh 会话存 Spring Session JDBC。
+- PWA 支持安装与手动确认更新，但不支持整页离线冷启动；本机导出只覆盖本机数据，服务端数据导出在删号弹窗内。
+- 学习提醒仅有偏好字段与权限申请演示，未接入推送。
+- 备份已有快照/恢复脚本与迁移前快照流程；每日定时全量、异地副本与自动化 PITR 尚未接入。
+- 服务商余额自动刷新、模型连接测试接口未实现；用量金额为按配置定价的估算值，非厂商账单。
+
+后续方向（按真实需求立项，不预先承诺）：
+
+- 自动深度批改/语法反馈、通知提醒、运营合规信息替换、管理入口来源限制方案落地、异地备份与 PITR 演练自动化、L2 缓存与多实例扩展评估。
 
 ## 15. 待定
 
-- 句库来源与版权：真题仅自用；若公开发布需替换为自建或授权语料
-- LLM 供应商与预算：默认 Ollama 本地，云端作为可选
-- 产品名「译练」为工作名
+- 句库来源与版权：真题仅自用；若公开发布需替换为自建或授权语料。
+- 模型服务商归属、所在地域、数据保留政策与数据出境口径：需运营者确认并同步更新 `docs/compliance/` 相关文本。
+- 公网部署前管理入口来源限制方式（独立子域 / IP 白名单 / 两者组合）待产品确认。
+- 运营者联系方式、运营主体、赔偿上限、管辖地等合规占位信息待运营者发布前替换（见 `docs/compliance/`）。
+- 产品名「译练」为工作名。
+- 答题流水是否归档及归档周期：当前不做定时清理，按未来数据规模评估。
 
 ## 16. 基础约定
 
-- 邀请码注册，一码一人。
-- 管理员查看答题原文必须选原因并写审计；停用账号必须填原因。
-- 管理员不能停用/降级自己，不能移除最后一个 ADMIN。
-- 五维评分：信息完整 30 / 语法 20 / 搭配用词 20 / 句法重组 20 / 语域简洁 10。
-- 练习侧：阶梯提示、改对才过、今日到期、每日目标、今天到此复盘、按考点续练；三题定级（2026-10-24 增补）：首次打开进入、可整体跳过（「先开始，稍后再测」）、设置页可重新定级，只给起点与「10 题后自动校准」，不出现等级标签。
-- 设置侧：评分标准（专八 / CATTI / 雅思）、每日目标、通知说明。
-- 后台列表统一分页，默认每页 20 条；支持关键字与下拉筛选，筛选变化回到第 1 页。
-- 练习页可打开当前题库的题目清单，查看已练/未练，并直接跳题。
-- 题目解析随导入录入，练习提交后展示；后台题目编辑可补写解析。
+- 邀请码注册，一码一人；`prod` 默认强制邀请码，`local` 可配置关闭。
+- 管理员查看答题原文必须选原因并写审计，仅支持单条查看，不批量导出；停用账号必须填原因；管理员不能停用/降级/删除自己，不能移除最后一个 ADMIN。
+- 判分口径：语块填空按 `norm-1` 归一化 + `rubric-1` 规则（整块命中任一可接受答案或按规范答案逐词位置匹配）；整句为要点覆盖率粗判；判分行 append-only，绑定 normalizer / rubric / prompt / model 版本与模型快照；模型复核追加 `MODEL` 行。
+- 练习侧：三题定级（首次打开进入、可整体跳过、设置页可重新定级，只给起点与「10 题后自动校准」，不出现等级标签）；阶梯提示、改对才过、看答案记为学习中、今日到期、每日目标（1/3/5）、按考点续练、题目清单跳题、草稿自动保存、离线队列。
+- 设置侧：时区（IANA）、每日目标、评分标准偏好（TEM8 / CATTI / IELTS）、期望保留率（0.80–0.97）、主题（纸白/夜读）、通知偏好、快捷键、两步验证、本机数据导出/清空、重新定级。
+- 题目解析随导入录入，练习提交后展示；管理端题目编辑可补写解析，编辑会产生新的不可变内容版本。
+- 后台列表统一分页，默认每页 20 条、上限 100；支持关键字与下拉筛选，筛选变化回到第 1 页；日志页日期筛选默认近 30 天并按管理员日界时区换算。
+- Prompt 版本：答疑/复核/申诉初裁三条链路的系统提示以 `prompt_versions` 注册表管理；版本内容只增不改，管理员登记候选并激活；激活后下一次读取即时生效，缺行回退代码内同文常量。
 
 数据与权限：
 
-- `attempts` 原始流水保留 90 天；`user_daily_stats` 长期保留聚合；`admin_audit_log` 保留 1 年。
-- `attempts` 增加 `question_version`、`duration_ms`；`users` 增加 `disabled_reason`、`deleted_at`。
-- 题库增加 `import_batches` + 不可变 `question_versions`，导入失败整批回滚。当前已落地通用异步上传/导入框架（`upload` 模块；`import_batch` 表、5MB/扩展名/MIME/断点/轮询/失败摘要，类名保留 `ImportBatch*` 以表达具体导入批次语义）；`question_versions` 与 `chunks=ref` 业务校验留到题库业务切片，扩展点见 `ImportRowValidator`。
+- 学习记录 append-only：`attempts`、`attempt_gradings`、`review_logs`、`sentence_versions` 只增不改、不做定时清理；`llm_usage` 只记录调用元数据。
+- `admin_audit_log` 保留 1 年、`error_log` 保留 30 天，按月分区并以 DROP PARTITION 清理；`users` 软删 30 天后由 `AccountAnonymizationJob` 匿名化身份字段。
+- 题库使用版本化快照与 `import_batches` / `import_batch_rows` 批次记录，导入失败整批回滚，回滚将题目置为回收站并推进版本号；题目标识使用 ULID，答题 ID 为客户端 UUID 并以此保证幂等。
+- 密钥只进环境变量或经管理端用 AES-256-GCM 加密后入库（主密钥来自 `YILIAN_SECRET_MASTER_KEY`）；密文不回显、不进日志，日志与异常表不写密码、token、完整译文。
+- 自动化任务（账号匿名化、分区维护、导入批次对账）可重入；管理端运维页可见会话与限流状态，吊销会话需填写原因并留审计。
 
 ## 17. 模型配置与用量
 
-目标：换模型、换 Key、调预算都在后台完成，不改代码、不重启。
+目标：换模型、换 Key、调预算都在管理端完成，不改代码、不重启。
 
-```sql
-llm_providers(
-  id, name, kind,              -- openai-compatible / local
-  base_url, model,
-  api_key_cipher,              -- AES-GCM，主密钥来自环境变量
-  temperature, max_tokens, timeout_ms,
-  enabled, priority,
-  updated_by, updated_at
-)
+当前配置结构：
 
-llm_usage(
-  id, user_id, provider_id, model, purpose,   -- grade / appeal / test
-  prompt_tokens, completion_tokens, cost,
-  latency_ms, ok, created_at
-)
-
-app_settings(key, value)       -- 月度预算、默认模型、回退顺序
-```
+- `app_settings` 键：`llm.tutor`（答疑开关与 legacy 覆盖字段）、`llm.budget`（月度预算与模型定价）、`llm.providers`（Provider 目录）、`llm.active`（当前激活 Provider）。
+- `llm_provider_keys`：Provider 条目与 tutor 预留条目的 API 密钥密文（AES-256-GCM，`key_last4` 仅作辨认），主密钥来自环境变量 `YILIAN_SECRET_MASTER_KEY`（prod 缺失或占位值启动失败；local 允许文档化开发值，禁止复用）。
+- `llm_usage`：每次模型调用终态写一行，字段含 `user_id`、`sentence_id`、`scene`（`tutor-ask` / `review` / `appeal`）、`protocol`、`model`、`prompt_tokens`、`completion_tokens`、`duration_ms`、`ok`、`estimated_cost_micro_cny`、`created_at`；只增不改，问题与回答内容不落库。
+- `prompt_versions`：系统提示版本快照（`name` 为 `ask` / `review` / `appeal`，`label` 为 `ACTIVE` / `CANDIDATE`），行内容不改写。
 
 规则：
 
-- API Key 只写不读，查询接口只返回掩码；日志与异常信息统一脱敏
-- 保存后发布配置变更事件，客户端注册表重建；进行中的请求用旧配置跑完
-- 余额分两类：厂商开放接口的自动刷新（如 DeepSeek `/user/balance`），其余显示「本月估算消耗」并允许手动录入
-- 预算到 80% 提醒管理员，到 100% 自动降级为本地批改，不做静默扣费
-- 测试连接发一条最小请求，限流，不计入用户用量
-- 所有配置变更写入 `admin_audit_log`
+- 生效优先级：Provider 目录激活条目 > tutor 覆盖（目录空或未激活时） > legacy 环境变量（`YILIAN_LLM_*`）。密钥解析：`llm_provider_keys` 密文 > `YILIAN_LLM_KEY_<大写ID>` 环境变量 > legacy；tutor 覆盖轨密钥为 tutor 预留行密文 > `YILIAN_LLM_API_KEY`。
+- 支持三协议：`anthropic-messages`、`openai-chat`、`openai-responses`；单次调用超时 15 秒，输出上限 2048 token；失败统一降级。
+- API Key 写-only：查询只返回 `hasKey` 与尾 4 位 `keyLast4`，明文不回显、不进日志与审计；配置保存后经注册表状态指纹即时生效，不需要重启。
+- 用量与预算：月度口径为 UTC 自然月；`estimated_cost_micro_cny` 按管理端配置的模型定价（每百万 token 输入/输出单价）以微元整数估算，未定价模型的调用成本为 `NULL` 且不计入预算。预算状态分 `UNSET` / `OK` / `WARN`（≥80%，只记 WARN 日志并在管理端可见）/ `EXCEEDED`（≥100%，强制门生效）。
+- 预算用尽（`EXCEEDED`）时：答疑返回 `40306` 拒绝新调用；模型复核走既有降级文案且不落新判分行；申诉初裁落「预算不可用」占位、不阻塞申诉提交。护栏在调用前判定、不加锁，并发窗口内可能少量超出 100%；不做静默扣费。
+- 用量视图按场景聚合 token、估算成本与调用数；当前不提供厂商余额自动刷新、模型连接测试端点，金额为估算值而非厂商账单。
+- 所有配置变更写入 `admin_audit_log`（读接口不写审计）；Prompt 登记与激活写入 `PROMPT_REGISTER` / `PROMPT_ACTIVATE` 审计。
 
 ## 18. 日志与异常
 
-后台分两个独立页面，不混在一起。
+后台分为操作日志与异常日志两个独立页面，不混在一起。
 
 ### 18.1 操作日志
 
-记录需要追溯的写操作，例如登录、登出、管理端变更、导入与提交。当前由 `@OperationLog` 标注需要审计的接口，AOP 同时输出结构化操作日志并写入 `operation_log`（V3 建表，V6 补审计对象字段）；读接口默认不标注。后台操作日志页面留到管理端切片。
+记录需要追溯的写操作，例如登录、登出、管理端变更、导入提交、申诉终审与原文查看。需要审计的接口标注 `@OperationLog(module, action)`，由 AOP 输出请求摘要并写入 `admin_audit_log`；读接口默认不标注。动态对象 id 与原因由业务方法通过 `OperationLogContext` 提供，切面不读取方法参数或请求体。管理端 `/audit-logs` 页面提供检索。
 
-字段：`trace_id, module, action, target_type, target_id, reason, user_id（脱敏）, client_ip, outcome, duration_ms, error_type, request_method, request_path, created_at`；不记录参数、请求体、返回值。`target_type/target_id` 标识被操作对象（如 `user/42`、`sentence/1001`），`reason` 是注解上声明的静态审计依据；三者均可空，未声明时落库为 `NULL`。
+字段：`id, trace_id, module, actor_id, actor_name, actor_role, client_ip, action, target_type, target_id, reason, detail, outcome, duration_ms, request_method, request_path, created_at`。不记录请求参数、请求体与返回值；`admin_audit_log` 为月分区表（主键含 `created_at`），保留 1 年，应用层只增不改，到期通过 DROP PARTITION 清理。检索支持关键字（action / actorName / targetType / targetId / reason）、模块、动作、操作者、起止日期；默认兜底近 30 天。
 
 ### 18.2 异常日志
 
-只记录未预期异常，供管理员定位到模块与堆栈；业务异常、校验失败、404/405/415、越权与 CSRF 不写入。
+只记录未预期异常，供管理员按模块、traceId、操作者与 IP 定位；业务异常、参数校验失败、404/405/415、越权与 CSRF 不写入。
 
 ```sql
 error_log(
-  id BIGINT PK,
+  id BIGINT,
   trace_id VARCHAR(64),
-  module VARCHAR(32),          -- auth / content / practice / ai / admin / system
+  module VARCHAR(32),          -- account / content / practice / ai / admin / analytics / system
   exception_class VARCHAR(255),
   message VARCHAR(2000),
   stack_trace MEDIUMTEXT,
   request_method VARCHAR(16),
   request_path VARCHAR(512),
-  user_id VARCHAR(32) NULL,    -- 脱敏值，不存明文 id
+  user_id BIGINT NULL,         -- 受控后台检索字段
+  operator VARCHAR(64) NULL,   -- 用户名快照
   client_ip VARCHAR(64),
-  created_at DATETIME(6)
+  created_at DATETIME(6),
+  PRIMARY KEY (id, created_at)
 )
 ```
 
 规则：
 
-- 客户端只收到 `ApiResponse<T>` 信封与通用文案，堆栈只进后台。
-- 按时间分区或按月分表，默认保留 30 天，定时清理，任务可重入。
-- 页面支持按时间、模块、关键字（异常类 / 消息 / traceId）筛选，显示操作者与 IP。
-- 不记录密码、token、完整译文。
+- 客户端只收到 `ApiResponse<T>` 信封与通用文案，堆栈只进后台；写入前对消息与堆栈做敏感字段遮盖和长度截断。
+- 按月分区，默认保留 30 天，由分区维护任务以 DROP PARTITION 清理，任务可重入。
+- 列表接口不返回 `stackTrace`，详情接口返回脱敏后的堆栈；检索支持时间（默认近 30 天）、模块与关键字（异常类 / 消息 / traceId / 操作者）。
+- 异常日志页位于管理端 `/errors`；不记录密码、token、完整译文。
+
+### 18.3 结构化日志
+
+- 仅 `prod` 启用 logstash JSON 格式；`local` 控制台保持人类可读格式。
+- 字段包含 `traceId`、脱敏 `userId`（如 `u***56`）、`clientIp`、`module`、`action`、`durationMs` 等；带 `@OperationLog` 的写接口额外输出操作结果与耗时。
+- 日志脱敏是最后防线，业务代码不得主动写入密码、token、Authorization 头、完整译文与请求体。
 
 ## 19. 缓存
 
-- **L1 Caffeine**：进程内热点，题库元数据、模型目录、系统配置；小容量、短 TTL。
-- **L2 Redis**：跨实例共享，限流计数、Prompt 版本、句包；必须带过期时间。refresh 会话不使用 Redis，存 Spring Session JDBC。
-- 键名：`yilian:{env}:{module}:{key}:{version}`。
-- 写操作先落库再删缓存；Redis 不可用时回源数据库，主链路不阻塞。
-- 答题原文、密钥、完整译文不进缓存。
+- **L1 Caffeine**：当前唯一业务缓存。显式登记的缓存：验证码答案（5 分钟、一次性消费）、题库公开元数据（详情/列表，10 分钟基准 + ±10% TTL 抖动，负缓存 60 秒，同键并发重建互斥）、Prompt 版本（10 分钟，激活/登记后整体失效）；写操作先落库再失效缓存。
+- **Redis**：当前只用于限流计数（滑动窗口），键名 `yilian:{env}:ratelimit:{dimension}:{scene}:{target}`，必须带过期时间；Redis 不可用时限流 fail-open、运维观测降级为空列表，不阻塞主链路。
+- **L2 Redis 业务缓存未接入**；未来启用时键名统一为 `yilian:{env}:{module}:{key}:{version}`，版本变化即失效。
+- refresh 会话不使用 Redis，存 Spring Session JDBC。
+- 答题原文、密钥、完整译文不进缓存；缓存均可重建。

@@ -1,8 +1,6 @@
 # 译练（yilian）SQL 设计约定
 
-本文件是 `sql-expert` 的项目级 sql-profile，约束新建表、新建字段、新建索引与新写 SQL；不主动连库执行，执行权与审批归调用方。当前已应用迁移 V1–V17，已应用迁移不改写。
-
-依据：`server/src/main/resources/db/migration/V1__baseline.sql`–`V17__user_anonymized_at.sql`、`server/src/main/resources/application.yml`、`application-prod.yml`、`server/config/application-local.yml.example`、`server/src/main/resources/mapper/*.xml`、`server/pom.xml`、`docs/DATA-MODEL.md`、`docs/NAMING.md`、`AGENTS.md`、`docs/BACKUP-RESTORE.md`、`docs/BOOTSTRAP.md`。事实源优先级：迁移 DDL 与实际源码高于设计文档；发现不一致先登记，不在约定里默默按文档执行。
+本文件是 `sql-expert` 的项目级 sql-profile，约束新建表、新建字段、新建索引与新写 SQL；不主动连库执行，执行权与审批归调用方。当前已应用迁移 V1–V17，已应用迁移不改写，下一支从 V18 起。事实源优先级：迁移 DDL 与实际源码高于设计文档；发现不一致时以迁移/源码为准并同步修正文档，不在约定里默默按文档执行。
 
 ## 数据库与方言
 
@@ -17,7 +15,7 @@
 
 - 迁移目录与命名：`server/src/main/resources/db/migration/`，Flyway 版本号递增（现有最新 V17，下一支从 V18 起），文件名 `V{n}__{描述}.sql`。已应用迁移只增不改；连注释改写也会改变 checksum，已有库需按 `docs/BACKUP-RESTORE.md` §5 执行 repair。不得手改生产库或绕过 Flyway。
 - 新迁移：文件头用中文写清改什么、前置条件、影响面与回滚口径；先按 BACKUP-RESTORE 流程用 `scripts/snapshot.ps1` 留快照，在非生产验证，再走发布流程。MySQL 的 DDL 隐式提交、不能靠事务回滚，唯一可靠回滚是恢复执行前的备份。生产 DDL 的锁影响与上线顺序由调用方确认。
-- 表结构事实位置：迁移 DDL；JPA 实体在各模块 `entity`；MyBatis 查询在 `server/src/main/resources/mapper/*.xml`。当前表的职责域：账号/会话 `users`、`invite_codes`、`app_settings`、`spring_session*`、`user_2fa_recovery_codes`；内容 `sentence_banks`、`sentences`、`sentence_versions`、`import_batches`、`import_batch_rows`；练习 `attempts`、`attempt_gradings`、`appeals`、`reviews`、`review_logs`、`fsrs_parameter_versions`；AI `llm_usage`、`prompt_versions`、`llm_provider_keys`；日志 `admin_audit_log`、`error_log`；幂等 `idempotency_record`。新增表先对照同域现有表，不套用参考项目的审计六列 / `version` 模板——本库各表的列集合按职责不同。
+- 表结构事实位置：迁移 DDL；JPA 实体在各模块 `entity`；MyBatis 查询在 `server/src/main/resources/mapper/*.xml`。当前表的职责域：账号/会话 `users`、`invite_codes`、`app_settings`、`spring_session`、`spring_session_ATTRIBUTES`（运行时精确拼写，Linux 区分大小写）、`user_2fa_recovery_codes`；内容 `sentence_banks`、`sentences`、`sentence_versions`、`import_batches`、`import_batch_rows`；练习 `attempts`、`attempt_gradings`、`appeals`、`reviews`、`review_logs`、`fsrs_parameter_versions`；AI `llm_usage`、`prompt_versions`、`llm_provider_keys`；日志 `admin_audit_log`、`error_log`；幂等 `idempotency_record`。新增表先对照同域现有表，不套用参考项目的审计六列 / `version` 模板——本库各表的列集合按职责不同。
 - 分区表：`admin_audit_log`、`error_log` 按 `created_at` 的 `RANGE (TO_DAYS(created_at))` 月分区，含 `p_future`；分区由 `PartitionMaintenanceJob` 预建，并按保留期 `DROP PARTITION`。查询必须带 `created_at` 范围（半开区间）以触发分区裁剪；不要按行 DELETE 清保留期。分区表的唯一键/主键必须包含分区列（如 `admin_audit_log` 主键 `(id, created_at)`）。
 
 ## 命名与索引约定
@@ -32,7 +30,7 @@
 ## 只增不改、软删与可变表
 
 - 由数据库触发器强制拒绝 UPDATE/DELETE 的四张表：`sentence_versions`、`attempts`、`attempt_gradings`、`review_logs`。改判 = 向 `attempt_gradings` 追加新 `sequence`（唯一键 `uk_grading_attempt_sequence`），不覆盖旧分；改题 = 新增 `sentence_versions` 行并移动 `sentences.current_version_id`。
-- 应用层只 INSERT、不提供 UPDATE/DELETE 的表还包括 `admin_audit_log`、`error_log`、`llm_usage`；前两张没有 UPDATE/DELETE 触发器（现状以迁移为准），保留期只走分区 DROP。不要因为缺少触发器就手写 UPDATE/DELETE。
+- 应用层只 INSERT、不提供 UPDATE/DELETE 的表还包括 `admin_audit_log`、`error_log`、`llm_usage`；这三张没有 UPDATE/DELETE 触发器，只增纪律由应用层保证，前两张的保留期只走分区 DROP。不要因为缺少触发器就手写 UPDATE/DELETE。
 - 可变表只在各自 Service 的写路径内更新，并按 API 要求留下审计：`users`、`sentences`、`sentence_banks`、`import_batches`、`import_batch_rows`、`appeals`、`reviews`、`prompt_versions`（只允许 label 流转，行内容 name/version/content 不改写）、`llm_provider_keys`（密钥密文 upsert / 删除）等。
 - 删除一律软删：业务回收站用 `deleted_at` / `status=RECYCLED`；`users` 软删后 30 天由调度匿名化，不物理删行；`attempts`、`attempt_gradings`、`review_logs`、`sentence_versions` 永不删除。不得硬删父表行制造孤儿引用，也不得引入 `ON DELETE CASCADE` 语义。
 - 幂等以数据库唯一约束为准（`uk_*`），唯一键冲突按既有记录 / 业务语义收敛；缺失的唯一性要加到表上，而不是写在 SQL 注释里。
@@ -55,15 +53,15 @@
 
 ## 安全边界、敏感数据与禁区
 
-- 凭据与密钥：`users.password_hash` 只存 BCrypt 哈希；`users.totp_secret_cipher`、`user_2fa_recovery_codes.code_hash`、`llm_provider_keys.secret_cipher` 是密文 / 哈希列，明文密钥只经环境变量或受控服务读取。通用查询、报表、导出、日志都不得输出这些列或明文；SQL 中不写凭据、不把密钥拼进语句。
-- 答题原文与判分内容：`attempts.answer`、`attempt_gradings.result`、`appeals` 的申诉 / 裁决文本属于敏感内容。不得写批量浏览或导出原文的 SQL 或报表；管理端查看原文只能走已实现且带必选 reason + 审计的受控流程（单条 attempt），不得绕过审计直查；原文和完整译文不得进日志、异常表、缓存或埋点。
+- 凭据与密钥：`users.password_hash` 只存 BCrypt 哈希；`users.totp_secret_cipher`、`user_2fa_recovery_codes.code_hash`、`llm_provider_keys.secret_cipher` 是密文 / 哈希列，明文密钥只经环境变量或受控服务读取（加密主密钥只走 `YILIAN_SECRET_MASTER_KEY`）。通用查询、报表、导出、日志都不得输出这些列或明文；SQL 中不写凭据、不把密钥拼进语句。
+- 答题原文与判分内容：`attempts.answer`、`attempt_gradings.result`、`appeals` 的申诉 / 处理文本属于敏感内容。不得写批量浏览或导出原文的 SQL 或报表；管理端查看原文只能走已实现且带必选 reason + 审计的受控流程（单条 attempt），不得绕过审计直查；原文和完整译文不得进日志、异常表、缓存或埋点。
 - 日志 / 审计表只写入脱敏后的元数据（traceId、模块、动作、结果、耗时、必要的原因 / 对象 id），不写入密码、token、完整译文、原始答卷。`error_log` 只记未知异常，不把业务校验错误写入。
 - 权限在服务端：`/api/admin/**` 需 `ROLE_ADMIN`，前端隐藏不算权限。SQL 只承载数据访问，不负责授权逻辑；敏感读接口必须在服务层先做鉴权与审计落库，不要通过 Dao 绕过。
-- 禁区 / 脱敏 / 审批：仓库当前未单列绝对禁查的库表；生产库（连接串、库名或环境不确定时一律按生产）禁止直接写与导出。未授权时不得以“脱敏查询”名义绕过原文审计；写操作审批人未在仓库明确指定，默认需项目主人明确确认并在非生产验证后执行。
+- 禁区 / 脱敏 / 审批：仓库当前未单列绝对禁查的库表；生产库（连接串、库名或环境不确定时一律按生产）禁止直接写与导出。未授权时不得以“脱敏查询”名义绕过原文审计；写操作审批人未在仓库明确指定，默认需项目负责人明确确认并在非生产验证后执行。
 
 ## 常用验证
 
-- 后端测试：`cd server; .\mvnw.cmd test` 会连真实 MySQL 测试库（默认 `yilian_test`，可用 `YILIAN_TEST_DB_NAME`、`YILIAN_TEST_DB_HOST` 等环境变量覆盖），不 skip；测试库不能指向开发库或生产库。前端门禁另走 `pnpm --dir web test`。
+- 后端测试：`cd server; .\mvnw.cmd test` 会连真实 MySQL 测试库（默认 `yilian_test`，可用 `YILIAN_TEST_DB_NAME`、`YILIAN_TEST_DB_HOST` 等环境变量覆盖），不 skip；测试库不能指向开发库或生产库。学员端与管理端门禁分别走 `cd web && corepack pnpm test/build/biome:check/check:comments` 与 `cd admin && corepack pnpm typecheck/lint/test/build`。
 - 元数据：用 `SHOW CREATE TABLE ...`、`information_schema` 查表、索引、分区；核对 `flyway_schema_history` 已应用版本（当前至 V17）。这些是元数据探测，不读业务行。
 - 执行计划：`EXPLAIN` 在非生产检查 `key` / `rows` / `Extra`；`EXPLAIN ANALYZE` 仅在确认为非生产后使用。涉及新索引或改写慢查询时，把验证所用数据规模与计划一并记录。
 - 数据修复 / 迁移前：先读 `docs/BACKUP-RESTORE.md`，用 `scripts/snapshot.ps1` 留快照；恢复脚本默认拒绝主库与系统库。不要自行对生产执行 restore 或清理 SQL。
@@ -78,8 +76,7 @@
 - [ ] 参数化 `#{}`，无 `${}` 拼接；列表有 WHERE / LIMIT；分区表带 `created_at` 范围；软删表带 `deleted_at IS NULL`；UPDATE / DELETE 有影响面核对。
 - [ ] 敏感列不进入通用查询、日志、报表或导出；原文访问走必选 reason + 审计的受控流程；凭据不落库、不落日志。
 
-## 现状注记与待确认
+## 待确认的管理项
 
-- 现行约束以 V1–V17 迁移与源码为准：V10 已移除全部物理外键；`admin_audit_log`、`error_log` 为月分区表，保留期分别默认 1 年、30 天；`spring_session_ATTRIBUTES` 为运行时精确表名（Linux 区分大小写）。
-- 触发器现状：迁移只为 `sentence_versions`、`attempts`、`attempt_gradings`、`review_logs` 建了 `BEFORE UPDATE` / `BEFORE DELETE` 触发器；`admin_audit_log`、`error_log`、`llm_usage` 的只增纪律是应用层约定，设计文档中“这些表也由触发器强制”的表述与实际迁移不一致，按迁移现状理解。
-- 待确认：禁区表 / 库清单、脱敏规则、写操作审批人（仓库未明确指定；默认按高风险流程处理）。生产连接与真实业务行数据未被本约定验证。
+- 禁区库 / 表清单、脱敏规则与写操作审批人需项目负责人明确；仓库未指定审批人时默认按高风险流程处理。
+- 生产连接与真实业务行数据不被本约定验证；涉及生产变更前先按 `docs/BACKUP-RESTORE.md` 留快照并在非生产验证。
