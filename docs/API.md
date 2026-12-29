@@ -1901,7 +1901,7 @@ D7 参数（契约全量，2026-11-03 M2.1 服务端补齐；与前端本地引�
 }
 ```
 
-口径：`totalUsers`=注册用户总数（含软删）；`activeToday`/`active7d`=当日（UTC 日界）`attempts` 有提交记录的独立用户数；`totalAttempts`=`attempts` 总数；`estimatedCost` 恒 0（无模型调用，011-b 接入）。`todos` 为静态引导项，011-b 接真实待办。`activity` 取 `admin_audit_log` 倒序 5 条，`at` 为 ISO UTC。
+口径：`totalUsers`=注册用户总数（含软删）；`activeToday`/`active7d`=当日（UTC 日界）`attempts` 有提交记录的独立用户数；`totalAttempts`=`attempts` 总数；`estimatedCost` 恒 0（无模型调用，011-b 接入）。`todos` 为静态引导项，011-b 接真实待办；`todos[].href` 仍保留旧 `/admin?tab=...` 兼容值，独立管理端按 `todos[].id` 映射新路由（imports→`/generation`、disabled→`/users`、appeals→`/appeals`），不消费该 href。`activity` 取 `admin_audit_log` 倒序 5 条，`at` 为 ISO UTC。
 
 字段回溯：`users`/`attempts` 聚合；`admin_audit_log.*`（分区表，MyBatis 只读）。
 
@@ -1919,7 +1919,7 @@ D7 参数（契约全量，2026-11-03 M2.1 服务端补齐；与前端本地引�
 
 字段回溯：`invite_codes.code_hash/code_prefix/used_count/used_by/created_by/created_at`；`users.username`（回填 `usedBy`）。
 
-写操作审计：action=`INVITE_CREATE`（targetType=invite，targetId=前缀，明文不落日志）。前端邀请码列表展示 `codePrefix`（`features/admin/schemas.ts` `InviteSummary`）。
+写操作审计：action=`INVITE_CREATE`（targetType=invite，targetId=前缀，明文不落日志）。管理端邀请码列表展示 `codePrefix`（`admin/src/service/api/users/schema.ts` `InviteSummary`）。
 
 错误：`40100`、`40300`、`50000`。
 
@@ -2141,7 +2141,7 @@ provider 目录（022，CC Switch 式多 provider；027B 扩密钥录入）：�
 
 前端消费（022 落地，027A/027B 更新）：ModelsPage「Provider 目录」区做列表卡（协议/hasKey 徽标、027B 增入库密钥「尾号 ••••last4」展示、激活高亮）、新增/编辑抽屉（id 仅创建可填；027A 起表单一律空白手填去预设；027B 增「API 密钥」password 输入——写-only：留空=不变更、已存密钥只显尾号提示，填入=加密入库，永不回填明文）、删除确认（ConfirmDialog，文案讲清「入库密钥一并删除、env 密钥不动」，激活中删除由服务端 40000 文案透出）、激活按钮；目录为空时显示 legacy 环境变量直配形态卡；写操作成功后失效 providers 与 config 两查询（config 反映激活态）。
 
-**内部表注（V11）**：`llm_usage`（DATA-MODEL §5.18）随本域建表——append-only 记录每次 LLM 调用的元数据（scene/protocol/model/token/耗时/成败），由答疑链路服务端落库（§6.12 用量观测双写）。**不暴露任何端点**，管理页用量视图为 M3 占位；§10.1 覆盖矩阵按「无端点」注记，不设接口级测试行。错误态文案：ModelsPage 错误卡用 `ErrorState variant="admin"`（「管理数据加载失败」语境），与练习页离线队列文案分化。
+**内部表注（V11）**：`llm_usage`（DATA-MODEL §5.18）随本域建表——append-only 记录每次 LLM 调用的元数据（scene/protocol/model/token/耗时/成败），由答疑链路服务端落库（§6.12 用量观测双写）。**不暴露任何端点**，管理页用量视图为 M3 占位；§10.1 覆盖矩阵按「无端点」注记，不设接口级测试行。错误态文案：独立管理端 ModelsPage 错误卡用 `PageError`/Alert（「管理数据加载失败」语境），与学员端离线队列文案分化。
 
 ### 8.16 `/api/admin/appeals`（implemented，025）
 
@@ -2574,6 +2574,7 @@ Prompt 版本治理（DATA-MODEL §5.19 写半边）：prompt_versions 注册表
 | 2026-11-21 | v2.9 | 054 运维页真实化（GAP P1-04）：新增 §8.21 `GET /api/admin/ops/sessions`（ADMIN 分页会话视图：spring_session JDBC 只读投影，sessionId=PRIMARY_ID 非 Cookie 凭据、SESSION_ID 只出前 8 位摘要——凭据不出接口、审计不落 token 红线；未过期行按最后访问倒序；ip 预留 null 如实标注）、§8.22 `DELETE /api/admin/ops/sessions/{sessionId}`（审计先行 OPS_REVOKE_SESSION/targetType=SESSION、失败随事务回滚；删行级联 attributes=Spring Session 原生吊销语义，原会话 refresh 立即 401；不存在 40400；audit-events 演示动作 SESSION_REVOKE 从白名单移除防双入口）、§8.23 `GET /api/admin/ops/rate-limits`（SCAN 遍历 ratelimit 键投影 dimension/scene/target/count/windowSeconds=TTL−1 近似，最多 100 条；Redis 不可用降级空列表+hint，主链路不阻塞）；§2/§3/§8.12/§9.4/§10.1/§10.3/§10.4 同步；前端 OpsPage 会话列表+吊销（原因弹窗+确认）与限流区块接真实端点，mock 同步，页面级演示态标注移除（备份/判分版本两区保留内联演示标注） | 实现工程师 |
 | 2026-12-27 | v2.10 | 结构重构路径同步（契约零变化）：§8.10 的前端 schema 引用改为 `features/admin/schemas.ts`（web/src 按目标树归位）；§10.1 接口级测试列所列测试类名不变，类文件随业务包迁入 `io.github.codejinxz.yilian.modules.<域>` | 实现工程师（AI，无人值守） |
 | 2026-12-28 | v2.11 | 管理端独立应用 `admin/` 第一阶段切片（契约零变化）：管理员登录（图形验证码、40305 两步验证 challengeToken + `/auth/login/totp`）、refresh Cookie + CSRF、`/auth/me`、`/auth/logout` 与操作日志只读页 `GET /api/admin/audit-logs` 全部按现有 §4/§8.4 对接，不自造字段；其余 9 个管理页与 `web/` 旧 `/admin` 不动 | 实现工程师（AI，无人值守） |
+| 2026-12-29 | v2.12 | 管理端完整迁移（契约零变化）：其余 9 个管理页（概览、用户、题库、题目、申诉、模型/Provider/用量/Prompt、出题导入、异常日志、运维会话/限流）迁入独立 `admin/`，全部按现有 §5.4–§5.8、§8.1–§8.23 对接真实端点；§8.9 补充 `todos[].href` 旧值兼容说明；§8.10 前端 schema 引用改为 `admin/src/service/api/users/schema.ts`；旧 `web/` `/admin` 与旧管理端实现/测试/mock 下线删除 | 实现工程师（AI，无人值守） |
 
 ---
 

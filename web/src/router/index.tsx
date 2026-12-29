@@ -1,5 +1,5 @@
 import type { QueryClient } from "@tanstack/react-query";
-import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { useQueryClient } from "@tanstack/react-query";
 import {
   createRootRouteWithContext,
   createRoute,
@@ -11,10 +11,7 @@ import {
   redirect,
 } from "@tanstack/react-router";
 import { Button } from "@/components/ui/button";
-import { AdminLayout } from "@/features/admin/AdminLayout";
-import { ADMIN_URL_TABS, type AdminTabParam } from "@/features/admin/constants";
 import { clearSession, onSessionCleared } from "@/features/auth/clear-session";
-import { ForbiddenPage } from "@/features/auth/pages/ForbiddenPage";
 import { LoginPage, RegisterPage } from "@/features/auth/pages/LoginPage";
 import { PlacementPage } from "@/features/placement/pages/PlacementPage";
 import { PracticePage } from "@/features/practice/pages/PracticePage";
@@ -84,29 +81,6 @@ function NotFoundPage() {
   );
 }
 
-/**
- * 管理端门组件：登录后角色不是管理员时渲染 403 屏，其余情况放行到子路由。
- * beforeLoad 已确保 me 查询成功，这里只是按缓存里的角色分流；真正的权限边界仍在服务端。
- */
-function AdminGate() {
-  const me = useQuery(meQueryOptions);
-  if (me.data && me.data.role !== "ADMIN") {
-    return <ForbiddenPage />;
-  }
-  return <Outlet />;
-}
-
-/**
- * 判断当前路径是否必须登录才能停留。
- * 只有 /admin/** 需要登录；游客可浏览路径（今日/练习/复习/统计/设置/定级/登录/注册）
- * 收到 401 时只清会话，不打断浏览——页面自身会以错误态或游客态呈现。
- * @param pathname 路由路径
- * @returns 是否属于登录后才能使用的区域
- */
-function isLoginRequiredPath(pathname: string): boolean {
-  return pathname.startsWith("/admin");
-}
-
 const rootRoute = createRootRouteWithContext<RouterContext>()({
   component: RootLayout,
   notFoundComponent: NotFoundPage,
@@ -117,8 +91,7 @@ const rootRoute = createRootRouteWithContext<RouterContext>()({
  * 登录/注册/定级与全部用户页面一样在壳层内渲染（三页都有完整顶栏 + view + 页脚）；
  * 进入前检查本地定级状态——未定级（placed !== true）一律先去 /placement，
  * 定级门显式放行 /placement 自身，因此首次进入不会在定级页上死循环。
- * 用 pathless（只声明 id、不声明 path）挂载，不产生独立 URL；管理端（/admin）也并入本壳层
- * （adminGateRoute 挂在其下），管理页与用户页面共用同一 .page/.view 内容区。
+ * 用 pathless（只声明 id、不声明 path）挂载，不产生独立 URL。
  */
 const shellRoute = createRoute({
   getParentRoute: () => rootRoute,
@@ -282,50 +255,7 @@ const settingsRoute = createRoute({
 });
 
 /**
- * 管理端门路由（pathless，挂在壳层之下）：进入前必须能确认当前用户——me 查询失败
- * （未登录、token 失效或后端不可用）一律按未登录处理重定向登录页，管理门不崩溃也不放行；
- * 角色分流由 AdminGate 组件完成。壳层定级门在本门之前生效：未定级的管理员同样先去定级
- * （管理员也是学习者，不做特例放行）。注意 createRoute 会立刻执行 getParentRoute，
- * 因此本定义必须位于 shellRoute 之后。
- */
-const adminGateRoute = createRoute({
-  getParentRoute: () => shellRoute,
-  id: "admin",
-  component: AdminGate,
-  pendingComponent: RoutePending,
-  errorComponent: RouteError,
-  beforeLoad: async ({ context }) => {
-    try {
-      await context.queryClient.ensureQueryData(meQueryOptions);
-    } catch {
-      // 权限在服务端；前端这里只负责把未确认身份的访问挡在登录页之外。
-      throw redirect({ to: "/login" });
-    }
-  },
-});
-
-/**
- * 管理端唯一路由（#/admin 单页 + ?tab= 页签参数，不产生独立子路由），渲染于壳层内容区
- * （AdminLayout 不再自带框架，.page/.view 由壳层提供）。
- * 页头九页签由 AdminLayout 切换本路由的 search 并按 tab 条件渲染对应组件；
- * validateSearch 只放行八个非缺省页签，概览是缺省页（/admin 不带参数），非法值丢弃落回概览。
- */
-const adminRoute = createRoute({
-  getParentRoute: () => adminGateRoute,
-  path: "/admin",
-  component: AdminLayout,
-  validateSearch: (search: Record<string, unknown>): { tab?: AdminTabParam } => {
-    const tab = search.tab;
-    const matched = ADMIN_URL_TABS.find((item) => item === tab);
-    return matched ? { tab: matched } : {};
-  },
-});
-
-/**
- * 完整路由树。壳层包住全部页面：登录/注册/定级 + 今日/练习/复习/统计/设置，
- * 管理区（/admin）也并入壳层——管理门（pathless）挂在壳层之下包住管理单页，
- * 未确认身份的访问在管理门被重定向登录页，壳层定级门对管理员同样生效。
- * 管理端是单页九页签（页签即 /admin 的 search 参数），导入是题库页签内的一段，不再有独立路由。
+ * 完整路由树。壳层包住全部页面：登录/注册/定级 + 今日/练习/复习/统计/设置。
  */
 export const routeTree = rootRoute.addChildren([
   shellRoute.addChildren([
@@ -338,13 +268,12 @@ export const routeTree = rootRoute.addChildren([
     reviewRoute,
     statsRoute,
     settingsRoute,
-    adminGateRoute.addChildren([adminRoute]),
   ]),
 ]);
 
 /**
  * 创建应用路由并注册全局 401 处理：清空内存 token、会话状态与用户缓存；
- * 只有停留在 /admin/** 这类必须登录的区域时才跳登录页，游客可浏览路径不打断。
+ * 游客可浏览全部学员路径，不打断当前页面。
  * 同时向 api 层注入登录态探针（me 缓存是否有确认用户）：practice/analytics 的本地路由
  * 只对游客生效，登录用户放行到服务端；探针从未就绪到确认的瞬间，失效 practice/analytics
  * 的全部 Query 重取服务端数据——冷启动竞态下最坏情况是首屏先本地应答再切服务端，无破坏性。
@@ -362,16 +291,10 @@ export function createAppRouter(options: { queryClient: QueryClient; history?: R
 
   setUnauthorizedHandler(() => {
     clearSession(options.queryClient);
-    if (isLoginRequiredPath(router.state.location.pathname)) {
-      void router.navigate({ to: "/login", replace: true });
-    }
   });
 
   onSessionCleared(() => {
     clearSession(options.queryClient, false);
-    if (isLoginRequiredPath(router.state.location.pathname)) {
-      void router.navigate({ to: "/login", replace: true });
-    }
   });
 
   // 登录态探针：me 查询缓存里有确认用户即视为登录态（登录成功、冷启动恢复均会写入；

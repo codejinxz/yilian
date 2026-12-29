@@ -865,11 +865,6 @@ export function SettingsPage() {
             <Link to="/stats" className="linkish">
               统计
             </Link>
-            {user?.role === "ADMIN" ? (
-              <Link to="/admin" search={{ tab: "banks" }} className="linkish">
-                管理
-              </Link>
-            ) : null}
             <button
               type="button"
               className="linkish"
@@ -981,7 +976,7 @@ export function SettingsPage() {
             {isMockEnabled() ? (
               <div className="mt-5 border-t border-rule pt-4">
                 <p className="text-[13px] leading-[1.7] text-ink-muted">
-                  演示模式：重置会清空本机 mock 用户、答题、复习与管理日志，并回到登录页。
+                  演示模式：重置会清空本机 mock 用户、答题与复习数据，并回到登录页。
                 </p>
                 <div className="mt-3">
                   <button

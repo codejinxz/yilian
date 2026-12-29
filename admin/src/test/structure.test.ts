@@ -90,4 +90,30 @@ describe('管理端结构守卫', () => {
     }
     expect(readFileSync(join(SRC, 'service', 'api', 'audit-logs', 'urls.ts'), 'utf8')).toContain('/admin/audit-logs');
   });
+
+  it('[AC-1] 9 个管理页面路由与静态菜单齐全，首页指向 /overview，路由树由构建生成', () => {
+    const routes: Array<[string, string, number]> = [
+      ['overview', '概览', 10],
+      ['users', '用户', 20],
+      ['banks', '题库', 30],
+      ['sentences', '题目', 40],
+      ['appeals', '申诉', 50],
+      ['models', '模型', 60],
+      ['generation', '出题', 70],
+      ['errors', '异常', 80],
+      ['ops', '运维', 90],
+      ['audit-logs', '操作日志', 100]
+    ];
+    const routeTree = readFileSync(join(SRC, 'features', 'router', 'routeTree.gen.ts'), 'utf8');
+    for (const [route, title, order] of routes) {
+      const file = join(SRC, 'pages', '(admin)', route, 'index.tsx');
+      expect(existsSync(file)).toBe(true);
+      const content = readFileSync(file, 'utf8');
+      expect(content).toContain(`createFileRoute('/(admin)/${route}/')`);
+      expect(content).toContain(`title: '${title}'`);
+      expect(content).toContain(`order: ${order}`);
+      expect(routeTree).toContain(`/(admin)/${route}/`);
+    }
+    expect(readFileSync(join(ADMIN_ROOT, '.env'), 'utf8')).toContain('VITE_ROUTE_HOME=/overview');
+  });
 });

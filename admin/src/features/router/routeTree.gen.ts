@@ -16,7 +16,16 @@ import { Route as authLoginOutRouteImport } from './../../pages/(auth)/login-out
 import { Route as errors403RouteImport } from './../../pages/(errors)/403'
 import { Route as errors404RouteImport } from './../../pages/(errors)/404'
 import { Route as errors500RouteImport } from './../../pages/(errors)/500'
+import { Route as adminAppealsIndexRouteImport } from './../../pages/(admin)/appeals/index'
 import { Route as adminAuditLogsIndexRouteImport } from './../../pages/(admin)/audit-logs/index'
+import { Route as adminBanksIndexRouteImport } from './../../pages/(admin)/banks/index'
+import { Route as adminErrorsIndexRouteImport } from './../../pages/(admin)/errors/index'
+import { Route as adminGenerationIndexRouteImport } from './../../pages/(admin)/generation/index'
+import { Route as adminModelsIndexRouteImport } from './../../pages/(admin)/models/index'
+import { Route as adminOpsIndexRouteImport } from './../../pages/(admin)/ops/index'
+import { Route as adminOverviewIndexRouteImport } from './../../pages/(admin)/overview/index'
+import { Route as adminSentencesIndexRouteImport } from './../../pages/(admin)/sentences/index'
+import { Route as adminUsersIndexRouteImport } from './../../pages/(admin)/users/index'
 import { Route as authLoginIndexRouteImport } from './../../pages/(auth)/login/index'
 
 const IndexRoute = IndexRouteImport.update({
@@ -53,9 +62,54 @@ const errors500Route = errors500RouteImport.update({
   path: '/500',
   getParentRoute: () => rootRouteImport,
 } as any)
+const adminAppealsIndexRoute = adminAppealsIndexRouteImport.update({
+  id: '/appeals/',
+  path: '/appeals/',
+  getParentRoute: () => adminLayoutRoute,
+} as any)
 const adminAuditLogsIndexRoute = adminAuditLogsIndexRouteImport.update({
   id: '/audit-logs/',
   path: '/audit-logs/',
+  getParentRoute: () => adminLayoutRoute,
+} as any)
+const adminBanksIndexRoute = adminBanksIndexRouteImport.update({
+  id: '/banks/',
+  path: '/banks/',
+  getParentRoute: () => adminLayoutRoute,
+} as any)
+const adminErrorsIndexRoute = adminErrorsIndexRouteImport.update({
+  id: '/errors/',
+  path: '/errors/',
+  getParentRoute: () => adminLayoutRoute,
+} as any)
+const adminGenerationIndexRoute = adminGenerationIndexRouteImport.update({
+  id: '/generation/',
+  path: '/generation/',
+  getParentRoute: () => adminLayoutRoute,
+} as any)
+const adminModelsIndexRoute = adminModelsIndexRouteImport.update({
+  id: '/models/',
+  path: '/models/',
+  getParentRoute: () => adminLayoutRoute,
+} as any)
+const adminOpsIndexRoute = adminOpsIndexRouteImport.update({
+  id: '/ops/',
+  path: '/ops/',
+  getParentRoute: () => adminLayoutRoute,
+} as any)
+const adminOverviewIndexRoute = adminOverviewIndexRouteImport.update({
+  id: '/overview/',
+  path: '/overview/',
+  getParentRoute: () => adminLayoutRoute,
+} as any)
+const adminSentencesIndexRoute = adminSentencesIndexRouteImport.update({
+  id: '/sentences/',
+  path: '/sentences/',
+  getParentRoute: () => adminLayoutRoute,
+} as any)
+const adminUsersIndexRoute = adminUsersIndexRouteImport.update({
+  id: '/users/',
+  path: '/users/',
   getParentRoute: () => adminLayoutRoute,
 } as any)
 const authLoginIndexRoute = authLoginIndexRouteImport.update({
@@ -71,7 +125,16 @@ export interface FileRoutesByFullPath {
   '/403': typeof errors403Route
   '/404': typeof errors404Route
   '/500': typeof errors500Route
+  '/appeals/': typeof adminAppealsIndexRoute
   '/audit-logs/': typeof adminAuditLogsIndexRoute
+  '/banks/': typeof adminBanksIndexRoute
+  '/errors/': typeof adminErrorsIndexRoute
+  '/generation/': typeof adminGenerationIndexRoute
+  '/models/': typeof adminModelsIndexRoute
+  '/ops/': typeof adminOpsIndexRoute
+  '/overview/': typeof adminOverviewIndexRoute
+  '/sentences/': typeof adminSentencesIndexRoute
+  '/users/': typeof adminUsersIndexRoute
   '/login/': typeof authLoginIndexRoute
 }
 export interface FileRoutesByTo {
@@ -80,7 +143,16 @@ export interface FileRoutesByTo {
   '/403': typeof errors403Route
   '/404': typeof errors404Route
   '/500': typeof errors500Route
+  '/appeals': typeof adminAppealsIndexRoute
   '/audit-logs': typeof adminAuditLogsIndexRoute
+  '/banks': typeof adminBanksIndexRoute
+  '/errors': typeof adminErrorsIndexRoute
+  '/generation': typeof adminGenerationIndexRoute
+  '/models': typeof adminModelsIndexRoute
+  '/ops': typeof adminOpsIndexRoute
+  '/overview': typeof adminOverviewIndexRoute
+  '/sentences': typeof adminSentencesIndexRoute
+  '/users': typeof adminUsersIndexRoute
   '/login': typeof authLoginIndexRoute
 }
 export interface FileRoutesById {
@@ -92,7 +164,16 @@ export interface FileRoutesById {
   '/(errors)/403': typeof errors403Route
   '/(errors)/404': typeof errors404Route
   '/(errors)/500': typeof errors500Route
+  '/(admin)/appeals/': typeof adminAppealsIndexRoute
   '/(admin)/audit-logs/': typeof adminAuditLogsIndexRoute
+  '/(admin)/banks/': typeof adminBanksIndexRoute
+  '/(admin)/errors/': typeof adminErrorsIndexRoute
+  '/(admin)/generation/': typeof adminGenerationIndexRoute
+  '/(admin)/models/': typeof adminModelsIndexRoute
+  '/(admin)/ops/': typeof adminOpsIndexRoute
+  '/(admin)/overview/': typeof adminOverviewIndexRoute
+  '/(admin)/sentences/': typeof adminSentencesIndexRoute
+  '/(admin)/users/': typeof adminUsersIndexRoute
   '/(auth)/login/': typeof authLoginIndexRoute
 }
 export interface FileRouteTypes {
@@ -104,10 +185,35 @@ export interface FileRouteTypes {
     | '/403'
     | '/404'
     | '/500'
+    | '/appeals/'
     | '/audit-logs/'
+    | '/banks/'
+    | '/errors/'
+    | '/generation/'
+    | '/models/'
+    | '/ops/'
+    | '/overview/'
+    | '/sentences/'
+    | '/users/'
     | '/login/'
   fileRoutesByTo: FileRoutesByTo
-  to: '/' | '/login-out' | '/403' | '/404' | '/500' | '/audit-logs' | '/login'
+  to:
+    | '/'
+    | '/login-out'
+    | '/403'
+    | '/404'
+    | '/500'
+    | '/appeals'
+    | '/audit-logs'
+    | '/banks'
+    | '/errors'
+    | '/generation'
+    | '/models'
+    | '/ops'
+    | '/overview'
+    | '/sentences'
+    | '/users'
+    | '/login'
   id:
     | '__root__'
     | '/'
@@ -117,7 +223,16 @@ export interface FileRouteTypes {
     | '/(errors)/403'
     | '/(errors)/404'
     | '/(errors)/500'
+    | '/(admin)/appeals/'
     | '/(admin)/audit-logs/'
+    | '/(admin)/banks/'
+    | '/(admin)/errors/'
+    | '/(admin)/generation/'
+    | '/(admin)/models/'
+    | '/(admin)/ops/'
+    | '/(admin)/overview/'
+    | '/(admin)/sentences/'
+    | '/(admin)/users/'
     | '/(auth)/login/'
   fileRoutesById: FileRoutesById
 }
@@ -182,11 +297,74 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof errors500RouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/(admin)/appeals/': {
+      id: '/(admin)/appeals/'
+      path: '/appeals'
+      fullPath: '/appeals/'
+      preLoaderRoute: typeof adminAppealsIndexRouteImport
+      parentRoute: typeof adminLayoutRoute
+    }
     '/(admin)/audit-logs/': {
       id: '/(admin)/audit-logs/'
       path: '/audit-logs'
       fullPath: '/audit-logs/'
       preLoaderRoute: typeof adminAuditLogsIndexRouteImport
+      parentRoute: typeof adminLayoutRoute
+    }
+    '/(admin)/banks/': {
+      id: '/(admin)/banks/'
+      path: '/banks'
+      fullPath: '/banks/'
+      preLoaderRoute: typeof adminBanksIndexRouteImport
+      parentRoute: typeof adminLayoutRoute
+    }
+    '/(admin)/errors/': {
+      id: '/(admin)/errors/'
+      path: '/errors'
+      fullPath: '/errors/'
+      preLoaderRoute: typeof adminErrorsIndexRouteImport
+      parentRoute: typeof adminLayoutRoute
+    }
+    '/(admin)/generation/': {
+      id: '/(admin)/generation/'
+      path: '/generation'
+      fullPath: '/generation/'
+      preLoaderRoute: typeof adminGenerationIndexRouteImport
+      parentRoute: typeof adminLayoutRoute
+    }
+    '/(admin)/models/': {
+      id: '/(admin)/models/'
+      path: '/models'
+      fullPath: '/models/'
+      preLoaderRoute: typeof adminModelsIndexRouteImport
+      parentRoute: typeof adminLayoutRoute
+    }
+    '/(admin)/ops/': {
+      id: '/(admin)/ops/'
+      path: '/ops'
+      fullPath: '/ops/'
+      preLoaderRoute: typeof adminOpsIndexRouteImport
+      parentRoute: typeof adminLayoutRoute
+    }
+    '/(admin)/overview/': {
+      id: '/(admin)/overview/'
+      path: '/overview'
+      fullPath: '/overview/'
+      preLoaderRoute: typeof adminOverviewIndexRouteImport
+      parentRoute: typeof adminLayoutRoute
+    }
+    '/(admin)/sentences/': {
+      id: '/(admin)/sentences/'
+      path: '/sentences'
+      fullPath: '/sentences/'
+      preLoaderRoute: typeof adminSentencesIndexRouteImport
+      parentRoute: typeof adminLayoutRoute
+    }
+    '/(admin)/users/': {
+      id: '/(admin)/users/'
+      path: '/users'
+      fullPath: '/users/'
+      preLoaderRoute: typeof adminUsersIndexRouteImport
       parentRoute: typeof adminLayoutRoute
     }
     '/(auth)/login/': {
@@ -200,11 +378,29 @@ declare module '@tanstack/react-router' {
 }
 
 interface adminLayoutRouteChildren {
+  adminAppealsIndexRoute: typeof adminAppealsIndexRoute
   adminAuditLogsIndexRoute: typeof adminAuditLogsIndexRoute
+  adminBanksIndexRoute: typeof adminBanksIndexRoute
+  adminErrorsIndexRoute: typeof adminErrorsIndexRoute
+  adminGenerationIndexRoute: typeof adminGenerationIndexRoute
+  adminModelsIndexRoute: typeof adminModelsIndexRoute
+  adminOpsIndexRoute: typeof adminOpsIndexRoute
+  adminOverviewIndexRoute: typeof adminOverviewIndexRoute
+  adminSentencesIndexRoute: typeof adminSentencesIndexRoute
+  adminUsersIndexRoute: typeof adminUsersIndexRoute
 }
 
 const adminLayoutRouteChildren: adminLayoutRouteChildren = {
+  adminAppealsIndexRoute: adminAppealsIndexRoute,
   adminAuditLogsIndexRoute: adminAuditLogsIndexRoute,
+  adminBanksIndexRoute: adminBanksIndexRoute,
+  adminErrorsIndexRoute: adminErrorsIndexRoute,
+  adminGenerationIndexRoute: adminGenerationIndexRoute,
+  adminModelsIndexRoute: adminModelsIndexRoute,
+  adminOpsIndexRoute: adminOpsIndexRoute,
+  adminOverviewIndexRoute: adminOverviewIndexRoute,
+  adminSentencesIndexRoute: adminSentencesIndexRoute,
+  adminUsersIndexRoute: adminUsersIndexRoute,
 }
 
 const adminLayoutRouteWithChildren = adminLayoutRoute._addFileChildren(

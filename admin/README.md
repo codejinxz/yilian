@@ -1,6 +1,6 @@
 # 译练管理端（`@yilian/admin`）
 
-译练的后台管理端，独立于学员端 `web/`：独立依赖、独立构建，不 import `web/src` 的任何代码。当前只交付第一批可验收切片：**真实管理员登录 + 操作日志只读页**；其余管理页仍在 `web/` 的 `/admin` 路由里，另行迁移。
+译练的后台管理端，独立于学员端 `web/`：独立依赖、独立构建，不 import `web/src` 的任何代码。已迁入全部管理页面：真实管理员登录 + 概览、用户、题库、题目、申诉、模型、出题、异常、运维、操作日志 10 个只读/写页面；旧 `web/` 的 `/admin` 路由与旧管理端实现已按迁移要求下线删除。
 
 ## 来源与许可证
 
@@ -32,7 +32,7 @@ corepack pnpm dev          # http://127.0.0.1:9527 ，开发服务器把同源 /
 | --- | --- |
 | `corepack pnpm typecheck` | `tsc --noEmit` |
 | `corepack pnpm lint` | oxlint；只检查一方代码（`src/framework/` 与依赖不参与） |
-| `corepack pnpm test` | vitest（jsdom）：结构守卫、认证与会话、操作日志页、主题 |
+| `corepack pnpm test` | vitest（jsdom）：结构守卫、认证与会话、9 个管理页与操作日志页、主题、公共工具/API 契约 |
 | `corepack pnpm build` | 生产构建（`--mode prod`） |
 
 `lint` 会留下 9 条 `react/only-export-components` 警告：TanStack 文件路由把 `Route` 与页面组件放在同一文件，这是模板既有的写法，不影响退出码。
@@ -45,11 +45,12 @@ admin/
 │  ├─ framework/            # Skyroc 运行时（MIT 第三方代码，含 LICENSE）
 │  ├─ features/
 │  │  ├─ auth/              # 内存 token、CSRF、会话续签与冷启动恢复、登录面板
-│  │  ├─ audit-logs/        # 操作日志页与筛选
+│  │  ├─ admin-shared/      # ReasonDialog、PageError、格式化/标签/时间范围工具
+│  │  ├─ overview/ users/ banks/ sentences/ appeals/ models/ generation/ errors/ ops/ audit-logs/
 │  │  ├─ antd/ router/ menus/ effects/
-│  ├─ pages/                # 文件路由：(auth)/login、(admin)/audit-logs、(errors)
+│  ├─ pages/                # 文件路由：(auth)/login、(admin)/<10 个管理页>、(errors)
 │  ├─ service/              # 请求层：api-error / http（认证端点直连）/ request（业务请求）/ adapter
-│  │  └─ api/               # auth、audit-logs 的契约 schema 与请求函数
+│  │  └─ api/               # auth、common 与 10 个管理页面域的契约 schema 与请求函数
 │  ├─ test/                 # 测试基础设施与结构 / 主题守卫
 │  └─ theme.ts              # 「稿纸与朱笔」色板与字体栈
 ├─ vite.config.ts           # 同源 /api 代理
@@ -65,6 +66,7 @@ admin/
 - 登出：`POST /api/auth/logout` 吊销该用户全部 refresh 会话，之后才清本地态。
 - 当前用户：`GET /api/auth/me`；非 `ADMIN` 角色进 403（只是界面分流，权限在服务端强制）。
 - 操作日志：`GET /api/admin/audit-logs`，参数 `page` / `size` / `keyword` / `module` / `from` / `to`，响应 `PageResponse<AdminAuditLogView>`。
+- 其余管理页按 `docs/API.md` §5.4–§5.8、§8.1–§8.23 对接：用户/邀请码/原文/导出、题库/题目/导入、申诉终审、LLM 配置/Provider/用量/Prompt、AI 出题导入、异常日志、概览、会话与限流。用户导出为裸 JSON 例外、导入预览走 multipart、会话吊销 DELETE 带 `{reason}`、LLM 配置为状态型 PUT。
 
 Zod schema 在 `src/service/api/` 内独立维护（不从 `web/src` 引用）；契约变化时以 `docs/API.md` 为单一事实源同步修改。
 
@@ -78,6 +80,7 @@ Zod schema 在 `src/service/api/` 内独立维护（不从 `web/src` 引用）�
 
 ## 明确不做
 
-- 不迁移其余 9 个管理页，不删除 `web/` 的旧 `/admin`。
-- 不沿用模板的前端权限菜单；菜单是静态的，只有操作日志一项。
+- 不迁 FSRS 管理界面，不接真实 AI 出题模型（出题页示例生成保留标注为演示，不调用模型）。
+- 旧 `web/` `/admin` 已下线删除，不再提供回退入口；旧页面中的题库难度配置、运维备份/判分版本等演示区块保留为显式标注的演示，不伪造后端接口。
+- 不沿用模板的前端权限菜单；菜单按静态路由元数据生成 10 项，角色权限仍由服务端 `/api/admin/**` 强制。
 - 不写死凭据、不关闭验证码或两步验证、不提供 mock 开关。

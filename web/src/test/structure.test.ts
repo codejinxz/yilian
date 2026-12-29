@@ -17,9 +17,6 @@ const ANCHORS = [
   "utils/cn.ts",
   "utils/format.ts",
   "utils/due-calendar.ts",
-  "features/admin/api.ts",
-  "features/admin/schemas.ts",
-  "features/admin/pages/BanksPage.tsx",
   "features/auth/api.ts",
   "features/auth/schemas.ts",
   "features/auth/pages/LoginPage.tsx",
@@ -36,13 +33,15 @@ const ANCHORS = [
   "features/today/pages/TodayPage.tsx",
   "features/uploads/api.ts",
   "features/uploads/schemas.ts",
-  "features/uploads/components/ImportSection.tsx",
 ] as const;
 
 /** 旧版布局留下的路径：不得重新出现，否则同一个模块会有两份来源。 */
 const LEGACY_PATHS = [
   "app",
+  "features/admin",
+  "features/auth/pages/ForbiddenPage.tsx",
   "features/shell",
+  "features/uploads/components/ImportSection.tsx",
   "features/auth/session.ts",
   "features/settings/store.ts",
   "lib/utils.ts",
@@ -117,6 +116,7 @@ describe("源码结构守卫", () => {
     const revived = LEGACY_PATHS.filter((path) => existsSync(join(SRC, path)));
     expect(missing).toEqual([]);
     expect(revived).toEqual([]);
+    expect(readFileSync(join(SRC, "router/index.tsx"), "utf8")).not.toContain('path: "/admin"');
   });
 
   it("[AC-2] 全部模块说明符可解析", () => {
@@ -140,8 +140,8 @@ describe("源码结构守卫", () => {
     expect(readFileSync(join(REPO, "docs/NAMING.md"), "utf8")).toContain("modules/");
     const style = readFileSync(join(REPO, "comment-style.md"), "utf8");
     expect(style).toContain("modules/practice/dao/LlmUsageDao.java");
-    expect(style).toContain("web/src/features/admin/api.ts");
-    expect(readFileSync(join(REPO, "docs/API.md"), "utf8")).toContain("features/admin/schemas.ts");
+    expect(style).toContain("web/src/");
+    expect(readFileSync(join(REPO, "docs/API.md"), "utf8")).toContain("/api/");
 
     const stale = DOCS.flatMap((doc) => {
       const text = readFileSync(join(REPO, doc), "utf8");

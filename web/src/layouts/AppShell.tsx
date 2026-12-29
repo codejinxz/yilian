@@ -36,9 +36,6 @@ const COMMAND_ITEMS = [
   { to: "/settings", label: "我的", hint: "偏好与设置" },
 ] as const;
 
-/** 命令面板管理条目：只对管理员渲染；真正鉴权在服务端，面板隐藏只是入口体验。 */
-const ADMIN_COMMAND_ITEM = { to: "/admin", label: "管理", hint: "题库与用户后台" } as const;
-
 /** 面板条目 id 的后缀：路径去斜杠，用作 DOM id 与 data-testid 的一部分。 */
 function commandItemSuffix(to: string): string {
   return to.replaceAll("/", "");
@@ -47,7 +44,7 @@ function commandItemSuffix(to: string): string {
 /**
  * 手动判定导航激活态（原型 .on：墨色 + 朱红下边框）。
  * TanStack 的 activeProps 只做前缀匹配，覆盖不了原型规则：首页 / 与 /today 同为「今日」，
- * 练习页 /practice 也归入「今日」，管理入口按 /admin 前缀，其余页签按路径精确相等。
+ * 练习页 /practice 也归入「今日」，其余页签按路径精确相等。
  * @param to 导航目标路径
  * @param pathname 当前路由路径
  * @returns 是否应显示激活态
@@ -56,8 +53,6 @@ function isNavActive(to: string, pathname: string): boolean {
   switch (to) {
     case "/today":
       return pathname === "/" || pathname === "/today" || pathname === "/practice";
-    case "/admin":
-      return pathname.startsWith("/admin");
     case "/review":
     case "/stats":
     case "/settings":
@@ -115,18 +110,17 @@ export function AppShell() {
 
   useKeyboardInset();
 
-  // 面板条目按输入过滤（标签或说明含关键字即可）；管理条目仅管理员可见。
+  // 面板条目按输入过滤（标签或说明含关键字即可）。
   const paletteItems = useMemo(() => {
-    const items = isAdmin ? [...COMMAND_ITEMS, ADMIN_COMMAND_ITEM] : COMMAND_ITEMS;
     const keyword = query.trim().toLowerCase();
     if (!keyword) {
-      return items;
+      return COMMAND_ITEMS;
     }
-    return items.filter(
+    return COMMAND_ITEMS.filter(
       (item) =>
         item.label.toLowerCase().includes(keyword) || item.hint.toLowerCase().includes(keyword),
     );
-  }, [isAdmin, query]);
+  }, [query]);
   // 过滤结果收缩时选中项可能越界：渲染取安全下标，键盘导航以它为界。
   const selectedIndex = Math.min(activeIndex, Math.max(paletteItems.length - 1, 0));
 
@@ -312,16 +306,6 @@ export function AppShell() {
               {item.label}
             </Link>
           ))}
-          {/* 管理入口只对管理员渲染；真正的权限校验在服务端。 */}
-          {isAdmin ? (
-            <Link
-              to="/admin"
-              className={isNavActive("/admin", pathname) ? "on" : undefined}
-              aria-current={isNavActive("/admin", pathname) ? "page" : undefined}
-            >
-              管理
-            </Link>
-          ) : null}
         </nav>
 
         <div className="meta">

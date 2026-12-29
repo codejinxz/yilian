@@ -220,16 +220,6 @@ export function LoginPage({ initialMode = "login" }: { initialMode?: AuthPageMod
     },
   });
 
-  // 演示模式快捷入口：以管理员登录后直达题库管理，真实走一遍登录链路。
-  const demoAdminMutation = useMutation({
-    mutationFn: () => api.login({ username: "admin", password: "change-me-now" }),
-    onSuccess: (auth) => {
-      setAuthenticated();
-      queryClient.setQueryData(queryKeys.me, auth.user);
-      void navigate({ to: "/admin", search: { tab: "banks" } });
-    },
-  });
-
   const errorMessage = fieldError ?? totpMutation.error?.message ?? mutation.error?.message ?? null;
 
   useEffect(() => {
@@ -409,7 +399,7 @@ export function LoginPage({ initialMode = "login" }: { initialMode?: AuthPageMod
                   </p>
                 ) : null}
                 <p className="font-mono text-[11px] tracking-[0.06em] text-ink-faint">
-                  演示账号：admin / change-me-now · learner / learner123
+                  演示账号：learner / learner123
                 </p>
               </div>
             ) : null}
@@ -480,7 +470,7 @@ export function LoginPage({ initialMode = "login" }: { initialMode?: AuthPageMod
                     aria-describedby={errorMessage ? "auth-error" : undefined}
                     value={form.loginName}
                     onChange={(event) => updateField("loginName", event.target.value)}
-                    placeholder="例如 admin"
+                    placeholder="例如 learner"
                     className={fieldInputClass()}
                   />
                 </div>
@@ -637,11 +627,7 @@ export function LoginPage({ initialMode = "login" }: { initialMode?: AuthPageMod
           {/* .auth .btn：全宽、8px 上距、.btn.primary 形态（13px、11px 22px、2px 圆角） */}
           <button
             type="submit"
-            disabled={
-              totpChallengeToken
-                ? totpMutation.isPending
-                : mutation.isPending || demoAdminMutation.isPending
-            }
+            disabled={totpChallengeToken ? totpMutation.isPending : mutation.isPending}
             aria-busy={totpChallengeToken ? totpMutation.isPending : mutation.isPending}
             className="mt-2 w-full cursor-pointer rounded-[2px] border border-vermilion bg-vermilion px-[22px] py-[11px] text-[13px] leading-[1.2] tracking-[0.06em] text-white transition-colors duration-200 hover:border-vermilion-deep hover:bg-vermilion-deep disabled:cursor-not-allowed disabled:opacity-40 disabled:hover:border-vermilion disabled:hover:bg-vermilion"
           >
@@ -674,29 +660,9 @@ export function LoginPage({ initialMode = "login" }: { initialMode?: AuthPageMod
               >
                 以游客身份继续
               </button>
-              {isMockEnabled() ? (
-                <>
-                  <span aria-hidden="true">·</span>
-                  <button
-                    type="button"
-                    className={linkishClass()}
-                    onClick={() => demoAdminMutation.mutate()}
-                    disabled={demoAdminMutation.isPending}
-                    aria-busy={demoAdminMutation.isPending}
-                  >
-                    {demoAdminMutation.isPending ? "进入演示…" : "以管理员身份体验（演示）"}
-                  </button>
-                </>
-              ) : null}
             </>
           )}
         </div>
-
-        {demoAdminMutation.error ? (
-          <p role="alert" className="mt-3 text-center text-xs leading-5 text-vermilion-deep">
-            {demoAdminMutation.error.message}
-          </p>
-        ) : null}
       </div>
     </div>
   );

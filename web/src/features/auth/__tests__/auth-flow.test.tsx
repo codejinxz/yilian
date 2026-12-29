@@ -14,7 +14,6 @@ import { createAppRouter } from "@/router/index";
 import { useSessionStore } from "@/store/session";
 
 const ADMIN = { id: 1, username: "admin", role: "ADMIN" } as const;
-const LEARNER = { id: 2, username: "learner", role: "USER" } as const;
 
 /** 壳层 AppShell 挂载后会拉取用户设置；字段须满足 settingsSchema，避免 parseData 抛「服务响应异常」。 */
 const SETTINGS = {
@@ -361,61 +360,6 @@ describe("auth flow", () => {
     expect(getAccessToken()).toBeNull();
   });
 
-  it("redirects unauthenticated visitors from admin routes to login after refresh fails", async () => {
-    // 登录页已并入壳层：壳层定级门要求本地已有「已定级」状态，预置一份让重定向能落在登录页；
-    // 未定级游客访问管理区会被先引去定级（由定级门用例覆盖），这里只验证管理区 → 登录页本身。
-    markPlaced();
-    const fetchMock = vi.fn(async (input: RequestInfo | URL) => {
-      const url = String(input);
-      if (url.endsWith("/api/auth/refresh")) {
-        return jsonResponse(errorEnvelope(40100, "请先登录"), 401);
-      }
-      if (url.endsWith("/api/auth/captcha-image")) {
-        // 登录页挂载即取图形码；给规范响应让页面走完整路径（取码失败本可优雅降级）。
-        return jsonResponse(successEnvelope({ captchaId: "captcha-1", imageBase64: "cG5n" }));
-      }
-      throw new Error(`unexpected request: ${url}`);
-    });
-    vi.stubGlobal("fetch", fetchMock);
-
-    const { router } = renderApp("/admin?tab=banks");
-
-    expect(await screen.findByRole("heading", { name: "登录" })).toBeInTheDocument();
-    await waitFor(() => expect(router.state.location.pathname).toBe("/login"));
-    // 断言认证链路只有 refresh：管理门与壳层 me 查询各触发一次 refresh（登录页并入壳层后是两次独立查询），
-    // refresh 失败后绝不重放 /api/auth/me 或 /api/auth/login；图形码是登录页挑战、非认证链路，
-    // 非认证的今日查询不计入。
-    const authUrls = fetchMock.mock.calls
-      .map((call) => String(call[0]))
-      .filter((url) => url.includes("/api/auth/") && !url.includes("/api/auth/captcha-image"));
-    expect(authUrls).not.toHaveLength(0);
-    expect(authUrls.every((url) => url.includes("/api/auth/refresh"))).toBe(true);
-  });
-
-  it("renders the 403 screen for a signed-in non-admin opening admin routes", async () => {
-    // 管理区已并入壳层：壳层定级门在管理门之前生效，未定级访问会先被引去 /placement；
-    // 预置已定级状态让本用例继续聚焦管理门自身的 403 分流（游客重定向由上一用例覆盖）。
-    markPlaced();
-    setAccessToken("access-token");
-    vi.stubGlobal(
-      "fetch",
-      vi.fn(async (input: RequestInfo | URL) => {
-        const url = String(input);
-        if (url.endsWith("/api/auth/me")) {
-          return jsonResponse(successEnvelope(LEARNER));
-        }
-        throw new Error(`unexpected request: ${url}`);
-      }),
-    );
-
-    renderApp("/admin?tab=banks");
-
-    expect(
-      await screen.findByRole("heading", { name: "这个页面只对管理员开放" }),
-    ).toBeInTheDocument();
-    expect(screen.getByText("当前身份：普通用户。管理员入口在登录页。")).toBeInTheDocument();
-  });
-
   it("restores the session from the refresh cookie on cold start", async () => {
     markPlaced();
     let refreshCalls = 0;
@@ -668,16 +612,14 @@ describe("auth flow", () => {
     await user.type(screen.getByLabelText("密码"), "test-admin-password");
     await user.click(screen.getByRole("button", { name: "登录" }));
     expect(await screen.findByRole("link", { name: /开始|继续|热身/ })).toBeInTheDocument();
-    // 登录态顶栏：管理员头像与管理入口在位。
+    // 登录态顶栏：头像在位。
     expect(screen.getByRole("link", { name: "打开设置" })).toHaveTextContent("a");
-    expect(screen.getByRole("link", { name: "管理" })).toBeInTheDocument();
 
     await user.click(screen.getByRole("link", { name: "打开设置" }));
     await user.click(await screen.findByRole("button", { name: "退出登录" }));
-    // 顶栏立即恢复游客态：管理入口消失、头像回到「游」，不依赖刷新或重新进入页面。
+    // 顶栏立即恢复游客态：头像回到「游」，不依赖刷新或重新进入页面。
     await waitFor(() => {
       expect(logoutCalls).toBe(1);
-      expect(screen.queryByRole("link", { name: "管理" })).not.toBeInTheDocument();
     });
     expect(screen.getByRole("link", { name: "打开设置" })).toHaveTextContent("游");
   });

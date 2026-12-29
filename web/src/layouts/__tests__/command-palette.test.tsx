@@ -13,7 +13,6 @@ import {
 import { createQueryClient } from "@/lib/query";
 import { createAppRouter } from "@/router/index";
 
-const ADMIN = { id: 1, username: "admin", role: "ADMIN" } as const;
 const LEARNER = { id: 2, username: "demo", role: "USER" } as const;
 
 /** 壳层 AppShell 挂载后会拉取用户设置；字段须满足 settingsSchema，避免 parseData 抛「服务响应异常」。 */
@@ -64,10 +63,10 @@ function successEnvelope(data: unknown): { code: number; message: string; data: 
 
 /**
  * 面板测试的统一 fetch 桩：me 按用例身份应答，壳层设置与今日查询给规范应答。
- * @param principal me 端点返回的用户（管理员或普通用户）
+ * @param principal me 端点返回的用户
  * @returns 已配置的 fetch mock
  */
-function shellFetchMock(principal: typeof ADMIN | typeof LEARNER) {
+function shellFetchMock(principal: typeof LEARNER) {
   return vi.fn(async (input: RequestInfo | URL) => {
     const url = String(input);
     if (url.endsWith("/api/auth/me")) {
@@ -149,7 +148,7 @@ beforeEach(() => {
 });
 
 describe("命令面板（壳层）", () => {
-  it("[AC-1] Ctrl+K 唤起：输入框自动聚焦，普通用户看到四个导航条目且无管理项", async () => {
+  it("[AC-1] Ctrl+K 唤起：输入框自动聚焦，看到四个导航条目", async () => {
     vi.stubGlobal("fetch", shellFetchMock(LEARNER));
     markPlaced();
 
@@ -161,7 +160,7 @@ describe("命令面板（壳层）", () => {
     expect(within(dialog).getByTestId("palette-item-review")).toBeInTheDocument();
     expect(within(dialog).getByTestId("palette-item-stats")).toBeInTheDocument();
     expect(within(dialog).getByTestId("palette-item-settings")).toBeInTheDocument();
-    expect(within(dialog).queryByTestId("palette-item-admin")).not.toBeInTheDocument();
+    expect(within(dialog).getAllByRole("option")).toHaveLength(4);
   });
 
   it("[AC-2] Meta+K 同样唤起（mod 双监听），Windows 侧 Ctrl+K 与 Apple 侧 Cmd+K 等价", async () => {
@@ -233,17 +232,6 @@ describe("命令面板（壳层）", () => {
 
     await user.click(screen.getByTestId("palette-backdrop"));
     await waitFor(() => expect(screen.queryByTestId("palette-input")).not.toBeInTheDocument());
-  });
-
-  it("[AC-1] 管理员面板内可见管理条目", async () => {
-    vi.stubGlobal("fetch", shellFetchMock(ADMIN));
-    markPlaced();
-
-    renderApp("/today");
-    await openPalette();
-
-    const dialog = screen.getByRole("dialog", { name: "命令面板" });
-    expect(within(dialog).getByTestId("palette-item-admin")).toBeInTheDocument();
   });
 
   it("[AC-3] 自定义绑定即时生效：改绑 mod+j 后页脚提示更新、Ctrl+K 失效、Ctrl+J 唤起", async () => {

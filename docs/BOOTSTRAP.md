@@ -117,8 +117,7 @@ pnpm --dir web dev
 `http://localhost:8080`。若 5173 被系统保留端口段占用（报 `EACCES`），可用
 `pnpm --dir web dev --port 5273` 换端口。
 
-- 演示模式：`VITE_USE_MOCK=true pnpm --dir web dev` 启用前端 mock 演示层（管理端九页签、
-  演示账号 admin / change-me-now），不依赖后端。
+- 演示模式：`VITE_USE_MOCK=true pnpm --dir web dev` 启用学员端前端 mock 演示层，不依赖后端（旧 `/admin` 管理端已下线，演示 mock 不再包含管理端页面与管理员演示入口）。
 - 游客模式：不登录可直接练习；练习/复习/统计数据由前端本地引擎存于本机（IndexedDB）。
 - 生产构建的 Service Worker 仅在 `vite build` 后生效，dev 不注册。
 
