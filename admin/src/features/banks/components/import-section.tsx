@@ -391,7 +391,7 @@ function ImportDropzone({
         aria-label="导入文件拖拽区"
         className={
           dragOver
-            ? 'flex flex-wrap items-center justify-between gap-16px rounded-8px border border-dashed border-[#b23a2e] p-24px'
+            ? 'flex flex-wrap items-center justify-between gap-16px rounded-8px border border-dashed border-primary p-24px'
             : 'flex flex-wrap items-center justify-between gap-16px rounded-8px border border-dashed p-24px'
         }
         onDragLeave={() => setDragOver(false)}

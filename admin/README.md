@@ -69,7 +69,7 @@ admin/
 │  ├─ service/              # 请求层：api-error / http（认证端点直连）/ request（业务请求）/ adapter
 │  │  └─ api/               # auth、common 与 10 个管理页面域的契约 schema 与请求函数
 │  ├─ test/                 # 测试基础设施与结构 / 主题守卫
-│  └─ theme.ts              # 「稿纸与朱笔」色板与字体栈
+│  └─ theme.ts              # 官方默认主题的生产覆盖项
 ├─ vite.config.ts           # 同源 /api 代理
 └─ vitest.config.ts
 ```
@@ -89,7 +89,7 @@ Zod schema 在 `src/service/api/` 内独立维护（不从 `web/src` 引用）�
 ## 相对模板的定制
 
 - 删除：演示账号与 `code-login` / `register` / `reset-pwd` 页、localStorage 持久化 token、apifox mock 地址与硬编码令牌、动态路由拉取、演示首页。
-- 主题：默认主色改为朱红 `#b23a2e`、布局底色纸色 `#f6f2e9`、正文墨色 `#1c1b18`，正文使用衬线字体栈，等宽内容使用等宽栈（与学员端同一套视觉语言）。
+- 主题：保持 Skyroc Admin 官方默认外观（主色 `#646cff`、官方浅/暗色令牌、系统无衬线字体与官方登录页波纹），仅保留译练品牌标题与菜单；不再叠加稿纸与朱笔定制。
 - `@tanstack/react-router` 与对应 devtools 钉为 `1.140.0`：模板发布时的受测版本；浮动范围解析到 1.172 时 `src/framework/layouts/modules/AdminContent.tsx` 会报 `__store` 类型错误。
 - 测试链：vitest、jsdom、Testing Library、`@vitejs/plugin-react`；Testing Library 与学员端同版本，vitest 5 / jsdom 31 / `@vitejs/plugin-react` 6 随管理端的 Vite 8 / TypeScript 7 选用更高主版本。
 - 去掉模板里与本项目无关的工程脚本及其依赖（`@skyroc/scripts` 的 `sa` 命令、未被 oxlint 引用的 eslint 插件与 `@unocss/eslint-config`）。

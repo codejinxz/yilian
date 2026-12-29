@@ -4,40 +4,53 @@ import { describe, expect, it } from 'vitest';
 
 import { defaultThemeSettings } from '@shell/theme/config';
 
-import { MONO_FONT_STACK, SERIF_FONT_STACK, paperPalette, themeOverrides } from '@/theme';
+import { themeOverrides } from '@/theme';
 
 // vitest 下 import.meta.url 不是 file: 形态，按本文件在磁盘上的位置定位
 const viteConfig = readFileSync(resolve(__dirname, '../../vite.config.ts'), 'utf8');
+const bootstrap = readFileSync(resolve(__dirname, '../bootstrap.tsx'), 'utf8');
 const antdProvider = readFileSync(resolve(__dirname, '../features/antd/AntdProvider.tsx'), 'utf8');
+const indexHtml = readFileSync(resolve(__dirname, '../../index.html'), 'utf8');
 
-describe('稿纸与朱笔主题', () => {
-  it('[AC-4] 默认主色是朱红，布局底色是纸色，容器是暖白，正文是墨色', () => {
-    expect(paperPalette).toEqual({ ink: '#1c1b18', paper: '#f6f2e9', surface: '#fffdf8', vermilion: '#b23a2e' });
-    expect(defaultThemeSettings.themeColor).toBe(paperPalette.vermilion);
-    expect(defaultThemeSettings.tokens.light.colors.layout).toBe('rgb(246, 242, 233)');
-    expect(defaultThemeSettings.tokens.light.colors.container).toBe('rgb(255, 253, 248)');
-    expect(defaultThemeSettings.tokens.light.colors['base-text']).toBe('rgb(28, 27, 24)');
+describe('Skyroc Admin 官方默认主题', () => {
+  it('[AC-4] 默认色板与令牌对齐官方 default preset', () => {
+    expect(defaultThemeSettings.themeColor).toBe('#646cff');
+    expect(defaultThemeSettings.otherColor).toEqual({
+      info: '#2080f0',
+      success: '#52c41a',
+      warning: '#faad14',
+      error: '#f5222d'
+    });
+    expect(defaultThemeSettings.isInfoFollowPrimary).toBe(true);
+    expect(defaultThemeSettings.tokens.light.colors).toEqual({
+      container: 'rgb(255, 255, 255)',
+      layout: 'rgb(247, 250, 252)',
+      inverted: 'rgb(0, 20, 40)',
+      'base-text': 'rgb(31, 31, 31)'
+    });
+    expect(defaultThemeSettings.tokens.dark?.colors).toEqual({
+      container: 'rgb(28, 28, 28)',
+      layout: 'rgb(18, 18, 18)',
+      'base-text': 'rgb(224, 224, 224)'
+    });
   });
 
-  it('[AC-4] 生产环境覆盖项与开发环境默认值一致，且不再出现模板主色', () => {
+  it('[AC-4] 生产环境覆盖项与官方默认值一致，不再保留稿纸朱笔色', () => {
     expect(themeOverrides.themeColor).toBe(defaultThemeSettings.themeColor);
+    expect(themeOverrides.otherColor).toEqual(defaultThemeSettings.otherColor);
+    expect(themeOverrides.isInfoFollowPrimary).toBe(defaultThemeSettings.isInfoFollowPrimary);
     expect(themeOverrides.tokens?.light?.colors).toEqual(defaultThemeSettings.tokens.light.colors);
+    expect(themeOverrides.tokens?.dark?.colors).toEqual(defaultThemeSettings.tokens.dark?.colors);
     const serialized = JSON.stringify([defaultThemeSettings, themeOverrides]).toLowerCase();
-    expect(serialized).not.toContain('6366f1');
+    expect(serialized).not.toContain('#b23a2e');
+    expect(serialized).not.toContain('#f6f2e9');
   });
 
-  it('[AC-4] 正文使用衬线字体栈，等宽内容使用等宽栈，并注入 Ant Design 令牌', () => {
-    expect(SERIF_FONT_STACK).toContain('Newsreader');
-    expect(SERIF_FONT_STACK.trim().endsWith('serif')).toBe(true);
-    expect(MONO_FONT_STACK).toContain('JetBrains Mono');
-    expect(MONO_FONT_STACK.trim().endsWith('monospace')).toBe(true);
-    expect(MONO_FONT_STACK).toContain('ui-monospace, SFMono-Regular, Consolas');
-    // 字体栈里带空格的字体名必须成对加引号，引号数应为偶数
-    for (const stack of [SERIF_FONT_STACK, MONO_FONT_STACK]) {
-      expect((stack.match(/"/g) ?? []).length % 2).toBe(0);
-    }
-    expect(antdProvider).toContain('fontFamily: SERIF_FONT_STACK');
-    expect(antdProvider).toContain('fontFamilyCode: MONO_FONT_STACK');
+  it('[AC-4] 不再注入自定义衬线字体、外部字体或页面级主题样式', () => {
+    expect(bootstrap).not.toContain('paper.css');
+    expect(antdProvider).not.toContain('fontFamily');
+    expect(indexHtml).not.toContain('fonts.googleapis.com');
+    expect(indexHtml).not.toContain('Newsreader');
   });
 
   it('[AC-4] 开发代理保持同源 /api 路径，不走会改写路径的前缀代理', () => {

@@ -46,9 +46,9 @@ export default function RawAnswerModal({
         {view.zh}
       </Typography.Title>
       <Typography.Text className="font-mono text-[11px] text-tertiary">用户译文</Typography.Text>
-      <Typography.Paragraph className="font-serif text-base">{view.answerText}</Typography.Paragraph>
+      <Typography.Paragraph className="text-base">{view.answerText}</Typography.Paragraph>
       <Typography.Text className="font-mono text-[11px] text-tertiary">参考译文</Typography.Text>
-      <Typography.Paragraph className="font-serif text-base text-secondary">
+      <Typography.Paragraph className="text-base text-secondary">
         {view.ref ?? '—'}
       </Typography.Paragraph>
       {view.score !== null ? (

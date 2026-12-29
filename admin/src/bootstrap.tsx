@@ -16,7 +16,6 @@ import { localStg } from '@/utils/storage';
 import App from './App';
 import { setupI18n } from './locales';
 import { setupAdminPlugins } from './plugins';
-import '@/styles/paper.css';
 import './plugins/assets';
 
 async function setupApp() {

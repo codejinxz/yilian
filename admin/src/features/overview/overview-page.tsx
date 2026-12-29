@@ -1,3 +1,5 @@
+import { useTheme as useSettingsTheme } from '@shell/theme/hooks';
+import { transformColorWithOpacity } from '@skyroc/color';
 import { useQuery } from '@tanstack/react-query';
 import { useNavigate } from '@tanstack/react-router';
 import { Button, Card, Col, Empty, Row, Spin, Statistic, Typography } from 'antd';
@@ -6,7 +8,6 @@ import type { ReactNode } from 'react';
 import { PageError } from '@/features/admin-shared/components/page-error';
 import { formatDateTime, relativeTimeLabel } from '@/features/admin-shared/format';
 import { getAdminOverview } from '@/service/api';
-import { SERIF_FONT_STACK, paperPalette } from '@/theme';
 
 /** 概览页的权限边界三行；展示性约定，不是权限实现。 */
 const PERMISSION_ROWS: Array<{ role: string; scope: string }> = [
@@ -24,11 +25,6 @@ const TODO_TARGETS = {
 
 type TodoTarget = (typeof TODO_TARGETS)[keyof typeof TODO_TARGETS];
 
-const VALUE_STYLE = {
-  color: paperPalette.vermilion,
-  fontFamily: SERIF_FONT_STACK
-};
-
 /**
  * 查待处理事项对应的新路由；未知 id 返回 undefined，不提供无效跳转。
  * @param id 待处理事项 id
@@ -39,19 +35,25 @@ function todoTarget(id: string): TodoTarget | undefined {
 }
 
 /**
- * 取柱状图柱子底色：末柱朱红，其余有值浅朱红，无值灰底。
+ * 取柱状图柱子底色：末柱为当前主题主色，其余有值按主色降透明，无值用中性底。
  * @param isLast 是否最后一根柱子
  * @param count 当日作答数
+ * @param themeColor 当前主题主色
+ * @param darkMode 是否暗色模式
  * @returns CSS 背景色
  */
-function barColor(isLast: boolean, count: number): string {
+function barColor(
+  isLast: boolean,
+  count: number,
+  theme: { darkMode: boolean; themeColor: string }
+): string {
   if (isLast) {
-    return paperPalette.vermilion;
+    return theme.themeColor;
   }
   if (count > 0) {
-    return 'rgba(178, 58, 46, 0.35)';
+    return transformColorWithOpacity(theme.themeColor, 0.35, theme.darkMode ? '#000000' : '#ffffff');
   }
-  return 'rgba(28, 27, 24, 0.08)';
+  return theme.darkMode ? 'rgba(255, 255, 255, 0.12)' : 'rgba(0, 0, 0, 0.08)';
 }
 
 /**
@@ -60,6 +62,7 @@ function barColor(isLast: boolean, count: number): string {
  */
 export default function OverviewPage() {
   const navigate = useNavigate();
+  const { darkMode, themeColor } = useSettingsTheme();
   const overview = useQuery({
     queryFn: ({ signal }) => getAdminOverview(signal),
     queryKey: ['admin', 'overview'],
@@ -86,7 +89,9 @@ export default function OverviewPage() {
     content = (
       <OverviewContent
         data={overview.data}
+        darkMode={darkMode}
         onNavigate={target => navigate({ to: target })}
+        themeColor={themeColor}
       />
     );
   }
@@ -103,11 +108,15 @@ export default function OverviewPage() {
 
 /** 概览数据区：指标卡、7 天活跃、待处理、最近活动与权限边界。 */
 function OverviewContent({
+  darkMode,
   data,
-  onNavigate
+  onNavigate,
+  themeColor
 }: {
+  darkMode: boolean;
   data: Awaited<ReturnType<typeof getAdminOverview>>;
   onNavigate: (target: TodoTarget) => void;
+  themeColor: string;
 }) {
   const { metrics } = data;
   const totalActive7d = data.active7d.reduce((sum, day) => sum + day.count, 0);
@@ -132,7 +141,6 @@ function OverviewContent({
           >
             <Card size="small">
               <Statistic
-                styles={{ content: VALUE_STYLE }}
                 title={item.label}
                 value={item.value}
               />
@@ -155,7 +163,10 @@ function OverviewContent({
                 <div
                   key={day.date}
                   style={{
-                    backgroundColor: barColor(index === data.active7d.length - 1, day.count),
+                    backgroundColor: barColor(index === data.active7d.length - 1, day.count, {
+                      darkMode,
+                      themeColor
+                    }),
                     flex: 1,
                     height: `${Math.max(8, Math.round((day.count / maxActive) * 100))}%`,
                     minHeight: 2

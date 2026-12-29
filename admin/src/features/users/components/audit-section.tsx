@@ -41,7 +41,7 @@ export default function AuditSection({ username }: { username: string }) {
             <li
               key={log.id}
               className="flex items-center justify-between gap-12px py-6px"
-              style={{ borderBottom: '1px solid var(--color-border, #e5e0d5)' }}
+              style={{ borderBottom: '1px solid var(--color-border, #c6c6c8)' }}
             >
               <span className="min-w-0 truncate text-12px">
                 {actionLabel(log.action)}

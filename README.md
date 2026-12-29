@@ -149,7 +149,7 @@ admin/src/  （@yilian/admin）
 ├─ pages/                    # 文件路由：(auth)/login、(admin)/<10 页>、(errors)
 ├─ service/                  # 请求层、错误信封与服务端 schema（独立维护，不引用 web/src）
 ├─ test/                     # 测试基础设施与结构/主题守卫
-└─ theme.ts                  # 「稿纸与朱笔」色板与字体栈
+└─ theme.ts                  # 官方默认主题的生产覆盖项
 ```
 
 数据访问约定：Spring Data JPA 负责写操作与单表 CRUD，MyBatis 负责复杂查询与统计；判分 append-only，答题记录绑定 normalizer / rubric / prompt / model 版本。

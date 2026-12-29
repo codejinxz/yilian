@@ -50,13 +50,13 @@ function AttemptsContent({ data, onViewRaw, rawPending }: AttemptsContentProps) 
       <div
         className="grid grid-cols-2 gap-12px py-12px"
         style={{
-          borderBottom: '1px solid var(--color-border, #e5e0d5)',
-          borderTop: '1px solid var(--color-border, #e5e0d5)'
+          borderBottom: '1px solid var(--color-border, #c6c6c8)',
+          borderTop: '1px solid var(--color-border, #c6c6c8)'
         }}
       >
         {metricItems(data.metrics).map(item => (
           <div key={item.label}>
-            <div className="font-serif text-2xl">{item.value}</div>
+            <div className="text-2xl">{item.value}</div>
             <div className="font-mono text-[10px] text-tertiary">{item.label}</div>
           </div>
         ))}
@@ -79,11 +79,11 @@ function AttemptsContent({ data, onViewRaw, rawPending }: AttemptsContentProps) 
           <div
             key={record.attemptId}
             className="flex items-baseline justify-between gap-12px py-8px"
-            style={{ borderBottom: '1px solid var(--color-border, #e5e0d5)' }}
+            style={{ borderBottom: '1px solid var(--color-border, #c6c6c8)' }}
           >
             <div className="min-w-0">
               <Typography.Paragraph
-                className="mb-0! font-serif"
+                className="mb-0!"
                 ellipsis={{ rows: 1 }}
               >
                 {record.zh}

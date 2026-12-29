@@ -226,7 +226,7 @@ admin/src/
 │  ├─ api-error.ts / http.ts / request.ts / adapter.ts / queryClient.ts
 │  └─ api/                # 按域维护 Zod schema 与请求函数（auth/common/users/banks/sentences/appeals/llm/uploads/errors/ops/overview）
 ├─ locales/ plugins/ styles/ test/ types/ utils/
-└─ theme.ts               # 「稿纸与朱笔」色板与字体栈
+└─ theme.ts               # Skyroc 官方默认主题的生产覆盖项
 ```
 
 - 路由（TanStack Router 文件路由，静态菜单按路由元数据生成）：`/login`、`/login-out`、`/overview`（默认首页）、`/users`、`/banks`、`/sentences`、`/appeals`、`/models`、`/generation`、`/errors`、`/ops`、`/audit-logs`、`/403`、`/404`、`/500`。

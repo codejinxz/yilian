@@ -5,8 +5,6 @@ import { Outlet, createFileRoute, redirect, useLocation } from '@tanstack/react-
 import { AnimatePresence, motion } from 'motion/react';
 import { z } from 'zod';
 
-import { paperPalette } from '@/theme';
-
 import Header from './modules/Header';
 
 const LoginSearchSchema = z.object({
@@ -32,17 +30,11 @@ function LoginLayout() {
 
   const bgThemeColor = darkMode ? getPaletteColorByNumber(themeColor, 600) : themeColor;
 
-
   const location = useLocation();
 
-
   return (
-    <div
-      className="relative size-full flex-center overflow-hidden bg-layout"
-      style={{ backgroundColor: darkMode ? undefined : paperPalette.paper }}
-    >
-      {/* 稿纸底上只留一层淡朱红波纹：单一朱红强调，不铺满整屏 */}
-      <div className={darkMode ? 'absolute-lt z-1 size-full' : 'absolute-lt z-1 size-full opacity-35'}>
+    <div className="relative size-full flex-center overflow-hidden bg-layout">
+      <div className="absolute-lt z-1 size-full">
         <WaveBg themeColor={bgThemeColor} />
       </div>
 

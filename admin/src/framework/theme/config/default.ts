@@ -11,15 +11,15 @@ export const defaultThemeSettings: Theme.ThemeSetting = {
   grayscale: false,
   colourWeakness: false,
   recommendColor: false,
-  themeColor: '#b23a2e',
+  themeColor: '#646cff',
   themeRadius: 6,
   otherColor: {
-    info: '#5b6b8c',
-    success: '#4a6b4f',
-    warning: '#b7791f',
-    error: '#a93226'
+    info: '#2080f0',
+    success: '#52c41a',
+    warning: '#faad14',
+    error: '#f5222d'
   },
-  isInfoFollowPrimary: false,
+  isInfoFollowPrimary: true,
   themeTextSize: 14,
   layout: {
     mode: 'vertical',
@@ -86,10 +86,10 @@ export const defaultThemeSettings: Theme.ThemeSetting = {
   tokens: {
     light: {
       colors: {
-        container: 'rgb(255, 253, 248)',
-        layout: 'rgb(246, 242, 233)',
-        inverted: 'rgb(28, 27, 24)',
-        'base-text': 'rgb(28, 27, 24)'
+        container: 'rgb(255, 255, 255)',
+        layout: 'rgb(247, 250, 252)',
+        inverted: 'rgb(0, 20, 40)',
+        'base-text': 'rgb(31, 31, 31)'
       },
       boxShadow: {
         header: '0 1px 2px rgb(0, 21, 41, 0.08)',
@@ -99,9 +99,9 @@ export const defaultThemeSettings: Theme.ThemeSetting = {
     },
     dark: {
       colors: {
-        container: 'rgb(28, 27, 20)',
-        layout: 'rgb(22, 21, 15)',
-        'base-text': 'rgb(232, 226, 213)'
+        container: 'rgb(28, 28, 28)',
+        layout: 'rgb(18, 18, 18)',
+        'base-text': 'rgb(224, 224, 224)'
       }
     }
   }

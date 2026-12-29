@@ -36,7 +36,7 @@ function buildColumns(onSelectUser: (user: AdminUser) => void): ColumnsType<Admi
           <span
             aria-hidden="true"
             className="flex h-7 w-7 flex-none items-center justify-center rounded-full font-sans text-[11px] text-secondary"
-            style={{ border: '1px solid var(--color-border, #e5e0d5)' }}
+            style={{ border: '1px solid var(--color-border, #c6c6c8)' }}
           >
             {record.username.slice(0, 1) || '用'}
           </span>

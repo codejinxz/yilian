@@ -79,7 +79,7 @@ export default function InviteSection() {
   return (
     <div
       className="flex flex-wrap items-center gap-16px pb-16px"
-      style={{ borderBottom: '1px solid var(--color-border, #e5e0d5)' }}
+      style={{ borderBottom: '1px solid var(--color-border, #c6c6c8)' }}
     >
       <div>
         <Typography.Text strong>邀请码</Typography.Text>
