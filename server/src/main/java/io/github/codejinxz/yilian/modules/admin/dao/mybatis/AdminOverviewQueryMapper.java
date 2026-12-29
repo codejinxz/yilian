@@ -48,4 +48,13 @@ public interface AdminOverviewQueryMapper {
      */
     List<DailyActiveCountRow> countDailyActiveUsersBetween(
             @Param("from") Instant from, @Param("to") Instant to);
+
+    /**
+     * 时间窗内 LLM 估算成本微元合计。
+     *
+     * @param from 起始时间（含，UTC）
+     * @param to 截止时间（不含，UTC）
+     * @return 估算成本微元合计；无记录或全部无定价时返回 0
+     */
+    long sumEstimatedCostMicroCnyBetween(@Param("from") Instant from, @Param("to") Instant to);
 }

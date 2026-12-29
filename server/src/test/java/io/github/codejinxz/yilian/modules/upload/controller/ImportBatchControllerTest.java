@@ -1,5 +1,6 @@
 package io.github.codejinxz.yilian.modules.upload.controller;
 
+import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.ArgumentMatchers.isNull;
 import static org.mockito.Mockito.verify;
@@ -28,6 +29,7 @@ import io.github.codejinxz.yilian.modules.upload.dto.ImportErrorSummary;
 import io.github.codejinxz.yilian.modules.upload.dto.ImportPreviewResponse;
 import io.github.codejinxz.yilian.modules.upload.dto.ImportRowError;
 import io.github.codejinxz.yilian.modules.upload.dto.ImportRowView;
+import io.github.codejinxz.yilian.modules.upload.exception.ImportFileTooLargeException;
 import io.github.codejinxz.yilian.modules.upload.service.ImportBatchService;
 
 import org.junit.jupiter.api.Test;
@@ -489,6 +491,33 @@ class ImportBatchControllerTest {
                 List.of(new ImportRowError("CHUNK_REF_MISMATCH", "chunks", "与 ref 不一致")),
                 null,
                 null);
+    }
+
+    /** preview 文件超限：Service 抛 ImportFileTooLargeException → 413 与 41300 信封。 */
+    @Test
+    void previewTooLargeMapsTo41300() throws Exception {
+        MockMultipartFile file =
+                new MockMultipartFile(
+                        "file",
+                        "questions.json",
+                        MediaType.APPLICATION_JSON_VALUE,
+                        "[]".getBytes(StandardCharsets.UTF_8));
+        when(importBatchService.preview(any(), eq(1L), eq("JSON"), eq(ADMIN)))
+                .thenThrow(new ImportFileTooLargeException(6L * 1024 * 1024, 5L * 1024 * 1024));
+
+        mockMvc.perform(
+                        multipart("/api/admin/uploads/preview")
+                                .file(file)
+                                .param("bankId", "1")
+                                .param("format", "JSON")
+                                .with(
+                                        authentication(
+                                                new TestingAuthenticationToken(
+                                                        ADMIN, null, "ROLE_ADMIN")))
+                                .with(csrf()))
+                .andExpect(status().isPayloadTooLarge())
+                .andExpect(jsonPath("$.code").value(ApiCode.FILE_TOO_LARGE.code()))
+                .andExpect(jsonPath("$.message").value("导入文件不能超过 5MB"));
     }
 
     /** preview 缺少 file part：按 40000 收敛为统一信封（不落 500），不触达 Service。 */

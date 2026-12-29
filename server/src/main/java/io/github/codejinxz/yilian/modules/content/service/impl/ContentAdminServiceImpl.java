@@ -141,7 +141,7 @@ public class ContentAdminServiceImpl implements ContentAdminService {
     }
 
     @Override
-    @Transactional
+    @Transactional(rollbackFor = Exception.class)
     public BankView adminCreateBank(
             Long actorId, String name, String description, String visibility) {
         BankVisibility visibilityValue = requireVisibility(visibility);
@@ -162,7 +162,7 @@ public class ContentAdminServiceImpl implements ContentAdminService {
     }
 
     @Override
-    @Transactional
+    @Transactional(rollbackFor = Exception.class)
     public BankView adminUpdateBank(
             Long actorId,
             long bankId,
@@ -191,7 +191,7 @@ public class ContentAdminServiceImpl implements ContentAdminService {
     }
 
     @Override
-    @Transactional
+    @Transactional(rollbackFor = Exception.class)
     public void adminDeleteBank(long actorId, long bankId, String reason) {
         if (StringUtils.isBlank(reason)) {
             throw new BusinessException(ApiCode.VALIDATION_FAILED, "删除题库必须填写原因");
@@ -239,7 +239,7 @@ public class ContentAdminServiceImpl implements ContentAdminService {
     }
 
     @Override
-    @Transactional
+    @Transactional(rollbackFor = Exception.class)
     public int adminBulkChangeStatus(long actorId, List<String> ids, String status, String reason) {
         requireReason(reason, "批量操作必须填写原因");
         List<String> uniqueIds = normalizeBulkIds(ids);
@@ -285,7 +285,7 @@ public class ContentAdminServiceImpl implements ContentAdminService {
     }
 
     @Override
-    @Transactional
+    @Transactional(rollbackFor = Exception.class)
     public int adminBulkMove(long actorId, List<String> ids, String bankId, String reason) {
         requireReason(reason, "批量操作必须填写原因");
         List<String> uniqueIds = normalizeBulkIds(ids);
@@ -353,7 +353,7 @@ public class ContentAdminServiceImpl implements ContentAdminService {
     }
 
     @Override
-    @Transactional
+    @Transactional(rollbackFor = Exception.class)
     public SentenceDetail adminChangeSentenceStatus(
             long actorId, String sentenceId, String status, String reason) {
         requireReason(reason, "变更状态必须填写原因");
@@ -376,7 +376,7 @@ public class ContentAdminServiceImpl implements ContentAdminService {
     }
 
     @Override
-    @Transactional
+    @Transactional(rollbackFor = Exception.class)
     public SentenceDetail adminUpdateSentenceDetail(
             long actorId,
             String sentenceId,

@@ -276,7 +276,7 @@ class AdminLlmConfigControllerTest {
                                 YilianUserPrincipal.class)
                         .getAnnotation(OperationLog.class);
         assertThat(put).isNotNull();
-        assertThat(put.module()).isEqualTo("llm");
+        assertThat(put.module()).isEqualTo("ai");
         assertThat(put.action()).isEqualTo("LLM_CONFIG_UPDATE");
 
         OperationLog get =

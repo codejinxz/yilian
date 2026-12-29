@@ -9,10 +9,12 @@ import com.tngtech.archunit.core.importer.ClassFileImporter;
 import io.github.codejinxz.yilian.architecture.fixture.controller.CleanController;
 import io.github.codejinxz.yilian.architecture.fixture.controller.LeakyController;
 import io.github.codejinxz.yilian.architecture.fixture.dao.FixtureDao;
+import io.github.codejinxz.yilian.architecture.fixture.legacy.JdbcTemplateFixture;
 import io.github.codejinxz.yilian.architecture.fixture.service.FixtureService;
 
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
+import org.springframework.jdbc.core.JdbcTemplate;
 
 /**
  * 分层规则拦截力自检：用刻意违规的测试夹具证明规则会判红，用合法夹具证明不会误判。
@@ -42,5 +44,19 @@ class ArchRuleSelfCheckTest {
 
         assertThatCode(() -> LayeringArchTest.controllerMustNotDependOnDao().check(classes))
                 .doesNotThrowAnyException();
+    }
+
+    /** 生产类直接依赖 JdbcTemplate 时，Spring JDBC 模板禁用规则必须失败并指出违规类。 */
+    @Test
+    @DisplayName("[AC-1] 依赖 JdbcTemplate 时规则判红")
+    void rejectsProductionClassDependingOnJdbcTemplate() {
+        JavaClasses classes =
+                new ClassFileImporter()
+                        .importClasses(JdbcTemplateFixture.class, JdbcTemplate.class);
+
+        assertThatThrownBy(
+                        () -> LayeringArchTest.productionMustNotDependOnSpringJdbc().check(classes))
+                .isInstanceOf(AssertionError.class)
+                .hasMessageContaining(JdbcTemplateFixture.class.getSimpleName());
     }
 }

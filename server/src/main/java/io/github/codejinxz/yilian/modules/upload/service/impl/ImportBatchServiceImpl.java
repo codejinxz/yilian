@@ -49,6 +49,7 @@ import java.nio.charset.StandardCharsets;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.time.ZoneOffset;
+import java.time.format.DateTimeParseException;
 import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.LinkedHashMap;
@@ -129,7 +130,7 @@ public class ImportBatchServiceImpl implements ImportBatchService {
     }
 
     @Override
-    @Transactional
+    @Transactional(rollbackFor = Exception.class)
     public ImportPreviewResponse preview(
             MultipartFile file, Long bankId, String format, YilianUserPrincipal actor) {
         if (file == null || file.isEmpty()) {
@@ -468,12 +469,14 @@ public class ImportBatchServiceImpl implements ImportBatchService {
     public PageResponse<ImportBatchViewResponse> list(
             int page, int size, Long bankId, String status, String from, String to) {
         requireValidPage(page, size);
-        requireKnownStatus(status);
+        String statusFilter = normalizeFilter(status);
+        requireKnownStatus(statusFilter);
         long offset = (long) (page - 1) * size;
         List<ImportBatchListItem> items =
                 importBatchQueryDao.findBatches(
-                        bankId, status, utcStart(from), utcEnd(to), offset, size);
-        long total = importBatchQueryDao.countBatches(bankId, status, utcStart(from), utcEnd(to));
+                        bankId, statusFilter, utcStart(from), utcEnd(to), offset, size);
+        long total =
+                importBatchQueryDao.countBatches(bankId, statusFilter, utcStart(from), utcEnd(to));
         List<ImportBatchViewResponse> views = items.stream().map(this::toView).toList();
         return PageResponse.of(views, page, size, total);
     }
@@ -481,11 +484,13 @@ public class ImportBatchServiceImpl implements ImportBatchService {
     @Override
     public ImportBatchDetailResponse detail(String batchId, int page, int size, String rowStatus) {
         requireValidPage(page, size);
+        String rowStatusFilter = normalizeFilter(rowStatus);
+        requireKnownRowStatus(rowStatusFilter);
         ImportBatch batch = requireBatch(batchId);
         long offset = (long) (page - 1) * size;
         List<ImportBatchRowItem> items =
-                importBatchQueryDao.findRows(batchId, rowStatus, offset, size);
-        long total = importBatchQueryDao.countRows(batchId, rowStatus);
+                importBatchQueryDao.findRows(batchId, rowStatusFilter, offset, size);
+        long total = importBatchQueryDao.countRows(batchId, rowStatusFilter);
         List<ImportRowView> views = items.stream().map(item -> toRowView(item)).toList();
         return new ImportBatchDetailResponse(
                 toView(batch), PageResponse.of(views, page, size, total));
@@ -660,27 +665,66 @@ public class ImportBatchServiceImpl implements ImportBatchService {
     }
 
     /**
-     * 日期下界（UTC 00:00）；null 返回 null。
+     * 过滤参数归一：剔除前后空白，空白/null 归 null 表示不过滤。
      *
-     * @param from ISO 日期
-     * @return Instant
+     * @param value 原始过滤值
+     * @return 归一后的过滤值；空白输入返回 null
      */
-    private static Instant utcStart(String from) {
-        return from == null || from.isBlank()
-                ? null
-                : LocalDate.parse(from).atStartOfDay(ZoneOffset.UTC).toInstant();
+    private static String normalizeFilter(String value) {
+        return value == null || value.isBlank() ? null : value.trim();
     }
 
     /**
-     * 日期上界（含当天：次日 00:00 前闭区间）；null 返回 null。
+     * 校验行状态取值，空白/null 表示不过滤。
      *
-     * @param to ISO 日期
+     * @param rowStatus 行状态字面量
+     */
+    private static void requireKnownRowStatus(String rowStatus) {
+        if (rowStatus == null || rowStatus.isBlank()) {
+            return;
+        }
+        try {
+            ImportBatchRowStatus.valueOf(rowStatus);
+        } catch (IllegalArgumentException exception) {
+            throw new BusinessException(ApiCode.VALIDATION_FAILED, "未知行状态: " + rowStatus);
+        }
+    }
+
+    /**
+     * 日期下界（UTC 00:00）；null/空白返回 null，格式非法回 40000。
+     *
+     * @param from ISO 日期（YYYY-MM-DD）
      * @return Instant
+     * @throws BusinessException 日期格式非法时抛出
+     */
+    private static Instant utcStart(String from) {
+        if (from == null || from.isBlank()) {
+            return null;
+        }
+        try {
+            return LocalDate.parse(from.trim()).atStartOfDay(ZoneOffset.UTC).toInstant();
+        } catch (DateTimeParseException exception) {
+            throw new BusinessException(ApiCode.VALIDATION_FAILED, "from 需为 YYYY-MM-DD 日期");
+        }
+    }
+
+    /**
+     * 日期上界（不含：落在次日 00:00 UTC，配合 SQL {@code created_at < to} 组成 [from, to) 半开区间）；null/空白返回
+     * null，格式非法回 40000。
+     *
+     * @param to ISO 日期（YYYY-MM-DD）
+     * @return Instant
+     * @throws BusinessException 日期格式非法时抛出
      */
     private static Instant utcEnd(String to) {
-        return to == null || to.isBlank()
-                ? null
-                : LocalDate.parse(to).plusDays(1).atStartOfDay(ZoneOffset.UTC).toInstant();
+        if (to == null || to.isBlank()) {
+            return null;
+        }
+        try {
+            return LocalDate.parse(to.trim()).plusDays(1).atStartOfDay(ZoneOffset.UTC).toInstant();
+        } catch (DateTimeParseException exception) {
+            throw new BusinessException(ApiCode.VALIDATION_FAILED, "to 需为 YYYY-MM-DD 日期");
+        }
     }
 
     /**

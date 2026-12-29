@@ -23,7 +23,7 @@ import java.util.Set;
 /**
  * 审计事件实现：白名单校验后单行 append 到 {@code admin_audit_log}。
  *
- * <p>traceId/client_ip/request_* 与 common 的 {@code JdbcOperationLogRecorder} 同源取值，
+ * <p>traceId/client_ip/request_* 与 common 的 {@code MyBatisOperationLogRecorder} 同源取值，
  * 保证审计行形状一致、可被同一张检索页消费。落库失败不吞（本端点的产出就是这条审计）， 随事务回滚并返回 500。
  */
 @Service
@@ -145,7 +145,7 @@ public class AdminAuditEventServiceImpl implements AdminAuditEventService {
     }
 
     /**
-     * 文本归一：去空白、空白归 null、按列宽截断（与 JdbcOperationLogRecorder.auditText 同语义）。
+     * 文本归一：去空白、空白归 null、按列宽截断（与 MyBatisOperationLogRecorder.auditText 同语义）。
      *
      * @param value 待归一的文本，可空
      * @param maxLength 列宽

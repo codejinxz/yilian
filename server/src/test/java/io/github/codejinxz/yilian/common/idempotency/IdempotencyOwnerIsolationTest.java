@@ -9,6 +9,7 @@ import static org.mockito.Mockito.when;
 
 import io.github.codejinxz.yilian.common.api.ApiCode;
 import io.github.codejinxz.yilian.common.api.BusinessException;
+import io.github.codejinxz.yilian.common.dao.mybatis.IdempotencyRecordMapper;
 import io.github.codejinxz.yilian.common.security.YilianUserPrincipal;
 
 import org.aspectj.lang.ProceedingJoinPoint;
@@ -17,7 +18,6 @@ import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.dao.DuplicateKeyException;
-import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.mock.web.MockHttpServletRequest;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
 import org.springframework.security.core.context.SecurityContextHolder;
@@ -25,13 +25,12 @@ import org.springframework.web.context.request.RequestContextHolder;
 import org.springframework.web.context.request.ServletRequestAttributes;
 
 import java.lang.reflect.Method;
-import java.sql.Timestamp;
 import java.time.Instant;
 import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
 
 /**
- * 幂等归属者隔离的端到端单元测试：真实切面 + 真实 JDBC 服务 + 内存版唯一约束。
+ * 幂等归属者隔离的端到端单元测试：真实切面 + 真实 MyBatis 幂等服务 + 内存唯一约束。
  *
  * <p>内存实现只模拟 {@code idempotency_record} 的三条 SQL 及其唯一键语义，用来验证两用户同键不会互相占位、 同用户同作用域重复返回
  * 409，以及释放只删除自己的记录。
@@ -40,9 +39,10 @@ class IdempotencyOwnerIsolationTest {
 
     private static final String ATTEMPT_ID = "attempt-1";
 
-    private final InMemoryJdbcTemplate jdbcTemplate = new InMemoryJdbcTemplate();
+    private final InMemoryIdempotencyRecordMapper recordMapper =
+            new InMemoryIdempotencyRecordMapper();
     private final IdempotencyAspect aspect =
-            new IdempotencyAspect(new JdbcIdempotencyService(jdbcTemplate));
+            new IdempotencyAspect(new MyBatisIdempotencyService(recordMapper));
 
     /** 每个用例都从匿名、带客户端 IP 的干净上下文开始。 */
     @BeforeEach
@@ -68,7 +68,7 @@ class IdempotencyOwnerIsolationTest {
         authenticate(2L);
         assertThat(execute("review")).isEqualTo("ok");
 
-        assertThat(jdbcTemplate.storedCount()).isEqualTo(2);
+        assertThat(recordMapper.storedCount()).isEqualTo(2);
     }
 
     /** 两个用户使用同一个键与同一个作用域时也都可以执行，归属者必须参与唯一键。 */
@@ -80,7 +80,7 @@ class IdempotencyOwnerIsolationTest {
         authenticate(2L);
         assertThat(execute("submit")).isEqualTo("ok");
 
-        assertThat(jdbcTemplate.storedCount()).isEqualTo(2);
+        assertThat(recordMapper.storedCount()).isEqualTo(2);
     }
 
     /** 同一用户在同一作用域重复使用同一个键时，第二次返回 409 且不执行业务方法。 */
@@ -99,7 +99,7 @@ class IdempotencyOwnerIsolationTest {
                                         .isEqualTo(ApiCode.IDEMPOTENT_CONFLICT));
 
         verify(duplicate, never()).proceed();
-        assertThat(jdbcTemplate.storedCount()).isEqualTo(1);
+        assertThat(recordMapper.storedCount()).isEqualTo(1);
     }
 
     /** 同一用户在不同作用域下可以复用同一个键，作用域必须参与唯一键。 */
@@ -109,7 +109,7 @@ class IdempotencyOwnerIsolationTest {
         assertThat(execute("submit")).isEqualTo("ok");
         assertThat(execute("review")).isEqualTo("ok");
 
-        assertThat(jdbcTemplate.storedCount()).isEqualTo(2);
+        assertThat(recordMapper.storedCount()).isEqualTo(2);
     }
 
     /** 用户 A 失败释放时只删除自己的占位，用户 B 的同键记录仍然有效。 */
@@ -139,7 +139,7 @@ class IdempotencyOwnerIsolationTest {
                                         .isEqualTo(ApiCode.IDEMPOTENT_CONFLICT));
 
         verify(duplicateOfUserB, never()).proceed();
-        assertThat(jdbcTemplate.storedCount()).isEqualTo(2);
+        assertThat(recordMapper.storedCount()).isEqualTo(2);
     }
 
     private Object execute(String methodName) throws Throwable {
@@ -198,64 +198,53 @@ class IdempotencyOwnerIsolationTest {
     private record StoredRow(String requestHash, Instant expiresAt) {}
 
     /**
-     * 用内存表模拟 {@code idempotency_record} 的唯一约束与三条 SQL。
+     * 用内存表模拟 {@code idempotency_record} 的唯一约束与三条 Mapper 语句。
      *
-     * <p>测试不依赖本机 MySQL，也能覆盖「插入冲突 → 清理过期 → 重试」与「按归属者释放」的真实分支； SQL 只按语义识别，避免把完整语句复制到测试里重复维护。
+     * <p>测试不依赖本机 MySQL，也能覆盖「插入冲突 → 清理过期 → 重试」与「按归属者释放」的真实分支； 方法语义与 XML 保持一致。
      */
-    private static final class InMemoryJdbcTemplate extends JdbcTemplate {
+    private static final class InMemoryIdempotencyRecordMapper implements IdempotencyRecordMapper {
 
         private final Map<RowKey, StoredRow> rows = new ConcurrentHashMap<>();
 
         @Override
-        public int update(String sql, Object... args) {
-            if (sql.startsWith("INSERT INTO idempotency_record")) {
-                return insert(args);
-            }
-            if (sql.contains("expires_at <= ?")) {
-                return deleteExpired(args);
-            }
-            if (sql.contains("request_hash = ?")) {
-                return deleteOwned(args);
-            }
-            throw new AssertionError("未预期的幂等 SQL: " + sql);
-        }
-
-        int storedCount() {
-            return rows.size();
-        }
-
-        private int insert(Object[] args) {
-            RowKey key = rowKey(args);
-            StoredRow row = new StoredRow((String) args[3], ((Timestamp) args[5]).toInstant());
-            if (rows.putIfAbsent(key, row) != null) {
+        public int insert(
+                String owner,
+                String scope,
+                String key,
+                String requestHash,
+                Instant createdAt,
+                Instant expiresAt) {
+            RowKey rowKey = new RowKey(owner, scope, key);
+            if (rows.putIfAbsent(rowKey, new StoredRow(requestHash, expiresAt)) != null) {
                 throw new DuplicateKeyException("幂等键已存在");
             }
             return 1;
         }
 
-        private int deleteExpired(Object[] args) {
-            RowKey key = rowKey(args);
-            StoredRow existing = rows.get(key);
-            Instant now = ((Timestamp) args[3]).toInstant();
+        @Override
+        public int deleteExpired(String owner, String scope, String key, Instant now) {
+            RowKey rowKey = new RowKey(owner, scope, key);
+            StoredRow existing = rows.get(rowKey);
             if (existing == null || existing.expiresAt().isAfter(now)) {
                 return 0;
             }
-            rows.remove(key, existing);
+            rows.remove(rowKey, existing);
             return 1;
         }
 
-        private int deleteOwned(Object[] args) {
-            RowKey key = rowKey(args);
-            StoredRow existing = rows.get(key);
-            if (existing == null || !existing.requestHash().equals(args[3])) {
+        @Override
+        public int deleteMatching(String owner, String scope, String key, String requestHash) {
+            RowKey rowKey = new RowKey(owner, scope, key);
+            StoredRow existing = rows.get(rowKey);
+            if (existing == null || !existing.requestHash().equals(requestHash)) {
                 return 0;
             }
-            rows.remove(key, existing);
+            rows.remove(rowKey, existing);
             return 1;
         }
 
-        private static RowKey rowKey(Object[] args) {
-            return new RowKey((String) args[0], (String) args[1], (String) args[2]);
+        int storedCount() {
+            return rows.size();
         }
     }
 }

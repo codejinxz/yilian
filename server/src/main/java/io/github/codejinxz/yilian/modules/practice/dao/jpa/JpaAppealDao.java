@@ -5,14 +5,17 @@ import io.github.codejinxz.yilian.modules.practice.entity.Appeal;
 import io.github.codejinxz.yilian.modules.practice.entity.Appeal.AppealKind;
 
 import org.springframework.stereotype.Repository;
-import org.springframework.transaction.annotation.Transactional;
 
 import java.time.Instant;
 import java.util.Collection;
 import java.util.List;
 import java.util.Optional;
 
-/** 申诉/不认同 Dao 的 JPA 实现。 */
+/**
+ * 申诉/不认同 Dao 的 JPA 实现。
+ *
+ * <p>读取方法依赖 Spring Data 仓库自身事务；两个定向 UPDATE 不带事务标注，由调用方 Service （终审服务或申诉提交链路的单条更新事务模板）提供写事务边界。
+ */
 @Repository
 public class JpaAppealDao implements AppealDao {
 
@@ -58,7 +61,6 @@ public class JpaAppealDao implements AppealDao {
     }
 
     @Override
-    @Transactional
     public int updateAdjudication(
             long id,
             String decision,
@@ -72,7 +74,6 @@ public class JpaAppealDao implements AppealDao {
     }
 
     @Override
-    @Transactional
     public int updateFinalDecision(
             long id, String status, String decisionReason, Instant decidedAt) {
         return appeals.updateFinalDecision(id, status, decisionReason, "ADMIN", decidedAt);

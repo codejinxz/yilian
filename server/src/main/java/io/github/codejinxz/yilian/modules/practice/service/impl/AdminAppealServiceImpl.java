@@ -10,6 +10,7 @@ import io.github.codejinxz.yilian.modules.practice.service.AdminAppealService;
 import io.github.codejinxz.yilian.modules.practice.service.vo.AdminAppealView;
 
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
 
 import java.time.Instant;
 import java.util.ArrayList;
@@ -73,6 +74,7 @@ public class AdminAppealServiceImpl implements AdminAppealService {
     }
 
     @Override
+    @Transactional(rollbackFor = Exception.class)
     public AdminAppealView decide(long appealId, String status, String reason, Long operatorId) {
         if (!DECISION_STATUSES.contains(status)) {
             throw new BusinessException(

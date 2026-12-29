@@ -2,10 +2,12 @@ package io.github.codejinxz.yilian.modules.practice.dao;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+import io.github.codejinxz.yilian.modules.admin.dao.AdminOverviewQueryDao;
 import io.github.codejinxz.yilian.modules.practice.entity.LlmUsage;
 import io.github.codejinxz.yilian.support.TestDatabases;
 
 import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -38,18 +40,24 @@ class V16LlmUsageCostSchemaIntegrationTest {
     /** 本类专用 scene 标识（清理键）。 */
     private static final String SCENE = "v16-shape";
 
+    /** 跨场景聚合对照用例的 scene 标识，同样在用例前后清掉避免残留污染月度 SUM。 */
+    private static final String OTHER_SCENE = "v16-shape-other";
+
     @Autowired private JdbcTemplate jdbcTemplate;
 
     @Autowired private LlmUsageDao llmUsageDao;
+
+    @Autowired private AdminOverviewQueryDao adminOverviewQueryDao;
 
     static {
         TestDatabases.ensureDatabase();
     }
 
-    /** 用例后清掉本类播种的用量行（append-only 表无更新，逐用例先摘）。 */
+    /** 用例前后清掉本类播种的用量行（append-only 表无更新，逐用例先摘）。 */
+    @BeforeEach
     @AfterEach
     void clean() {
-        jdbcTemplate.update("DELETE FROM llm_usage WHERE scene = ?", SCENE);
+        jdbcTemplate.update("DELETE FROM llm_usage WHERE scene IN (?, ?)", SCENE, OTHER_SCENE);
     }
 
     /** [AC-1] 列形状：estimated_cost_micro_cny 为 BIGINT 且可空（无定价=NULL=不计入预算）。 */
@@ -167,6 +175,63 @@ class V16LlmUsageCostSchemaIntegrationTest {
                 .isEqualTo(1_000_499L);
     }
 
+    /** [AC-4] 概览成本查询：按 [from, to) 聚合非 NULL 成本，窗口外与无行窗口分别排除与归 0。 */
+    @Test
+    @DisplayName("[AC-4] 概览成本查询按 UTC 窗口聚合且无行归 0")
+    void ac4_overviewCostQueryAggregatesWindowAndZeroesEmpty() {
+        Instant from = Instant.parse("2020-01-01T00:00:00Z");
+        Instant to = Instant.parse("2020-02-01T00:00:00Z");
+        llmUsageDao.save(
+                LlmUsage.of(
+                        null,
+                        null,
+                        SCENE,
+                        "openai-chat",
+                        "m",
+                        1,
+                        1,
+                        1L,
+                        300L,
+                        true,
+                        Instant.parse("2020-01-15T00:00:00Z")));
+        llmUsageDao.save(
+                LlmUsage.of(
+                        null,
+                        null,
+                        SCENE,
+                        "openai-chat",
+                        "m",
+                        1,
+                        1,
+                        1L,
+                        200L,
+                        true,
+                        Instant.parse("2020-01-20T00:00:00Z")));
+        llmUsageDao.save(
+                LlmUsage.of(
+                        null,
+                        null,
+                        SCENE,
+                        "openai-chat",
+                        "no-price",
+                        1,
+                        1,
+                        1L,
+                        null,
+                        true,
+                        Instant.parse("2020-01-21T00:00:00Z")));
+        // 窗口上界（次月月初）按半开区间排除。
+        llmUsageDao.save(
+                LlmUsage.of(null, null, SCENE, "openai-chat", "m", 1, 1, 1L, 999L, true, to));
+
+        assertThat(adminOverviewQueryDao.sumEstimatedCostMicroCnyBetween(from, to)).isEqualTo(500L);
+        assertThat(
+                        adminOverviewQueryDao.sumEstimatedCostMicroCnyBetween(
+                                Instant.parse("2019-01-01T00:00:00Z"),
+                                Instant.parse("2019-02-01T00:00:00Z")))
+                .isZero();
+    }
+
     /** [AC-6] 按场景聚合：token/成本/次数三列一起算，NULL 兜零，场景间不串。 */
     @Test
     @DisplayName("[AC-6] 按场景聚合投影（token/成本/次数）")
@@ -219,7 +284,7 @@ class V16LlmUsageCostSchemaIntegrationTest {
                 LlmUsage.of(
                         null,
                         null,
-                        "v16-shape-other",
+                        OTHER_SCENE,
                         "openai-chat",
                         "m",
                         7,
@@ -231,7 +296,7 @@ class V16LlmUsageCostSchemaIntegrationTest {
 
         List<SceneUsageSummary> rows = llmUsageDao.sumBySceneSince(monthStart);
 
-        assertThat(rows).extracting(SceneUsageSummary::scene).contains(SCENE, "v16-shape-other");
+        assertThat(rows).extracting(SceneUsageSummary::scene).contains(SCENE, OTHER_SCENE);
         SceneUsageSummary summary =
                 rows.stream().filter(row -> SCENE.equals(row.scene())).findFirst().orElseThrow();
         assertThat(summary.totalTokens()).isEqualTo(200L);
@@ -239,7 +304,7 @@ class V16LlmUsageCostSchemaIntegrationTest {
         assertThat(summary.callCount()).isEqualTo(3L);
         SceneUsageSummary other =
                 rows.stream()
-                        .filter(row -> "v16-shape-other".equals(row.scene()))
+                        .filter(row -> OTHER_SCENE.equals(row.scene()))
                         .findFirst()
                         .orElseThrow();
         assertThat(other.totalTokens()).isEqualTo(14L);

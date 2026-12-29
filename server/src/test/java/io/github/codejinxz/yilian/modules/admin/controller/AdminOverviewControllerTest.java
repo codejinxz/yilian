@@ -1,9 +1,11 @@
 package io.github.codejinxz.yilian.modules.admin.controller;
 
+import static org.hamcrest.Matchers.containsString;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.authentication;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
@@ -26,6 +28,7 @@ import org.springframework.security.oauth2.jwt.JwtDecoder;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
 
+import java.math.BigDecimal;
 import java.time.Instant;
 import java.util.List;
 
@@ -96,7 +99,7 @@ class AdminOverviewControllerTest {
                 .andExpect(jsonPath("$.data.metrics.totalUsers").value(12))
                 .andExpect(jsonPath("$.data.metrics.activeToday").value(3))
                 .andExpect(jsonPath("$.data.metrics.totalAttempts").value(456))
-                .andExpect(jsonPath("$.data.metrics.estimatedCost").value(0))
+                .andExpect(jsonPath("$.data.metrics.estimatedCost").value(28.46))
                 .andExpect(jsonPath("$.data.active7d.length()").value(1))
                 .andExpect(jsonPath("$.data.active7d[0].date").value("2026-10-30"))
                 .andExpect(jsonPath("$.data.active7d[0].count").value(5))
@@ -109,14 +112,44 @@ class AdminOverviewControllerTest {
                 .andExpect(jsonPath("$.data.activity[0].at").value("2026-10-31T02:00:00Z"));
     }
 
+    /** [AC-4] 无用量时 estimatedCost 以数值 0.00 输出，仍是 JSON number 而非字符串。 */
+    @Test
+    void adminGetsOverviewWithZeroCostAsNumber_ac4() throws Exception {
+        when(adminOverviewService.overview())
+                .thenReturn(
+                        overviewWithMetrics(
+                                new AdminOverviewView.Metrics(0L, 0L, 0L, new BigDecimal("0.00"))));
+
+        mockMvc.perform(
+                        get("/api/admin/overview")
+                                .with(
+                                        authentication(
+                                                new TestingAuthenticationToken(
+                                                        ADMIN, null, "ROLE_ADMIN"))))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.metrics.estimatedCost").value(0.0))
+                .andExpect(content().string(containsString("\"estimatedCost\":0.00")));
+    }
+
     /**
      * 构造概览视图样例。
      *
      * @return 概览视图
      */
     private static AdminOverviewView overview() {
+        return overviewWithMetrics(
+                new AdminOverviewView.Metrics(12L, 3L, 456L, new BigDecimal("28.46")));
+    }
+
+    /**
+     * 用指定指标组构造概览视图样例。
+     *
+     * @param metrics 指标组
+     * @return 概览视图
+     */
+    private static AdminOverviewView overviewWithMetrics(AdminOverviewView.Metrics metrics) {
         return new AdminOverviewView(
-                new AdminOverviewView.Metrics(12L, 3L, 456L, 0L),
+                metrics,
                 List.of(new AdminOverviewView.DailyActivity("2026-10-30", 5L)),
                 List.of(
                         new AdminOverviewView.TodoItem(

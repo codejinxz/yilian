@@ -31,6 +31,9 @@ public class AdminOpsServiceImpl implements AdminOpsService {
     /** 限流投影条目上限（观测用途，不做分页）。 */
     private static final int RATE_LIMIT_PROJECTION_MAX = 100;
 
+    /** 页码上限：拦住无意义的深翻页，并保证 offset 落在 int 表达范围内。 */
+    private static final int MAX_PAGE = 10_000;
+
     private final AdminOpsSessionDao adminOpsSessionDao;
 
     private final AdminAuditEventService adminAuditEventService;
@@ -53,11 +56,15 @@ public class AdminOpsServiceImpl implements AdminOpsService {
 
     @Override
     public PageResponse<AdminOpsSessionView> listSessions(int page, int size) {
-        if (page < 1 || size < 1 || size > 100) {
+        if (page < 1 || page > MAX_PAGE || size < 1 || size > 100) {
             throw new BusinessException(ApiCode.INVALID_PAGINATION);
         }
         long now = System.currentTimeMillis();
-        List<AdminOpsSessionRow> rows = adminOpsSessionDao.page(now, size, (page - 1) * size);
+        long offset = (long) (page - 1) * size;
+        if (offset > Integer.MAX_VALUE) {
+            throw new BusinessException(ApiCode.INVALID_PAGINATION);
+        }
+        List<AdminOpsSessionRow> rows = adminOpsSessionDao.page(now, size, (int) offset);
         long total = adminOpsSessionDao.count(now);
         return PageResponse.of(
                 rows.stream().map(AdminOpsServiceImpl::toView).toList(), page, size, total);

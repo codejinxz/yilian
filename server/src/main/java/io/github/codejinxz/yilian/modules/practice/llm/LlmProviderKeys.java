@@ -6,7 +6,6 @@ import io.github.codejinxz.yilian.modules.practice.entity.LlmProviderKey;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Component;
-import org.springframework.transaction.annotation.Transactional;
 
 import java.time.Clock;
 import java.util.Comparator;
@@ -119,7 +118,6 @@ public class LlmProviderKeys {
      * @param plaintext 明文 API Key（调用方保证非空白；不落日志/审计/响应）
      * @throws ProviderKeyCrypto.ProviderKeyCryptoException 加密失败时上抛（写路径显式失败， 元数据变更一并回滚，主密钥修复后重试）
      */
-    @Transactional
     public void upsert(String providerId, String plaintext) {
         String cipher = crypto.encrypt(plaintext);
         keyDao.upsert(
@@ -133,7 +131,6 @@ public class LlmProviderKeys {
      * @param providerId 目录条目 id
      * @return 实际删除了一行返回 true
      */
-    @Transactional
     public boolean delete(String providerId) {
         return keyDao.deleteByProviderId(providerId);
     }

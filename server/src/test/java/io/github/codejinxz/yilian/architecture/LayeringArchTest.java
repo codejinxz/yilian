@@ -3,6 +3,8 @@ package io.github.codejinxz.yilian.architecture;
 import static com.tngtech.archunit.lang.syntax.ArchRuleDefinition.classes;
 import static com.tngtech.archunit.lang.syntax.ArchRuleDefinition.noClasses;
 
+import static org.assertj.core.api.Assertions.assertThat;
+
 import com.tngtech.archunit.base.DescribedPredicate;
 import com.tngtech.archunit.core.domain.Dependency;
 import com.tngtech.archunit.core.domain.JavaClass;
@@ -69,6 +71,38 @@ class LayeringArchTest {
     @DisplayName("[AC-1] controller 不直接依赖 dao/repository")
     void controllersDoNotDependOnPersistence() {
         controllerMustNotDependOnDao().check(productionClasses());
+    }
+
+    /** 生产代码不再直接使用 Spring JDBC 模板 API：技术 SQL 统一走 MyBatis Mapper。 */
+    @Test
+    @DisplayName("[AC-1] 生产代码不依赖 Spring JDBC 模板")
+    void productionCodeDoesNotDependOnSpringJdbcTemplates() {
+        productionMustNotDependOnSpringJdbc().check(productionClasses());
+    }
+
+    /** dao/jdbc 包与 Jdbc* 命名类不得残留在生产代码中。 */
+    @Test
+    @DisplayName("[AC-1] 生产代码无 dao/jdbc 包与 Jdbc* 类残留")
+    void productionCodeHasNoLegacyJdbcDaoResidue() {
+        assertThat(
+                        productionClasses().stream()
+                                .filter(
+                                        javaClass ->
+                                                javaClass
+                                                        .getPackageName()
+                                                        .matches(
+                                                                ".*(?:^|\\.)dao\\.jdbc(?:\\..*)?$"))
+                                .map(JavaClass::getName)
+                                .toList())
+                .as("生产代码不应保留 dao/jdbc 包")
+                .isEmpty();
+        assertThat(
+                        productionClasses().stream()
+                                .filter(javaClass -> javaClass.getSimpleName().startsWith("Jdbc"))
+                                .map(JavaClass::getName)
+                                .toList())
+                .as("生产代码不应保留以 Jdbc 命名的迁移前类")
+                .isEmpty();
     }
 
     /** 跨模块只允许依赖对方的 service 契约，不得引用他模块的 service.impl、dao 或 entity。 */
@@ -159,6 +193,21 @@ class LayeringArchTest {
                 .dependOnClassesThat()
                 .resideInAnyPackage("..dao..", "..repository..")
                 .because("Controller 只做参数校验与编排，持久化访问经同模块 Service 接口");
+    }
+
+    /**
+     * 构造生产代码不依赖 Spring JDBC 模板的规则，供自检复用同一规则对象。
+     *
+     * @return 禁止依赖 Spring JDBC 核心包的规则
+     */
+    static ArchRule productionMustNotDependOnSpringJdbc() {
+        return noClasses()
+                .that()
+                .resideInAPackage(ROOT + "..")
+                .should()
+                .dependOnClassesThat()
+                .resideInAPackage("org.springframework.jdbc.core..")
+                .because("生产代码数据访问统一走 JPA 与 MyBatis Mapper，不再直接使用 JdbcTemplate/JdbcClient 等模板 API");
     }
 
     /**

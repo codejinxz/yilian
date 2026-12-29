@@ -16,10 +16,13 @@ public interface AdminAuditLogQueryDao {
     /**
      * 取最近的管理活动，按 created_at 倒序、同刻再按 id 倒序保证稳定。
      *
+     * <p>分区表查询必须带 created_at 范围：{@code from} 由服务层按操作日志保留期换算，保证旧数据在保留期内可查且不扫描全分区历史。
+     *
+     * @param from 分区键窗口下界（含），非空
      * @param limit 最多返回条数，必须为正
      * @return 活动行
      */
-    List<AuditActivityRow> findRecent(int limit);
+    List<AuditActivityRow> findRecent(Instant from, int limit);
 
     /**
      * 按条件检索操作日志，按 created_at 倒序、同刻再按 id 倒序保证稳定；分页窗口由调用方换算。

@@ -3,6 +3,7 @@ import { render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import type { ReactNode } from "react";
 import { beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
+import { readQueuedAttempts } from "@/features/practice/offline-queue";
 import { PracticePage } from "@/features/practice/pages/PracticePage";
 import type {
   AttemptRequest,
@@ -889,6 +890,191 @@ describe("PracticePage 只重做出错的空", () => {
     expect(retryCall.answer.mode).toBe("FREE");
     expect(retryCall.answer.text).toBe(SENTENCE.ref);
     expect(retryCall.answer.slots).toBeUndefined();
+  });
+});
+
+describe("PracticePage 离线队列写入失败（AC-5）", () => {
+  beforeAll(() => {
+    Element.prototype.scrollIntoView = vi.fn();
+  });
+
+  beforeEach(() => {
+    window.localStorage.clear();
+    window.sessionStorage.clear();
+    routerState.search = {};
+    useSessionStore.setState({ status: "anonymous" });
+    practiceApi.getToday.mockResolvedValue(TODAY);
+    practiceApi.getNextPractice.mockResolvedValue({
+      sentence: SENTENCE,
+      review: null,
+      selection: "NEW",
+    });
+    practiceApi.getAttempt.mockResolvedValue(null);
+    practiceApi.submitAttempt.mockReset();
+    contentApi.getBanks.mockResolvedValue({
+      items: [BANK],
+      page: 1,
+      size: 100,
+      total: 1,
+      totalPages: 1,
+      hasNext: false,
+    } satisfies PageResponse<BankView>);
+    contentApi.getBankSentences.mockResolvedValue({
+      version: 1,
+      items: [SENTENCE],
+      nextSinceVersion: 0,
+      hasMore: false,
+    });
+  });
+
+  it("AC-5: 离线提交写入本机失败时不谎报已保存，保留内存提交并可重试保存", async () => {
+    vi.spyOn(window.navigator, "onLine", "get").mockReturnValue(false);
+    const setItemSpy = vi.spyOn(Storage.prototype, "setItem").mockImplementation(() => {
+      throw new DOMException("quota exceeded", "QuotaExceededError");
+    });
+    renderPage();
+    await screen.findByText("环境保护");
+    const user = userEvent.setup();
+    await user.type(screen.getByLabelText("第 1 空第 1 词：环境保护"), "importance on");
+    await user.click(screen.getByRole("button", { name: /提交/ }));
+
+    expect(await screen.findByText(/本机存储空间不足/)).toBeTruthy();
+    expect(screen.getByText(/只保留在当前页面内存中/)).toBeTruthy();
+    expect(screen.queryByText(/已保存在本机/)).toBeNull();
+    expect(screen.queryByText(/不会丢/)).toBeNull();
+    expect(screen.queryByText("已记录 ✓")).toBeNull();
+    expect(screen.getByText("本轮 0 / 10")).toBeTruthy();
+    expect(screen.getByRole("button", { name: "重试保存" })).toBeTruthy();
+    expect(readQueuedAttempts()).toHaveLength(0);
+
+    // 存储恢复后重试保存：待提交的内存状态仍在，成功写入离线队列并改为已保存提示。
+    setItemSpy.mockRestore();
+    await user.click(screen.getByRole("button", { name: "重试保存" }));
+    expect(await screen.findByText(/当前离线：本次作答已保存在本机/)).toBeTruthy();
+    expect(await screen.findByText("已记录 ✓")).toBeTruthy();
+    expect(screen.getByText("本轮 1 / 10")).toBeTruthy();
+    expect(screen.queryByText(/本机存储空间不足/)).toBeNull();
+    expect(readQueuedAttempts()).toHaveLength(1);
+  });
+
+  it("AC-5: 在线传输失败且写入本机失败时不谎报已保存，保留内存提交并可重试保存", async () => {
+    vi.spyOn(window.navigator, "onLine", "get").mockReturnValue(true);
+    const setItemSpy = vi.spyOn(Storage.prototype, "setItem").mockImplementation(() => {
+      throw new DOMException("quota exceeded", "QuotaExceededError");
+    });
+    practiceApi.submitAttempt.mockRejectedValue(new ApiError(0, -1, "网络错误", "transport"));
+    renderPage();
+    await screen.findByText("环境保护");
+    const user = userEvent.setup();
+    await user.type(screen.getByLabelText("第 1 空第 1 词：环境保护"), "importance on");
+    await user.click(screen.getByRole("button", { name: /提交/ }));
+
+    expect(await screen.findByText(/本机存储空间不足/)).toBeTruthy();
+    expect(screen.getByText(/只保留在当前页面内存中/)).toBeTruthy();
+    expect(screen.queryByText(/已保存在本机/)).toBeNull();
+    expect(screen.queryByText(/不会丢/)).toBeNull();
+    expect(screen.queryByText("已记录 ✓")).toBeNull();
+    expect(screen.getByRole("button", { name: "重试保存" })).toBeTruthy();
+    expect(readQueuedAttempts()).toHaveLength(0);
+
+    setItemSpy.mockRestore();
+    await user.click(screen.getByRole("button", { name: "重试保存" }));
+    await waitFor(() => expect(readQueuedAttempts()).toHaveLength(1));
+    expect(
+      await screen.findByText(/网络不稳定：本次作答已保存在本机，恢复后会自动补交/),
+    ).toBeTruthy();
+    expect(await screen.findByText("已记录 ✓")).toBeTruthy();
+    expect(screen.queryByText(/本机存储空间不足/)).toBeNull();
+  });
+
+  it("AC-5: 待保存提交未解决时拦住下一句、快捷键与切换入口", async () => {
+    vi.spyOn(window.navigator, "onLine", "get").mockReturnValue(false);
+    vi.spyOn(Storage.prototype, "setItem").mockImplementation(() => {
+      throw new DOMException("quota exceeded", "QuotaExceededError");
+    });
+    renderPage();
+    await screen.findByText("环境保护");
+    const user = userEvent.setup();
+    await user.type(screen.getByLabelText("第 1 空第 1 词：环境保护"), "importance");
+    await user.click(screen.getByRole("button", { name: /提交/ }));
+    expect(await screen.findByText(/本机存储空间不足/)).toBeTruthy();
+    expect(screen.queryByText("已记录 ✓")).toBeNull();
+    expect(screen.getByText("本轮 0 / 10")).toBeTruthy();
+
+    // 「下一句」：拦住并提示，保留待保存提交与失败提示。
+    await user.click(screen.getByRole("button", { name: /下一句/ }));
+    expect(await screen.findByText(/请先重试保存或返回修改/)).toBeTruthy();
+    expect(screen.getByText(/只保留在当前页面内存中/)).toBeTruthy();
+    expect(screen.getByRole("button", { name: "重试保存" })).toBeTruthy();
+    expect(routerState.search).toEqual({});
+
+    // Cmd/Ctrl+Enter 快捷键：同样拦住，不切换题目。
+    await user.keyboard("{Control>}{Enter}{/Control}");
+    expect(await screen.findByText(/请先重试保存或返回修改/)).toBeTruthy();
+    expect(routerState.search).toEqual({});
+    expect(screen.getByText(/只保留在当前页面内存中/)).toBeTruthy();
+
+    // 切换模式：停留在当前模式，不丢待保存提交。
+    await user.click(screen.getByRole("button", { name: "整句" }));
+    expect(screen.getByRole("button", { name: "填空" })).toHaveAttribute("aria-pressed", "true");
+    expect(screen.getByRole("button", { name: "整句" })).toHaveAttribute("aria-pressed", "false");
+    expect(screen.getByRole("button", { name: "重试保存" })).toBeTruthy();
+
+    // 切换题库：选项回弹，不进入错题池。
+    const select = screen.getByRole("combobox", { name: "选择题库" });
+    await user.selectOptions(select, "errors");
+    expect(select).toHaveValue("7");
+    expect(routerState.search).toEqual({});
+    expect(screen.getByRole("button", { name: "重试保存" })).toBeTruthy();
+  });
+
+  it("AC-5: 写入失败后返回修改重新提交只计一轮", async () => {
+    vi.spyOn(window.navigator, "onLine", "get").mockReturnValue(false);
+    const setItemSpy = vi.spyOn(Storage.prototype, "setItem").mockImplementation(() => {
+      throw new DOMException("quota exceeded", "QuotaExceededError");
+    });
+    renderPage();
+    await screen.findByText("环境保护");
+    const user = userEvent.setup();
+    await user.type(screen.getByLabelText("第 1 空第 1 词：环境保护"), "importance");
+    await user.click(screen.getByRole("button", { name: /提交/ }));
+    expect(await screen.findByText(/本机存储空间不足/)).toBeTruthy();
+    expect(screen.getByText("本轮 0 / 10")).toBeTruthy();
+
+    setItemSpy.mockRestore();
+    await user.click(screen.getByRole("button", { name: "返回修改" }));
+    await user.click(screen.getByRole("button", { name: /提交/ }));
+    expect(await screen.findByText(/当前离线：本次作答已保存在本机/)).toBeTruthy();
+    expect(screen.getByText("本轮 1 / 10")).toBeTruthy();
+    expect(screen.queryByText("本轮 2 / 10")).toBeNull();
+    expect(await screen.findByText("已记录 ✓")).toBeTruthy();
+  });
+
+  it("AC-5: 提交未确认重试时先清旧错误，成功后只计一轮", async () => {
+    vi.spyOn(window.navigator, "onLine", "get").mockReturnValue(true);
+    practiceApi.submitAttempt.mockRejectedValueOnce(new ApiError(500, 50000, "服务暂时不可用"));
+    let resolveRetry: (value: AttemptResponse) => void = () => {};
+    practiceApi.submitAttempt.mockImplementationOnce(
+      () =>
+        new Promise<AttemptResponse>((resolve) => {
+          resolveRetry = resolve;
+        }),
+    );
+    practiceApi.getAttempt.mockResolvedValue(SERVER_ATTEMPT);
+    renderPage();
+    await screen.findByText("环境保护");
+    const user = userEvent.setup();
+    await user.type(screen.getByLabelText("第 1 空第 1 词：环境保护"), "importance on");
+    await user.click(screen.getByRole("button", { name: /提交/ }));
+    expect(await screen.findByText(/提交未确认：服务暂时不可用/)).toBeTruthy();
+    expect(screen.getByText("本轮 0 / 10")).toBeTruthy();
+
+    await user.click(screen.getByRole("button", { name: "重试提交" }));
+    await waitFor(() => expect(screen.queryByText(/提交未确认/)).toBeNull());
+    resolveRetry(SERVER_ATTEMPT);
+    expect(await screen.findByText("已记录 ✓")).toBeTruthy();
+    expect(await screen.findByText("本轮 1 / 10")).toBeTruthy();
+    expect(practiceApi.submitAttempt).toHaveBeenCalledTimes(2);
   });
 });
 

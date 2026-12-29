@@ -55,7 +55,8 @@ public interface AdminErrorLogQueryMapper {
      * 按 id 取异常详情（含堆栈）。
      *
      * @param id 异常行 id
+     * @param from 分区键窗口下界（含），非空
      * @return 详情行；不存在返回 null
      */
-    AdminErrorLogDetailView findById(@Param("id") long id);
+    AdminErrorLogDetailView findById(@Param("id") long id, @Param("from") Instant from);
 }

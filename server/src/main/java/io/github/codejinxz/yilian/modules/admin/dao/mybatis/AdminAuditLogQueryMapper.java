@@ -20,10 +20,11 @@ public interface AdminAuditLogQueryMapper {
     /**
      * 取最近的管理活动。
      *
+     * @param from 分区键窗口下界（含），非空
      * @param limit 最多返回条数
      * @return 活动行，按 created_at 倒序
      */
-    List<AuditActivityRow> findRecent(@Param("limit") int limit);
+    List<AuditActivityRow> findRecent(@Param("from") Instant from, @Param("limit") int limit);
 
     /**
      * 按条件检索操作日志（当前页）。

@@ -4,7 +4,6 @@ import io.github.codejinxz.yilian.modules.practice.dao.LlmProviderKeyDao;
 import io.github.codejinxz.yilian.modules.practice.entity.LlmProviderKey;
 
 import org.springframework.stereotype.Repository;
-import org.springframework.transaction.annotation.Transactional;
 
 import java.util.List;
 import java.util.Optional;
@@ -33,27 +32,23 @@ public class JpaLlmProviderKeyDao implements LlmProviderKeyDao {
     }
 
     /**
-     * upsert（见 Dao 接口）：方法级事务保证「先查到的既有行在本事务内保持受管」——脏检查在 提交时 flush 出 UPDATE；若不加事务，findById
-     * 的只读事务结束后实体已分离，applyUpdate 的修改会静默丢失（第二次 upsert 后密文/时间不变）。
+     * upsert（见 Dao 接口）：先查既有行，覆盖字段后显式 save 落库。
+     *
+     * <p>不再依赖方法级事务里的实体脏检查：{@code save} 由 Spring Data 仓库自带的写事务提交，
+     * 外层调用方（管理端写服务）有事务时自然加入同一事务，保证目录与密钥行原子。
      */
     @Override
-    @Transactional
     public LlmProviderKey upsert(LlmProviderKey key) {
-        providerKeys
-                .findById(key.getProviderId())
-                .ifPresentOrElse(
-                        existing ->
-                                existing.applyUpdate(
-                                        key.getSecretCipher(),
-                                        key.getKeyLast4(),
-                                        key.getUpdatedAt()),
-                        () -> providerKeys.save(key));
-        return key;
+        LlmProviderKey existing = providerKeys.findById(key.getProviderId()).orElse(null);
+        if (existing == null) {
+            return providerKeys.save(key);
+        }
+        existing.applyUpdate(key.getSecretCipher(), key.getKeyLast4(), key.getUpdatedAt());
+        return providerKeys.save(existing);
     }
 
-    /** exists + delete 在同一事务内（避免两调用之间并发插入造成误判）。 */
+    /** 删除密钥行；exists + delete 的原子性依赖调用方 Service 的写事务（避免两调用之间并发插入造成误判）。 */
     @Override
-    @Transactional
     public boolean deleteByProviderId(String providerId) {
         if (!providerKeys.existsById(providerId)) {
             return false;

@@ -1,0 +1,50 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="io.github.codejinxz.yilian.modules.admin.dao.mybatis.AdminOpsSessionMapper">
+
+    <!--
+      未过期会话分页：LEFT JOIN users 只为归一登录名（账号匿名化后 username 为空时回退 principal）；
+      列别名显式匹配 AdminOpsSessionRow 构造参数。
+    -->
+    <select id="page"
+            resultType="io.github.codejinxz.yilian.modules.admin.dao.AdminOpsSessionRow">
+        SELECT s.PRIMARY_ID         AS primaryId,
+               s.SESSION_ID         AS sessionId,
+               s.PRINCIPAL_NAME     AS principalName,
+               u.username           AS username,
+               s.CREATION_TIME      AS creationTimeMillis,
+               s.LAST_ACCESS_TIME   AS lastAccessTimeMillis
+        FROM spring_session s
+                 LEFT JOIN users u ON u.username = s.PRINCIPAL_NAME
+        WHERE s.EXPIRY_TIME &gt; #{expiryAfterMillis}
+        ORDER BY s.LAST_ACCESS_TIME DESC
+        LIMIT #{limit} OFFSET #{offset}
+    </select>
+
+    <select id="count" resultType="long">
+        SELECT COUNT(*)
+        FROM spring_session
+        WHERE EXPIRY_TIME &gt; #{expiryAfterMillis}
+    </select>
+
+    <!-- 会话不存在是预期分支（并发吊销/过期清理），单行查询返回 null 而非抛异常。 -->
+    <select id="principalName" resultType="java.lang.String">
+        SELECT PRINCIPAL_NAME
+        FROM spring_session
+        WHERE PRIMARY_ID = #{primaryId}
+    </select>
+
+    <!--
+      V10 已移除 spring_session_ATTRIBUTES 的物理外键，删除会话行不会级联清属性；
+      吊销必须在同一事务内先显式删除属性行，再删除会话行。
+    -->
+    <delete id="deleteAttributesByPrimaryId">
+        DELETE FROM spring_session_ATTRIBUTES
+        WHERE SESSION_PRIMARY_ID = #{primaryId}
+    </delete>
+
+    <delete id="deleteSessionByPrimaryId">
+        DELETE FROM spring_session
+        WHERE PRIMARY_ID = #{primaryId}
+    </delete>
+</mapper>

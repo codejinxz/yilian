@@ -19,6 +19,7 @@ import java.time.Clock;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.time.ZoneId;
+import java.time.ZoneOffset;
 import java.time.format.DateTimeParseException;
 import java.util.List;
 
@@ -55,21 +56,29 @@ public class AdminLogServiceImpl implements AdminLogService {
     /** from/to 日期参数的日界时区（管理员视角的「本地日」）；默认 Asia/Shanghai。 */
     private final ZoneId dayZone;
 
+    /** 异常日志保留天数：详情查询的 created_at 下界按该窗口换算。 */
+    private final int errorRetentionDays;
+
     /**
-     * 注入只读 Dao 与日界时区；UTC 时钟在构造时创建，测试用反射固定。
+     * 注入只读 Dao、全局 UTC 时钟、日界时区与异常日志保留期。
      *
      * @param adminAuditLogQueryDao 操作日志查询 Dao
      * @param adminErrorLogQueryDao 异常日志查询 Dao
+     * @param clock 全局 UTC 时钟（测试可注入固定时钟）
      * @param dayZone from/to 日期参数的日界时区，缺省 Asia/Shanghai（yilian.admin.day-zone）
+     * @param errorRetentionDays 异常日志保留天数，缺省 30（yilian.log.error-retention-days）
      */
     public AdminLogServiceImpl(
             AdminAuditLogQueryDao adminAuditLogQueryDao,
             AdminErrorLogQueryDao adminErrorLogQueryDao,
-            @Value("${yilian.admin.day-zone:Asia/Shanghai}") ZoneId dayZone) {
+            Clock clock,
+            @Value("${yilian.admin.day-zone:Asia/Shanghai}") ZoneId dayZone,
+            @Value("${yilian.log.error-retention-days:30}") int errorRetentionDays) {
         this.adminAuditLogQueryDao = adminAuditLogQueryDao;
         this.adminErrorLogQueryDao = adminErrorLogQueryDao;
-        this.clock = Clock.systemUTC();
+        this.clock = clock;
         this.dayZone = dayZone;
+        this.errorRetentionDays = errorRetentionDays;
     }
 
     @Override
@@ -138,12 +147,30 @@ public class AdminLogServiceImpl implements AdminLogService {
     @Override
     @Transactional(readOnly = true)
     public AdminErrorLogDetailView errorLogDetail(long id) {
-        AdminErrorLogDetailView detail = adminErrorLogQueryDao.findById(id);
+        Instant from = retentionWindowStart(clock.instant(), errorRetentionDays);
+        AdminErrorLogDetailView detail = adminErrorLogQueryDao.findById(id, from);
         if (detail == null) {
             // 异常详情缺失回通用 40400：40402 是「题目不存在」专属码，语义不符。
             throw new BusinessException(ApiCode.NOT_FOUND);
         }
         return detail;
+    }
+
+    /**
+     * 计算分区表查询的保留窗口下界：按保留期回推，并对齐到当月一日。
+     *
+     * <p>分区按整月 DROP，对齐月初可保证仍留在现存分区里的保留期数据都能被查到，同时避免无界全分区扫描。
+     *
+     * @param now 当前时刻
+     * @param retentionDays 保留天数
+     * @return 窗口下界（UTC）
+     */
+    private static Instant retentionWindowStart(Instant now, int retentionDays) {
+        return LocalDate.ofInstant(now, ZoneOffset.UTC)
+                .minusDays(retentionDays)
+                .withDayOfMonth(1)
+                .atStartOfDay(ZoneOffset.UTC)
+                .toInstant();
     }
 
     /**

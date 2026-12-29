@@ -41,6 +41,52 @@ class JwtConfigurationTest {
     }
 
     @Test
+    void acceptsLocalSecretInLocalProfile() {
+        JwtProperties properties =
+                new JwtProperties(
+                        "yilian",
+                        "local-dev-only-yilian-jwt-secret-0123456789abcdef",
+                        Duration.ofMinutes(15));
+        MockEnvironment environment = new MockEnvironment();
+        environment.setActiveProfiles("local");
+
+        SecretKey key = configuration.jwtSecretKey(properties, environment);
+
+        assertThat(key.getAlgorithm()).isEqualTo("HmacSHA256");
+    }
+
+    @Test
+    void rejectsLocalSecretWhenLocalAndProdProfilesAreBothActive() {
+        JwtProperties properties =
+                new JwtProperties(
+                        "yilian",
+                        "local-dev-only-yilian-jwt-secret-0123456789abcdef",
+                        Duration.ofMinutes(15));
+        MockEnvironment environment = new MockEnvironment();
+        environment.setActiveProfiles("local", "prod");
+
+        assertThatThrownBy(() -> configuration.jwtSecretKey(properties, environment))
+                .isInstanceOf(IllegalStateException.class)
+                .hasMessageContaining("local profile");
+    }
+
+    @Test
+    void rejectsLocalSecretWhenProdMarkerIsEnabled() {
+        JwtProperties properties =
+                new JwtProperties(
+                        "yilian",
+                        "local-dev-only-yilian-jwt-secret-0123456789abcdef",
+                        Duration.ofMinutes(15));
+        MockEnvironment environment = new MockEnvironment();
+        environment.setActiveProfiles("local");
+        environment.setProperty("YILIAN_PROD_MARKER", "true");
+
+        assertThatThrownBy(() -> configuration.jwtSecretKey(properties, environment))
+                .isInstanceOf(IllegalStateException.class)
+                .hasMessageContaining("local profile");
+    }
+
+    @Test
     void rejectsAccessTokenTtlOutsideTenToFifteenMinutes() {
         JwtProperties properties =
                 new JwtProperties("yilian", STRONG_SECRET, Duration.ofMinutes(30));

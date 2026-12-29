@@ -23,7 +23,7 @@ public @interface OperationLog {
     /**
      * 业务模块名，用于日志和后续审计检索。
      *
-     * @return 模块名，例如 auth、content、practice、admin
+     * @return 模块名，取值限于 account、content、practice、ai、admin、analytics、system
      */
     String module();
 

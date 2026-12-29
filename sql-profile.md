@@ -37,10 +37,10 @@
 
 ## JPA + MyBatis 分工与事务
 
-- 写入与单表 CRUD 走 JPA；复杂查询、统计、报表走 MyBatis；同一张表不维护两套映射。JPA 实体只放模块 `entity`；MyBatis 只返回 DTO / VO，不另建 DO，不反灌 JPA 实体。两者共用同一个 DataSource 与事务管理器；跨表写必须在同一个 Service 的 `@Transactional` 内。
+- 写入与单表 CRUD 走 JPA；复杂查询、统计、报表以及无业务实体的技术 SQL（日志/审计写入、幂等占位、Spring Session 托管表、分区维护 DDL/DML）走 MyBatis；生产代码不直接使用 `JdbcTemplate`、`JdbcClient` 或 `NamedParameterJdbcTemplate`。同一张表不维护两套映射。JPA 实体只放模块 `entity`；MyBatis 只返回 DTO / VO，不另建 DO，不反灌 JPA 实体。两者共用同一个 DataSource 与事务管理器；跨表写必须在同一个 Service 的 `@Transactional` 内。
 - JSON 列：JPA 用 `@JdbcTypeCode(SqlTypes.JSON)`；MyBatis 用 TypeHandler。不要用字符串拼接修改 JSON。
-- MyBatis 配置：`mybatis.mapper-locations=classpath*:mapper/**/*.xml`、`map-underscore-to-camel-case=true`、`arg-name-based-constructor-auto-mapping=true`、`cache-enabled=false`。Mapper 接口在模块 `dao.mybatis` 包，SQL 在 `server/src/main/resources/mapper/*.xml`；业务代码只依赖 `dao` 包下以 `Dao` 结尾的接口（JPA 适配器在 `dao/jpa`，MyBatis 适配器在 `dao/mybatis`），Controller 不得直接调用 Dao。
-- 事务标注：写事务统一 `@Transactional(rollbackFor = Exception.class)`，只读用 `@Transactional(readOnly = true)`，不允许裸 `@Transactional`（Checkstyle `BareTransactional`）；Service 接口与 `service.impl/*Impl` 分层，跨模块只经 Service 接口。事务传播或回滚边界的修改要补集成测试。
+- MyBatis 配置：`mybatis.mapper-locations=classpath*:mapper/**/*.xml`、`map-underscore-to-camel-case=true`、`arg-name-based-constructor-auto-mapping=true`、`cache-enabled=false`。Mapper 接口在模块 `dao.mybatis` 包（common 技术 SQL 在 `common/dao/mybatis`），SQL 在 `server/src/main/resources/mapper/*.xml`；业务代码只依赖 `dao` 包下以 `Dao` 结尾的接口（JPA 适配器在 `dao/jpa`，MyBatis 适配器在 `dao/mybatis`），Controller 不得直接调用 Dao。分区维护等少数 DDL 需要标识符拼接时，表名与分区名只允许固定白名单/格式校验后的内部值进入 `${}`。
+- 事务标注：写事务统一 `@Transactional(rollbackFor = Exception.class)`，只读用 `@Transactional(readOnly = true)`，不允许裸 `@Transactional` 或带属性却缺 `rollbackFor`/`readOnly` 的写法（Checkstyle `BareTransactional`，无文件级豁免）；事务边界在 Service，Dao/LLM 适配器不持有 `@Transactional`。Service 接口与 `service.impl/*Impl` 分层，跨模块只经 Service 接口。事务传播或回滚边界的修改要补集成测试。
 - 并发与幂等：以数据库唯一约束、条件 UPDATE（受影响行数校验）兜底；不要用应用层“查重后插入”替代唯一约束，也不要吞唯一键冲突。需要悲观锁时显式 `SELECT ... FOR UPDATE`，并限定走索引的少量行。
 
 ## SQL 写法约定
@@ -61,7 +61,7 @@
 
 ## 常用验证
 
-- 后端测试：`cd server; .\mvnw.cmd test` 会连真实 MySQL 测试库（默认 `yilian_test`，可用 `YILIAN_TEST_DB_NAME`、`YILIAN_TEST_DB_HOST` 等环境变量覆盖），不 skip；测试库不能指向开发库或生产库。学员端与管理端门禁分别走 `cd web && corepack pnpm test/build/biome:check/check:comments` 与 `cd admin && corepack pnpm typecheck/lint/test/build`。
+- 后端测试：`cd server; .\mvnw.cmd test` 会连真实 MySQL 测试库（默认 `yilian_test`，可用 `YILIAN_TEST_DB_NAME`、`YILIAN_TEST_DB_HOST` 等环境变量覆盖），不 skip；`TestDatabases` 在建库/连接前硬校验库名必须包含 `_test` 且拒绝 `yilian`、`mysql`、`information_schema`、`performance_schema`、`sys`，测试库不能指向开发库或生产库。学员端与管理端门禁分别走 `cd web && corepack pnpm test/build/biome:check/check:comments` 与 `cd admin && corepack pnpm typecheck/lint/test/build`。
 - 元数据：用 `SHOW CREATE TABLE ...`、`information_schema` 查表、索引、分区；核对 `flyway_schema_history` 已应用版本（当前至 V17）。这些是元数据探测，不读业务行。
 - 执行计划：`EXPLAIN` 在非生产检查 `key` / `rows` / `Extra`；`EXPLAIN ANALYZE` 仅在确认为非生产后使用。涉及新索引或改写慢查询时，把验证所用数据规模与计划一并记录。
 - 数据修复 / 迁移前：先读 `docs/BACKUP-RESTORE.md`，用 `scripts/snapshot.ps1` 留快照；恢复脚本默认拒绝主库与系统库。不要自行对生产执行 restore 或清理 SQL。

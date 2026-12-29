@@ -107,7 +107,7 @@ public class AdminLlmProviderController {
                 description = "非管理员（40300）",
                 content = @Content(schema = @Schema(implementation = ApiResponse.class)))
     })
-    @OperationLog(module = "llm", action = "LLM_CONFIG_UPDATE")
+    @OperationLog(module = "ai", action = "LLM_CONFIG_UPDATE")
     @PostMapping
     public ApiResponse<LlmProviderView> create(
             @Valid @RequestBody LlmProviderCreateRequest request,
@@ -147,7 +147,7 @@ public class AdminLlmProviderController {
                 description = "provider 不存在（40400）",
                 content = @Content(schema = @Schema(implementation = ApiResponse.class)))
     })
-    @OperationLog(module = "llm", action = "LLM_CONFIG_UPDATE")
+    @OperationLog(module = "ai", action = "LLM_CONFIG_UPDATE")
     @PutMapping("/{id}")
     public ApiResponse<LlmProviderView> update(
             @PathVariable String id,
@@ -187,7 +187,7 @@ public class AdminLlmProviderController {
                 description = "provider 不存在（40400）",
                 content = @Content(schema = @Schema(implementation = ApiResponse.class)))
     })
-    @OperationLog(module = "llm", action = "LLM_CONFIG_UPDATE")
+    @OperationLog(module = "ai", action = "LLM_CONFIG_UPDATE")
     @DeleteMapping("/{id}")
     public ApiResponse<Void> delete(
             @PathVariable String id, @AuthenticationPrincipal YilianUserPrincipal principal) {
@@ -224,7 +224,7 @@ public class AdminLlmProviderController {
                 description = "provider 不存在（40400）",
                 content = @Content(schema = @Schema(implementation = ApiResponse.class)))
     })
-    @OperationLog(module = "llm", action = "LLM_CONFIG_UPDATE")
+    @OperationLog(module = "ai", action = "LLM_CONFIG_UPDATE")
     @PutMapping("/{id}/activate")
     public ApiResponse<LlmProviderView> activate(
             @PathVariable String id, @AuthenticationPrincipal YilianUserPrincipal principal) {

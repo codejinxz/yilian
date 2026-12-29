@@ -1,24 +1,26 @@
 package io.github.codejinxz.yilian.common.logging;
 
+import io.github.codejinxz.yilian.common.dao.mybatis.PartitionMaintenanceMapper;
 import io.github.codejinxz.yilian.common.storage.ObjectStorage;
 
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Value;
-import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Component;
 
-import java.sql.Timestamp;
 import java.time.Duration;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.time.YearMonth;
 import java.time.ZoneOffset;
+import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
+import java.util.regex.Pattern;
 
 /**
  * 审计/异常日志的分区维护：预建未来月份，按保留期 DROP PARTITION。
@@ -41,55 +43,46 @@ public class PartitionMaintenanceJob {
 
     private static final int FUTURE_MONTHS = 3;
 
+    /** 分区维护只允许操作内部固定的两张分区表，表名进入 DDL 模板前必须命中白名单。 */
+    private static final Set<String> PARTITIONED_TABLES = Set.of("admin_audit_log", "error_log");
+
+    /** 本任务预建的月分区名固定为 pYYYYMM。 */
+    private static final Pattern PARTITION_NAME_PATTERN = Pattern.compile("p\\d{6}");
+
+    /** 分区上界日期固定为 ISO 日期 YYYY-MM-DD。 */
+    private static final Pattern UPPER_BOUND_DATE_PATTERN = Pattern.compile("\\d{4}-\\d{2}-\\d{2}");
+
+    private static final DateTimeFormatter PARTITION_MONTH_FORMAT =
+            DateTimeFormatter.ofPattern("yyyyMM");
+
     /** 幂等记录单批删除上限：限制单条 DELETE 的持锁时长与 binlog 压力，循环清到批不满即止。 */
     private static final int IDEMPOTENCY_PURGE_BATCH_SIZE = 500;
 
     /** 幂等记录单轮最大批数（500 × 200 = 10 万行）：异常积压时分轮清理，不拖死调度线程； 剩余部分等下一个半周期继续，清理本身永远追得上（幂等记录 24h 过期）。 */
     private static final int IDEMPOTENCY_PURGE_MAX_BATCHES = 200;
 
-    /**
-     * 过期判定沿用 {@code JdbcIdempotencyService} 的 {@code expires_at <= ?} 语义：
-     * 恰好等于截止时间的记录视为过期，与「冲突时惰性清理」口径一致。
-     */
-    private static final String PURGE_EXPIRED_IDEMPOTENCY_SQL =
-            "DELETE FROM idempotency_record WHERE expires_at <= ? LIMIT "
-                    + IDEMPOTENCY_PURGE_BATCH_SIZE;
-
-    /**
-     * 孤儿会话属性行清理（V11）：属性行在 spring_session 里找不到归属会话即删。 反连接驱动侧是 spring_session_ATTRIBUTES（PK
-     * 左前缀覆盖扫描），被探测侧 spring_session 走 PK 等值； 不加 LIMIT——多表 DELETE 语法不支持，且孤儿只在会话行被异常删除时零星产生，单轮全量
-     * 规模受会话总量上界约束（半小时级过期回收持续压表），不会失控。
-     *
-     * <p>属性表名必须用运行时精确拼写（V12）：spring-session-jdbc 按 table-name 配置拼接 "_ATTRIBUTES" 大写后缀，在
-     * lower_case_table_names=0 的 Linux/CI 上大小写敏感， 手写 SQL 若用全小写会报 Table doesn't exist。
-     */
-    static final String PURGE_ORPHAN_SESSION_ATTRIBUTES_SQL =
-            "DELETE a FROM spring_session_ATTRIBUTES a"
-                    + " LEFT JOIN spring_session s ON s.PRIMARY_ID = a.SESSION_PRIMARY_ID"
-                    + " WHERE s.PRIMARY_ID IS NULL";
-
     /** 分片会话保鲜期：超过 24 小时未完成的会话视为废弃。 */
     static final Duration MULTIPART_SESSION_TTL = Duration.ofHours(24);
 
-    private final JdbcTemplate jdbcTemplate;
+    private final PartitionMaintenanceMapper partitionMaintenanceMapper;
     private final ObjectStorage objectStorage;
     private final int auditRetentionDays;
     private final int errorRetentionDays;
 
     /**
-     * 注入数据源、对象存储与保留期配置。
+     * 注入分区维护 Mapper、对象存储与保留期配置。
      *
-     * @param jdbcTemplate Spring JDBC 模板
+     * @param partitionMaintenanceMapper MyBatis 分区维护 Mapper
      * @param objectStorage 对象存储（分片会话清理委托给实现，云实现默认无操作）
      * @param auditRetentionDays 操作日志保留天数，默认 365
      * @param errorRetentionDays 异常日志保留天数，默认 30
      */
     public PartitionMaintenanceJob(
-            JdbcTemplate jdbcTemplate,
+            PartitionMaintenanceMapper partitionMaintenanceMapper,
             ObjectStorage objectStorage,
             @Value("${yilian.log.operation-retention-days:365}") int auditRetentionDays,
             @Value("${yilian.log.error-retention-days:30}") int errorRetentionDays) {
-        this.jdbcTemplate = jdbcTemplate;
+        this.partitionMaintenanceMapper = partitionMaintenanceMapper;
         this.objectStorage = objectStorage;
         this.auditRetentionDays = auditRetentionDays;
         this.errorRetentionDays = errorRetentionDays;
@@ -122,8 +115,8 @@ public class PartitionMaintenanceJob {
             long total = 0;
             for (int batch = 0; batch < IDEMPOTENCY_PURGE_MAX_BATCHES; batch++) {
                 int removed =
-                        jdbcTemplate.update(
-                                PURGE_EXPIRED_IDEMPOTENCY_SQL, Timestamp.from(Instant.now()));
+                        partitionMaintenanceMapper.deleteExpiredIdempotencyRecords(
+                                Instant.now(), IDEMPOTENCY_PURGE_BATCH_SIZE);
                 total += removed;
                 if (removed < IDEMPOTENCY_PURGE_BATCH_SIZE) {
                     break;
@@ -165,7 +158,7 @@ public class PartitionMaintenanceJob {
     @Scheduled(fixedDelay = 60 * 60 * 1000L, initialDelay = 25 * 60 * 1000L)
     public void purgeOrphanSessionAttributes() {
         try {
-            int removed = jdbcTemplate.update(PURGE_ORPHAN_SESSION_ATTRIBUTES_SQL);
+            int removed = partitionMaintenanceMapper.deleteOrphanSessionAttributes();
             if (removed > 0) {
                 log.info("purged {} orphan spring_session_ATTRIBUTES rows", removed);
             }
@@ -181,7 +174,8 @@ public class PartitionMaintenanceJob {
      * @param retentionDays 保留天数
      */
     private void maintainTable(String table, int retentionDays) {
-        Map<YearMonth, String> partitions = loadPartitions(table);
+        String validatedTable = requirePartitionedTable(table);
+        Map<YearMonth, String> partitions = loadPartitions(validatedTable);
         YearMonth current = YearMonth.now(ZoneOffset.UTC);
         List<YearMonth> missing = new ArrayList<>();
         for (int offset = 1; offset <= FUTURE_MONTHS; offset++) {
@@ -191,36 +185,27 @@ public class PartitionMaintenanceJob {
             }
         }
         if (!missing.isEmpty()) {
-            createFuturePartitions(table, partitions, missing);
+            createFuturePartitions(validatedTable, missing);
         }
-        dropExpiredPartitions(table, partitions, retentionDays);
+        dropExpiredPartitions(validatedTable, partitions, retentionDays);
     }
 
     /**
-     * 读取月分区名称与上界天数；p_future 的 description 为 MAXVALUE，无法解析，忽略。
+     * 读取月分区名称并按 yyyyMM 解析为月份；p_future 与非本任务命名的分区忽略。
      *
-     * @param table 表名
+     * @param table 已校验的表名
      * @return 月份到分区名的映射
      */
     private Map<YearMonth, String> loadPartitions(String table) {
-        List<Map<String, Object>> rows =
-                jdbcTemplate.queryForList(
-                        "SELECT PARTITION_NAME, PARTITION_DESCRIPTION FROM information_schema.PARTITIONS"
-                                + " WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = ?"
-                                + " AND PARTITION_NAME IS NOT NULL",
-                        table);
+        List<String> names = partitionMaintenanceMapper.listPartitionNames(table);
         Map<YearMonth, String> partitions = new LinkedHashMap<>();
-        for (Map<String, Object> row : rows) {
-            String name = String.valueOf(row.get("PARTITION_NAME"));
-            if (!name.startsWith("p") || "p_future".equals(name)) {
+        for (String name : names) {
+            if (name == null || !name.startsWith("p") || "p_future".equals(name)) {
                 continue;
             }
             try {
-                YearMonth month =
-                        YearMonth.parse(
-                                name.substring(1),
-                                java.time.format.DateTimeFormatter.ofPattern("yyyyMM"));
-                partitions.put(month, name);
+                YearMonth month = YearMonth.parse(name.substring(1), PARTITION_MONTH_FORMAT);
+                partitions.put(month, requirePartitionName(name));
             } catch (RuntimeException ignored) {
                 // 非本任务命名的分区不参与计算。
             }
@@ -231,53 +216,31 @@ public class PartitionMaintenanceJob {
     /**
      * 把 p_future 重组为“缺失月份 + p_future”，避免插入落到 MAXVALUE 后无法再 ADD PARTITION。
      *
-     * @param table 表名
-     * @param partitions 已有分区
+     * @param table 已校验的表名
      * @param missing 待补月份，按升序
      */
-    private void createFuturePartitions(
-            String table, Map<YearMonth, String> partitions, List<YearMonth> missing) {
-        if (!hasFuturePartition(table)) {
+    private void createFuturePartitions(String table, List<YearMonth> missing) {
+        if (partitionMaintenanceMapper.countFuturePartition(table) == 0) {
             // 没有 p_future 时不冒险重建，留给人工处理。
             log.warn("skip partition creation for {}: p_future missing", table);
             return;
         }
-        StringBuilder sql =
-                new StringBuilder("ALTER TABLE ")
-                        .append(table)
-                        .append(" REORGANIZE PARTITION p_future INTO (");
-        List<String> definitions = new ArrayList<>();
+        List<PartitionDefinition> definitions = new ArrayList<>(missing.size());
         for (YearMonth month : missing) {
-            String name =
-                    "p" + month.format(java.time.format.DateTimeFormatter.ofPattern("yyyyMM"));
+            String name = "p" + month.format(PARTITION_MONTH_FORMAT);
+            String upperBoundDate = month.plusMonths(1).atDay(1).toString();
             definitions.add(
-                    "PARTITION "
-                            + name
-                            + " VALUES LESS THAN (TO_DAYS('"
-                            + month.plusMonths(1).atDay(1)
-                            + "'))");
+                    new PartitionDefinition(
+                            requirePartitionName(name), requireUpperBoundDate(upperBoundDate)));
         }
-        definitions.add("PARTITION p_future VALUES LESS THAN MAXVALUE");
-        sql.append(String.join(", ", definitions)).append(")");
-        jdbcTemplate.execute(sql.toString());
+        partitionMaintenanceMapper.reorganizeFuturePartition(table, definitions);
         log.info("created {} partitions for {}", missing.size(), table);
-    }
-
-    private boolean hasFuturePartition(String table) {
-        Integer count =
-                jdbcTemplate.queryForObject(
-                        "SELECT COUNT(*) FROM information_schema.PARTITIONS"
-                                + " WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = ?"
-                                + " AND PARTITION_NAME = 'p_future'",
-                        Integer.class,
-                        table);
-        return count != null && count > 0;
     }
 
     /**
      * 删除上界不晚于保留截止日的整月分区；不做行级 DELETE。
      *
-     * @param table 表名
+     * @param table 已校验的表名
      * @param partitions 已有分区
      * @param retentionDays 保留天数
      */
@@ -287,18 +250,58 @@ public class PartitionMaintenanceJob {
         for (Map.Entry<YearMonth, String> entry : partitions.entrySet()) {
             LocalDate upperBound = entry.getKey().plusMonths(1).atDay(1);
             if (!upperBound.isAfter(cutoff)) {
+                String partitionName = entry.getValue();
                 try {
-                    jdbcTemplate.execute(
-                            "ALTER TABLE " + table + " DROP PARTITION " + entry.getValue());
-                    log.info("dropped expired partition {} from {}", entry.getValue(), table);
+                    partitionMaintenanceMapper.dropPartition(
+                            table, requirePartitionName(partitionName));
+                    log.info("dropped expired partition {} from {}", partitionName, table);
                 } catch (RuntimeException exception) {
                     log.error(
-                            "failed to drop partition {} from {}",
-                            entry.getValue(),
-                            table,
-                            exception);
+                            "failed to drop partition {} from {}", partitionName, table, exception);
                 }
             }
         }
+    }
+
+    /**
+     * 校验分区表名命中内部白名单。
+     *
+     * @param table 表名
+     * @return 原表名
+     * @throws IllegalArgumentException 表名不在白名单内
+     */
+    private static String requirePartitionedTable(String table) {
+        if (!PARTITIONED_TABLES.contains(table)) {
+            throw new IllegalArgumentException("不允许维护的分区表: " + table);
+        }
+        return table;
+    }
+
+    /**
+     * 校验分区名为 pYYYYMM 形态，防止异常元数据进入 DDL 标识符片段。
+     *
+     * @param partitionName 分区名
+     * @return 原分区名
+     * @throws IllegalArgumentException 分区名格式不合法
+     */
+    private static String requirePartitionName(String partitionName) {
+        if (partitionName == null || !PARTITION_NAME_PATTERN.matcher(partitionName).matches()) {
+            throw new IllegalArgumentException("非法分区名: " + partitionName);
+        }
+        return partitionName;
+    }
+
+    /**
+     * 校验分区上界日期为 YYYY-MM-DD 形态。
+     *
+     * @param upperBoundDate 上界日期
+     * @return 原日期串
+     * @throws IllegalArgumentException 日期格式不合法
+     */
+    private static String requireUpperBoundDate(String upperBoundDate) {
+        if (upperBoundDate == null || !UPPER_BOUND_DATE_PATTERN.matcher(upperBoundDate).matches()) {
+            throw new IllegalArgumentException("非法分区上界日期: " + upperBoundDate);
+        }
+        return upperBoundDate;
     }
 }

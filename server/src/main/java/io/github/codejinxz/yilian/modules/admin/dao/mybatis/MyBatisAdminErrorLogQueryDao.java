@@ -63,11 +63,16 @@ public class MyBatisAdminErrorLogQueryDao implements AdminErrorLogQueryDao {
      * 按 id 取异常详情（含堆栈）。
      *
      * @param id 异常行 id
+     * @param from 分区键窗口下界（含），非空
      * @return 详情行；不存在返回 null（服务层转 40400）
+     * @throws IllegalArgumentException from 为空时抛出（分区键范围条件不允许缺失）
      */
     @Override
-    public AdminErrorLogDetailView findById(long id) {
-        return mapper.findById(id);
+    public AdminErrorLogDetailView findById(long id, Instant from) {
+        if (from == null) {
+            throw new IllegalArgumentException("from 不能为空");
+        }
+        return mapper.findById(id, from);
     }
 
     /**

@@ -13,11 +13,15 @@ import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.context.ActiveProfiles;
 
+import java.sql.Timestamp;
+import java.time.Instant;
+
 /**
- * spring_session_ATTRIBUTES 孤儿清理集成测试 [AC-V11-1]（真实 MySQL，V11 后无物理外键）。
+ * 分区维护任务的真实库集成测试：spring_session_ATTRIBUTES 孤儿清理（V11 后无物理外键）与过期幂等占位清理。
  *
- * <p>反连接 DELETE 是 MySQL 多表语法，Mock 单测锁不住执行面——本测试播种「有归属的属性行 + 孤儿属性行」后真跑 {@link
- * PartitionMaintenanceJob#purgeOrphanSessionAttributes()}， 验证：孤儿 行被删、有归属行保留、重复执行幂等（可重入语义的数据库级实证）。
+ * <p>反连接 DELETE 与带 LIMIT 的批量 DELETE 是 MySQL 语法，Mock 单测锁不住执行面——本测试播种后真跑 {@link
+ * PartitionMaintenanceJob#purgeOrphanSessionAttributes()} 与 {@link
+ * PartitionMaintenanceJob#purgeExpiredIdempotencyRecords()}， 验证删除边界、保留行与可重入语义。
  */
 @SpringBootTest(
         properties = {
@@ -30,6 +34,9 @@ class PartitionMaintenanceJobIntegrationTest {
 
     private static final String LIVE_SESSION = "it-live-session-primary";
     private static final String GONE_SESSION = "it-orphan-session-primary";
+
+    private static final String PURGE_OWNER = "it-purge-owner";
+    private static final String PURGE_SCOPE = "it-purge-scope";
 
     @Autowired private PartitionMaintenanceJob job;
 
@@ -58,6 +65,7 @@ class PartitionMaintenanceJobIntegrationTest {
                 "DELETE FROM spring_session WHERE PRIMARY_ID IN (?, ?)",
                 LIVE_SESSION,
                 GONE_SESSION);
+        jdbcTemplate.update("DELETE FROM idempotency_record WHERE owner_id = ?", PURGE_OWNER);
     }
 
     /**
@@ -126,5 +134,49 @@ class PartitionMaintenanceJobIntegrationTest {
                                 Integer.class,
                                 LIVE_SESSION))
                 .isEqualTo(1);
+    }
+
+    /** [AC-1] 过期幂等占位按 expires_at <= 截止时刻清理（含边界），未过期行保留。 */
+    @Test
+    @DisplayName("[AC-1] 过期幂等占位清理：过期删、未过期留")
+    void expiredIdempotencyRecordsPurgedAndUnexpiredKept() {
+        Instant now = Instant.now();
+        insertIdempotency("expired-past", Timestamp.from(now.minusSeconds(120)));
+        insertIdempotency("expired-boundary", Timestamp.from(now.minusSeconds(1)));
+        insertIdempotency("unexpired", Timestamp.from(now.plusSeconds(3600)));
+
+        job.purgeExpiredIdempotencyRecords();
+
+        Integer expiredLeft =
+                jdbcTemplate.queryForObject(
+                        "SELECT COUNT(*) FROM idempotency_record WHERE owner_id = ?"
+                                + " AND idempotency_key IN ('expired-past', 'expired-boundary')",
+                        Integer.class,
+                        PURGE_OWNER);
+        Integer unexpiredLeft =
+                jdbcTemplate.queryForObject(
+                        "SELECT COUNT(*) FROM idempotency_record WHERE owner_id = ?"
+                                + " AND idempotency_key = 'unexpired'",
+                        Integer.class,
+                        PURGE_OWNER);
+        assertThat(expiredLeft).as("已过期占位必须被清理").isZero();
+        assertThat(unexpiredLeft).as("未过期占位必须保留").isEqualTo(1);
+    }
+
+    /**
+     * 插入一条幂等占位记录。
+     *
+     * @param key 幂等键
+     * @param expiresAt 过期时间
+     */
+    private void insertIdempotency(String key, Timestamp expiresAt) {
+        jdbcTemplate.update(
+                "INSERT INTO idempotency_record (owner_id, scope, idempotency_key, request_hash,"
+                        + " created_at, expires_at) VALUES (?, ?, ?, ?, UTC_TIMESTAMP(6), ?)",
+                PURGE_OWNER,
+                PURGE_SCOPE,
+                key,
+                "hash-" + key,
+                expiresAt);
     }
 }

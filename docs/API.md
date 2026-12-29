@@ -957,7 +957,7 @@ targetType=user)`，reason 固定文案「用户自助删号」。
 
 用途：批次详情 + 行级错误分页。
 
-请求：`page`、`size`、`status`（`VALID`/`INVALID`/`IMPORTED`/`SKIPPED`，可选）。
+请求：`page`、`size`、`status`（`VALID`/`INVALID`/`IMPORTED`/`SKIPPED`，可选；非法值 `40000`，空白/null 不过滤）。
 
 响应：
 
@@ -1000,7 +1000,7 @@ targetType=user)`，reason 固定文案「用户自助删号」。
 }
 ```
 
-错误：`40405`、`40300`、`50000`。
+错误：`40000`（status 枚举非法）、`40004`（分页越界）、`40300`、`40405`、`50000`。
 
 字段回溯：`import_batches.*`、`import_batch_rows.*`；`rows` 分页派生。
 
@@ -1008,9 +1008,9 @@ targetType=user)`，reason 固定文案「用户自助删号」。
 
 用途：批次列表；按题库/状态/时间筛选。
 
-请求：`page`、`size`、`bankId`、`status`、`from`、`to`。
+请求：`page`、`size`、`bankId`、`status`、`from`、`to`（`from`/`to` 为 `YYYY-MM-DD`，非法格式 `40000`）。
 
-响应 `PageResponse<ImportBatchView>`；错误 `40004`、`40300`、`50000`。
+响应 `PageResponse<ImportBatchView>`；错误 `40000`（status 枚举或日期格式非法）、`40004`、`40300`、`50000`。
 
 字段回溯：`import_batches.*`。
 
@@ -1801,7 +1801,7 @@ targetType=user)`，reason 固定文案「用户自助删号」。
 
 用途：异常详情；返回堆栈与 traceId，供管理员定位。
 
-请求：`id` 路径参数；错误 `40100`、`40300`、`40400`（缺失）、`50000`。
+请求：`id` 路径参数；仅查询异常日志保留窗口内记录（窗口按 `yilian.log.error-retention-days` 回推并按整月对齐，分区键范围条件触发分区裁剪）；错误 `40100`、`40300`、`40400`（缺失或超出保留窗口）、`50000`。
 
 响应 `data`：
 
@@ -1885,16 +1885,16 @@ targetType=user)`，reason 固定文案「用户自助删号」。
 
 ```json
 {
-  "metrics": { "totalUsers": 12, "activeToday": 3, "totalAttempts": 456, "estimatedCost": 0 },
+  "metrics": { "totalUsers": 12, "activeToday": 3, "totalAttempts": 456, "estimatedCost": 28.46 },
   "active7d": [{ "date": "2026-10-31", "count": 2 }],
-  "todos": [{ "id": "import", "title": "导入题库", "meta": "uploads 页签", "href": "/admin\u003ftab=banks" }],
+  "todos": [{ "id": "import", "title": "导入题库", "meta": "uploads 页签", "href": "/admin?tab=banks" }],
   "activity": [{ "id": "9", "who": "admin", "what": "USER_STATUS_CHANGE · user 7", "at": "2026-10-31T02:00:00Z" }]
 }
 ```
 
-口径：`totalUsers`=注册用户总数（含软删）；`activeToday`/`active7d`=当日（UTC 日界）`attempts` 有提交记录的独立用户数；`totalAttempts`=`attempts` 总数；`estimatedCost` 恒 0（当前概览未聚合模型成本，模型用量见 §8.17）。`todos` 为静态引导项；`todos[].href` 保留旧管理端页签兼容值（`/admin` 路径配 `?tab=` 查询参数），独立管理端按 `todos[].id` 映射路由（`import`→`/banks`、`generation`→`/generation`、`logs`→`/audit-logs`），不消费该 href。`activity` 取 `admin_audit_log` 倒序 5 条，`at` 为 ISO UTC。
+口径：`totalUsers`=注册用户总数（含软删）；`activeToday`/`active7d`=当日（UTC 日界）`attempts` 有提交记录的独立用户数；`totalAttempts`=`attempts` 总数；`estimatedCost`=当月 UTC 自然月 LLM 估算成本（CNY，两位小数，HALF_UP：按 `llm_usage.estimated_cost_micro_cny` 聚合后由微元换算，无记录或全部无定价为 `0.00`；模型用量明细见 §8.17）。`todos` 为静态引导项；`todos[].href` 保留旧管理端页签兼容值（`/admin` 路径配 `?tab=` 查询参数），独立管理端按 `todos[].id` 映射路由（`import`→`/banks`、`generation`→`/generation`、`logs`→`/audit-logs`），不消费该 href。`activity` 在操作日志保留窗口内取 `admin_audit_log` 倒序 5 条（按保留期回推并按整月对齐，带分区键范围条件），`at` 为 ISO UTC。
 
-字段回溯：`users`/`attempts` 聚合；`admin_audit_log.*`（分区表，MyBatis 只读）。
+字段回溯：`users`/`attempts` 聚合；`llm_usage.estimated_cost_micro_cny`（当月 UTC 自然月）；`admin_audit_log.*`（分区表，MyBatis 读写）。
 
 错误：`40100`、`40300`、`50000`。
 
@@ -2086,7 +2086,7 @@ FSRS 参数版本管理：SGD 优化产出候选、版本与训练摘要、启�
 - `apiKey` 写-only：非空白（trim 后 ≤2048 字符）=AES-256-GCM 加密 upsert 到 `llm_provider_keys` 预留 id=`tutor`（明文只在加密前内存短暂存在，不入库明文列、不入日志/审计/响应）；空/缺省=不变更；清除密钥用 `clearKey=true`（删该行，无行幂等）。
 - `monthlyBudgetCny`/`pricing` 同为**状态型字段**（预算护栏）：`monthlyBudgetCny` 非 null 必须 >0（0/负 `40000`）、`pricing` 非 null 按整体替换（模型名 trim 后非空白且 ≤128 字符——与 `llm_usage.model` 同宽，单价非 null 且 >0，任一违规 `40000`），落 `app_settings` 键 `llm.budget`（`{"schemaVersion":1,"monthlyBudgetCny":数字或null,"pricing":对象或null}`，保存即时生效）；**null/缺省=清除对应项**（未设预算=护栏不生效、未设定价=成本不计入预算）。与 `baseUrl`/`model` 同口径：只传 `enabled` 的调用会同时清除预算与定价——客户端应总是携带表单当前值。
 - 校验失败（形状/长度）先于任何写路径 `40000`；覆盖写（`app_settings`）与密钥写（`llm_provider_keys`）同事务，任何失败一并回滚。
-- 审计：`@OperationLog(module="llm", action="LLM_CONFIG_UPDATE")`；GET 不标（§3.6）。
+- 审计：`@OperationLog(module="ai", action="LLM_CONFIG_UPDATE")`；GET 不标（§3.6）。
 - 错误：`40100`、`40300`、`40000`、`40001`。
 
 字段回溯：`app_settings.value`（JSON，键 `llm.tutor`，形状 `{"schemaVersion":1,"enabled":bool,"baseUrl":"…或null","model":"…或null"}`）+ `app_settings.value`（JSON，键 `llm.budget`，形状 `{"schemaVersion":1,"monthlyBudgetCny":数字或null,"pricing":{模型名:{inputPerMillionCny,outputPerMillionCny}}或null}`）+ provider 目录（键 `llm.providers`/`llm.active`）+ `llm_provider_keys`（条目密钥 + 预留 id=`tutor` 行，密文列，DATA-MODEL §5.20）+ 环境变量；`credentialsComplete`/`hasKey` 按解析链实时口径（入库密钥解密失败按「密钥不存在」回退 env，不阻塞装配）。
@@ -2256,7 +2256,7 @@ Prompt 版本治理（DATA-MODEL §5.19 写半边）：prompt_versions 注册表
 
 用途：运维页会话列表——refresh 会话（Spring Session JDBC）分页只读视图；配合 §8.22 手动吊销。
 
-请求：`page`、`size`（默认 1/20；越界 `40004` 同 §1.5）。
+请求：`page`、`size`（默认 1/20；`page` 1–10000、`size` 1–100，越界 `40004`）。
 
 响应 `PageResponse<AdminOpsSessionView>`：
 
@@ -2288,7 +2288,7 @@ Prompt 版本治理（DATA-MODEL §5.19 写半边）：prompt_versions 注册表
 
 ### 8.22 `DELETE /api/admin/ops/sessions/{sessionId}`（implemented）
 
-用途：手动吊销单个 refresh 会话（设备丢失/异常登录处置）；删除会话行是 Spring Session 的原生吊销语义，答题记录与审计只增不改的约定不受影响。
+用途：手动吊销单个 refresh 会话（设备丢失/异常登录处置）；同一事务内先删除该会话的属性行再删除会话行（V10 起无物理外键，不能依赖级联），答题记录与审计只增不改的约定不受影响。
 
 请求：路径 `sessionId`（§8.21 的 PRIMARY_ID）；CSRF 同 §1.4；body 可选：
 ```json
@@ -2297,13 +2297,13 @@ Prompt 版本治理（DATA-MODEL §5.19 写半边）：prompt_versions 注册表
 
 `reason` 可空（前端原因弹窗收集，随审计落库）。
 
-行为：`DELETE FROM spring_session WHERE PRIMARY_ID = ?`（`spring_session_attributes` 外键级联删除）；该会话的 refresh Cookie 立即失效——下一次 `POST /api/auth/refresh` 回 401；access token 不做黑名单，最多存活到自然过期（§1.4）。会话不存在回 `40400`。
+行为：同一事务内先 `DELETE FROM spring_session_ATTRIBUTES WHERE SESSION_PRIMARY_ID = ?`，再 `DELETE FROM spring_session WHERE PRIMARY_ID = ?`（表名大小写按 Spring Session JDBC 运行时精确拼写）；该会话的 refresh Cookie 立即失效——下一次 `POST /api/auth/refresh` 回 401；access token 不做黑名单，最多存活到自然过期（§1.4）。会话不存在回 `40400`。
 
 审计：**审计先行**（§8.7/§8.20 同口径，不标 `@OperationLog`）——服务事务内先落 `admin_audit_log`（action=`OPS_REVOKE_SESSION`、targetType=`SESSION`、targetId=sessionId），吊销失败随事务回滚，不留「已吊销却无痕」的反向痕迹；`/api/admin/audit-events` 白名单不含 `SESSION_REVOKE`（§8.12，避免双入口）。
 
 响应 `data`：`{ "revoked": true }`；错误：`40100`、`40300`、`40301`、`40400`、`50000`。
 
-字段回溯：`spring_session.*`（行删除）、`admin_audit_log.*`。
+字段回溯：`spring_session.*` 与 `spring_session_ATTRIBUTES.*`（同事务行删除）、`admin_audit_log.*`。
 
 前端消费：OpsPage 会话列表逐行「吊销」——原因弹窗（设备丢失/异常登录/其他）+确认。
 
@@ -2484,15 +2484,15 @@ Prompt 版本治理（DATA-MODEL §5.19 写半边）：prompt_versions 注册表
 | Admin/Practice | `GET /api/admin/prompts`、`POST /api/admin/prompts`、`POST /api/admin/prompts/{id}/activate` | Prompt 版本治理（DATA-MODEL §5.19）：GET 分页检索（name/label 精确过滤、非法值 40000、size 上限 100、name 升序+version 倒序、content 全文回读）；POST 登记（name 白名单 ask/review/appeal、content 非空 ≤20000 码点、版本号服务端分配、label=CANDIDATE、append-only、并发撞唯一键 40900）；POST activate（仅 CANDIDATE 可激活、已 ACTIVE 幂等返回、同事务「旧 ACTIVE 降 CANDIDATE→新行 ACTIVE→PromptRegistry.evictAll 即时换轨」、不存在 40400、无 DELETE）；审计 PROMPT_REGISTER/PROMPT_ACTIVATE | `AdminPromptControllerTest`（WebMvcTest：401/403、GET 筛选透传与形状、非法筛选 40000、登记/激活校验与映射、审计注解口径与 GET 不标）；`PromptRegistryWritePathIntegrationTest`（真实 MySQL+真实 Caffeine 注册表：登记递增/校验拒绝零落库/激活即时换轨/旧 ACTIVE 降级/再激活旧版本/幂等激活/40400/列表过滤与分页） |
 | Admin | `GET/PUT /api/admin/llm/config`、`GET /api/admin/llm/usage`、`GET/POST /api/admin/llm/providers`、`PUT/DELETE /api/admin/llm/providers/{id}`、`PUT /api/admin/llm/providers/{id}/activate` | 答疑 LLM 配置（§8.14）、本月用量视图（§8.17）与 provider 目录（§8.15）：enabled 与 tutor 覆盖存 `app_settings` 键 `llm.tutor`（fail-closed 解析；baseUrl/model 覆盖）；预算护栏字段 `monthlyBudgetCny`/`pricing` 存键 `llm.budget`（状态型字段：非空=落值、空/缺省=清除，预算>0、模型名 ≤128、单价>0 违规 40000）；目录存键 `llm.providers`/`llm.active`（激活唯一、激活中不可删、id `[a-z0-9-]+` 唯一、协议白名单 fail-closed）；目录 POST/PUT 收写-only 可选 apiKey（非空白=加密 upsert、空/缺省=不变更），GET 回 hasKey/keyLast4/active 不回读明文，DELETE 同事务删密钥行；PUT config 收 baseUrl/model 覆盖、写-only apiKey 与 clearKey；enabled=true 无可用客户端 40000 且同事务回滚；usage 按 UTC 自然月聚合 `llm_usage`（金额只聚合估算成本非空行，status 三态 UNSET/OK/WARN/EXCEEDED 与强制门同内核，读接口不标审计）；审计 LLM_CONFIG_UPDATE | `AdminLlmConfigControllerTest`（WebMvcTest：401/403、GET 投影形状与无 apiKey 回显、PUT 全字段透传/clearKey/预算与定价透传、校验拒绝信封、审计注解口径、usage 投影形状）；`AdminLlmProviderControllerTest`（WebMvcTest：401/403、GET 形状含 keyLast4、POST/PUT/DELETE/activate 透传与 id 校验 40000、40400 信封、审计注解口径、apiKey 透传与响应无明文）；`TutorServiceImplTest`（覆盖落库/清除、tutor 密钥 upsert/clearKey、校验零写入、40306 预算门、成本落列、用量视图）；`BudgetGuardServiceTest`（80/100 边界三态/跨月重置/未设预算直通）；`LlmCostCalculatorTest`（输入输出分开计价/ROUND_HALF_UP/无定价 null）；`LlmBudgetSettingsTest`（fail-closed 解析/条目校验）；`LlmProviderAdminServiceImplTest`（CRUD 规则/激活幂等/写-only apiKey/删除联动密钥行）；`LlmClientRegistryTest`（覆盖轨>env 轨/即时换轨/三态门）；`TutorConfigRailIntegrationTest`、`LlmProviderKeyResolutionIntegrationTest`（真实 MySQL：三级优先序/覆盖即时换轨/tutor 密钥加密入库与 last4/开启被拒回滚/预算门 40306/用量视图聚合与跨月排除） |
 | Practice/llm | （无端点，支撑 §6.12 的三协议客户端与 provider 目录装配） | `LlmChatClient` 三协议统一接口：`OpenAiChatLlmClient`（Spring AI OpenAI 轨）、`AnthropicMessagesLlmClient`（官方 SDK 直调+按块类型提取）、`OpenAiResponsesLlmClient`（手写 java.net.http）；`LlmClientRegistry` 按激活 provider 装配+目录指纹缓存+legacy 回退；`llm_usage` 用量账本为内部表（无端点、不进矩阵行） | `AnthropicMessagesLlmClientTest`、`OpenAiResponsesLlmClientTest`、`OpenAiChatLlmClientTest`、`LlmClientRegistryTest`、`LlmProviderCatalogTest`、`LlmPropertiesTest`、`TutorServiceImplTest`、`SentenceActiveExternalKeySchemaIntegrationTest` |
-| Upload | `POST /api/admin/uploads/preview`、`POST /api/admin/uploads/{batchId}/commit`、`GET /api/admin/uploads/{batchId}`、`GET /api/admin/uploads`、`POST /api/admin/uploads/{batchId}/rollback` | 导入 preview→commit→rollback（§5.4–§5.8） | `ImportBatchControllerTest`（WebMvcTest：匿名 401/非管理员 403、multipart 绑定与缺参 40000、缺请求体 40001、40405/40904、PageResponse 信封）；`ImportBatchServiceIntegrationTest`（真实 MySQL：五端点语义、commit 原子性、COMMITTING 残留对账收敛、重复 commit 幂等、回滚 tombstone） |
-| Admin | `GET /api/admin/overview`、`GET /api/admin/users`、`PATCH /api/admin/users/{id}/status`、`PATCH /api/admin/users/{id}/role`、`POST /api/admin/invites`、`GET /api/admin/invites`、`POST /api/admin/users/{id}/reset-password`、`DELETE /api/admin/users/{id}`、`POST /api/admin/users/{id}/reset-2fa` | 概览聚合（活跃=attempts 当日去重用户，UTC 日界）、用户检索分页、启停/改角色（审计经 OperationLogContext）、邀请码生成（明文一次性）/前缀列表、重置密码（一次性临时口令+40303 强制改密+吊销全部会话，§8.2b）、删除账号（软删+吊销会话+40400 幂等口径，§8.2c）、重置两步验证（清 TOTP 注册+恢复码+吊销全部会话，原因必填审计 RESET_2FA，允许自愈式自重置，未注册幂等 200、已删 40400，§8.2d；users 列表行含 totpEnabled 只读投影） | `AdminOverviewControllerTest`、`AdminUserControllerTest`、`AdminInviteControllerTest`（WebMvcTest：匿名 401/非管理员 403、信封与 PageResponse 形状、reason 越界 40000、40001、审计上下文断言、reset-password/delete 绑定校验与 403/401 矩阵、reset-2fa 原因透传与缺原因 40000/40400 与 totpEnabled 投影）；`UserAccountServiceImplTest`（自己停自己/自己降自己/邀请码哈希落库、重置成功与自重置/已删/原因必填、删除成功与自删/已删/最后管理员、reset-2fa 清列+删恢复码+吊销会话/未注册幂等/缺失与已删与空白原因）；`AdminOverviewServiceImplTest`（0 与活动组装） |
+| Upload | `POST /api/admin/uploads/preview`、`POST /api/admin/uploads/{batchId}/commit`、`GET /api/admin/uploads/{batchId}`、`GET /api/admin/uploads`、`POST /api/admin/uploads/{batchId}/rollback` | 导入 preview→commit→rollback（§5.4–§5.8） | `ImportBatchControllerTest`（WebMvcTest：匿名 401/非管理员 403、multipart 绑定与缺参 40000、文件超限 41300、缺请求体 40001、40405/40904、PageResponse 信封）；`ImportExceptionHandlerTest`（41300 映射与上限文案）；`ImportBatchServiceIntegrationTest`（真实 MySQL：五端点语义、日期边界与非法日期/rowStatus 40000、commit 原子性、COMMITTING 残留对账收敛、重复 commit 幂等、回滚 tombstone） |
+| Admin | `GET /api/admin/overview`、`GET /api/admin/users`、`PATCH /api/admin/users/{id}/status`、`PATCH /api/admin/users/{id}/role`、`POST /api/admin/invites`、`GET /api/admin/invites`、`POST /api/admin/users/{id}/reset-password`、`DELETE /api/admin/users/{id}`、`POST /api/admin/users/{id}/reset-2fa` | 概览聚合（活跃=attempts 当日去重用户，UTC 日界）、用户检索分页、启停/改角色（审计经 OperationLogContext）、邀请码生成（明文一次性）/前缀列表、重置密码（一次性临时口令+40303 强制改密+吊销全部会话，§8.2b）、删除账号（软删+吊销会话+40400 幂等口径，§8.2c）、重置两步验证（清 TOTP 注册+恢复码+吊销全部会话，原因必填审计 RESET_2FA，允许自愈式自重置，未注册幂等 200、已删 40400，§8.2d；users 列表行含 totpEnabled 只读投影） | `AdminOverviewControllerTest`、`AdminUserControllerTest`、`AdminInviteControllerTest`（WebMvcTest：匿名 401/非管理员 403、信封与 PageResponse 形状、reason 越界 40000、40001、审计上下文断言、reset-password/delete 绑定校验与 403/401 矩阵、reset-2fa 原因透传与缺原因 40000/40400 与 totpEnabled 投影）；`UserAccountServiceImplTest`（自己停自己/自己降自己/邀请码哈希落库、重置成功与自重置/已删/原因必填、删除成功与自删/已删/最后管理员、reset-2fa 清列+删恢复码+吊销会话/未注册幂等/缺失与已删与空白原因）；`AdminOverviewServiceImplTest`（当月 UTC 成本聚合/两位小数 HALF_UP、7 天补 0 与活动组装） |
 | Admin | `GET/POST /api/admin/banks`、`GET/PATCH/DELETE /api/admin/banks/{bankId}`、`GET /api/admin/banks/{bankId}/sentences`、`GET /api/admin/sentences`、`POST /api/admin/sentences/bulk-status`、`POST /api/admin/sentences/bulk-move`、`PATCH /api/admin/sentences/{sentenceId}/status`、`PATCH /api/admin/sentences/{sentenceId}` | 题库检索/新建/详情/部分更新/软删（状态流转 RECYCLED，恢复清 `deleted_at`）、题库内与跨题库题目检索（跨题库缺省隐藏回收站）、批量状态/移动（单事务；不存在的 id 与无变化 id 跳过、计数如实返回；每题递增银行修订号；移动预检指纹冲突 40000）、单题状态流转（幂等不推进）、行内编辑（zh/level/tags/note 走新版本行并回填指纹/content_hash，bankId/status 走元字段；编辑先于移动，预检用新指纹） | `AdminBankControllerTest`、`AdminSentenceControllerTest`（WebMvcTest：匿名 401/非管理员 403、信封与 PageResponse/SentenceView 形状、reason/ids/zh 校验 40000、缺体 40001、40401/40402、审计上下文断言）；`ContentAdminServiceImplTest`（每题递增版本、悲观锁按题库 id 升序、跳过语义、恢复清软删、版本字段新版本行、非法枚举 40000/分页 40004） |
 | Admin | `GET /api/admin/audit-logs`、`GET /api/admin/error-logs`、`GET /api/admin/error-logs/{id}`、`POST /api/admin/generation/import`、`POST /api/admin/audit-events` | 操作日志/异常日志检索（分区表强制时间兜底：from/to 缺省近 30 天；size 上限 100 越界归 100；keyword LIKE 转义纯 contains；异常列表剥离 stackTrace、详情含堆栈缺失 40400）、出题导入（复用 content 导入接缝，指纹去重 40904 整批回滚，行校验与文件导入同口径、拼接比对按前端 normLoose 宽松归一，不建 upload 批次）、审计事件（动作白名单防污染，返回字符串 id） | `AdminAuditLogControllerTest`、`AdminErrorLogControllerTest`、`AdminGenerationControllerTest`、`AdminAuditEventControllerTest`（WebMvcTest：匿名 401/非管理员 403、信封与 PageResponse/批次视图形状、stackTrace 剥离与详情、审计上下文/字符串 id 断言）；`AdminLogServiceImplTest`（时间兜底/转义/size 归一/40000/40400）、`AdminGenerationServiceImplTest`（行校验 fail-fast/接缝透传/40904 上抛）、`AdminAuditEventServiceImplTest`（白名单/行形状）、`ContentAdminServiceImplTest`（题库空串清空说明契约） |
 | Admin/Practice | `POST /api/admin/fsrs/optimize`、`GET /api/admin/fsrs/parameters`、`POST /api/admin/fsrs/parameters/{id}/enable` | FSRS 参数版本管理：SGD 优化读指定用户 review_logs 产 GLOBAL CANDIDATE（样本 <50 40000 拒绝、metrics 携训练摘要）、版本列表、启用状态机（仅 CANDIDATE；旧 ACTIVE bulk UPDATE 即时退役防 uk 撞键；审计 FSRS_OPTIMIZE/FSRS_ENABLE）；启用后调度消费新权重（§6.1 四分支参数换源，原型种子逐值不变） | `AdminFsrsControllerTest`（WebMvcTest：匿名 401/非管理员 403、40000/40001/41500、信封与视图形状、审计注解口径、optimize 限流注解契约 ACCOUNT 5/60s）；`FsrsAdminIntegrationTest`（真实 MySQL：真实日志训练产 CANDIDATE、样本不足不落行、启用状态机/40000/40400、启用后失败排程 stability=w[0]/difficulty=w[4] 且 weights_version_id 绑新版本）；`FsrsOptimizerTest`（FSRS-6 闭式/BCE 手算对拍、合成数据收敛） |
 | Admin/Practice | `POST /api/admin/attempts/{attemptId}/raw` | 查看答题原文：reason 必填（缺 40000）、attempt 不存在 40403、审计先行落库拿 auditId（action=VIEW_ATTEMPT_RAW、targetType=ATTEMPT、reason 落库），返回 attemptId/userId/sentenceId/answer 原文 JSON/最新 grading/auditId；不返回密码/token、不批量 | `AdminAttemptRawControllerTest`（WebMvcTest：匿名 401、非管理员 403、信封与字段形状、缺原因 40000、缺请求体 40001、40403）；`AdminAttemptRawServiceImplTest`、`AdminAuditEventServiceImplTest`（审计行形状与重复查看各落一条） |
 | Admin/Practice | `GET /api/admin/users/{userId}/attempts` | 用户抽屉练习记录汇总：metrics 四项（totalAttempts 全量计数、avgScore 最新判分行均分四舍五入、activeDays30/streakDays 按目标用户时区日界，streak 60 天窗口今天未练从昨天起算）+ heat 固定 30 桶升序 + items 倒序 8 条（zh/ref 经 attempts.sentence_version_id JOIN 作答时快照，score 取最新判分行）；用户不存在 40400；纯读不标审计 | `AdminUserAttemptControllerTest`（WebMvcTest：匿名 401/非管理员 403、信封与逐字段形状、40400、空数据形状）；`AdminUserAttemptServiceImplTest`（热区/活跃/streak 本地日界、60 天窗口边界、最近作答透传与 limit=8） |
 | Admin | `GET /api/admin/users/{userId}/export` | 管理端单用户数据整包导出：复用 §4.11 导出视图（账号块+attempts/全部判分行/appeals/reviewCards），响应体为导出 JSON 本身（信封例外的第二处，Content-Disposition 附件 `yilian-export-user-<userId>-<UTC日期>.json`）+ 凭据投影不进文件 + 单用户路径无批量形态 + 可选 reason 查询参数随审计落库（action=ADMIN_EXPORT_USER_DATA、targetType=USER，审计先行、失败回滚）；用户不存在 40400、已删不拦（§8.19 同口径） | `AdminUserExportControllerTest`（WebMvcTest：匿名 401、非管理员 403、裸 JSON 形状与附件头、四块数据完整、凭据字段不出现、40400）；`AdminUserExportServiceImplTest`（审计落行与目标存在性） |
-| Admin | `GET /api/admin/ops/sessions`、`DELETE /api/admin/ops/sessions/{sessionId}`、`GET /api/admin/ops/rate-limits` | 运维页：会话分页视图（spring_session JDBC 只读投影，sessionId=PRIMARY_ID、SESSION_ID 只出前 8 位摘要防凭据外泄、未过期行按最后访问倒序、ip 预留 null）+ 手动吊销（审计先行 OPS_REVOKE_SESSION/targetType=SESSION、失败随事务回滚、删行=Spring Session 原生吊销语义、原会话 refresh 立即 401、不存在 40400）+ Redis 限流计数投影（SCAN 遍历 ratelimit 键取 ZCARD/TTL，windowSeconds=TTL−1 近似，最多 100 条，Redis 不可用降级空列表+hint 不阻塞主链路） | `AdminOpsControllerTest`（WebMvcTest：匿名 401/非管理员 403、信封与分页形状、40400、降级形状）；`AdminOpsSessionRevokeIntegrationTest`（真实 MySQL+Spring Session JDBC：建会话→吊销→原会话 refresh 401→审计落行） |
+| Admin | `GET /api/admin/ops/sessions`、`DELETE /api/admin/ops/sessions/{sessionId}`、`GET /api/admin/ops/rate-limits` | 运维页：会话分页视图（spring_session JDBC 只读投影，sessionId=PRIMARY_ID、SESSION_ID 只出前 8 位摘要防凭据外泄、未过期行按最后访问倒序、ip 预留 null）+ 手动吊销（审计先行 OPS_REVOKE_SESSION/targetType=SESSION、失败随事务回滚、同事务显式删 `spring_session_ATTRIBUTES` 属性行与会话行、原会话 refresh 立即 401、不存在 40400）+ Redis 限流计数投影（SCAN 遍历 ratelimit 键取 ZCARD/TTL，windowSeconds=TTL−1 近似，最多 100 条，Redis 不可用降级空列表+hint 不阻塞主链路） | `AdminOpsControllerTest`（WebMvcTest：匿名 401/非管理员 403、信封与分页形状、40400、降级形状）；`AdminOpsServiceImplTest`（page 上限 10000 与 offset 越界 40004）；`AdminOpsSessionRevokeIntegrationTest`（真实 MySQL+Spring Session JDBC：建会话→吊销→原会话 refresh 401→审计落行） |
 | 运维 | `GET /actuator/health` | 非业务 | `AuthFlowIntegrationTest`（healthIsPublicAndUp） |
 
 ### 10.2 当前实现说明

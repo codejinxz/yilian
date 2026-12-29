@@ -53,7 +53,7 @@ public class TotpAccountServiceImpl implements TotpAccountService {
     }
 
     @Override
-    @Transactional
+    @Transactional(rollbackFor = Exception.class)
     public void stageTotpSecret(long userId, String secretCipher) {
         AppUser user = requireUser(userId);
         user.stageTotpSecret(secretCipher);
@@ -61,7 +61,7 @@ public class TotpAccountServiceImpl implements TotpAccountService {
     }
 
     @Override
-    @Transactional
+    @Transactional(rollbackFor = Exception.class)
     public void activateTotp(long userId, String expectedCipher, List<String> recoveryCodeHashes) {
         AppUser user = requireUser(userId);
         // 密文漂移护栏：setup 与 activate 之间若并发重跑 setup 覆盖了密文，这里拒绝——
@@ -80,7 +80,7 @@ public class TotpAccountServiceImpl implements TotpAccountService {
     }
 
     @Override
-    @Transactional
+    @Transactional(rollbackFor = Exception.class)
     public void clearTotpEnrollment(long userId) {
         AppUser user = requireUser(userId);
         user.clearTotp();
@@ -90,7 +90,7 @@ public class TotpAccountServiceImpl implements TotpAccountService {
     }
 
     @Override
-    @Transactional
+    @Transactional(rollbackFor = Exception.class)
     public void markRecoveryCodeUsed(long userId, long codeId) {
         // 条件更新原子化「查未用→标记」：used_at IS NULL 下沉到 UPDATE 的 WHERE，
         // 两笔并发消费同码时后到者影响行数 0——单次语义由数据库原子性保证，

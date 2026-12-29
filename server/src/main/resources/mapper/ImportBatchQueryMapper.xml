@@ -4,7 +4,8 @@
 
     <!--
       导入批次动态筛选列表（管理端）：全部 #{} 占位，无 ${} 拼接；
-      条件与前端契约一致（page,size,bankId,status,from,to），创建时间倒序。
+      条件与前端契约一致（page,size,bankId,status,from,to），创建时间倒序；
+      from/to 为半开区间 [from, to)，to 是次日 00:00 的排他上界，避免误收次日零点记录。
     -->
     <select id="findBatches"
             resultType="io.github.codejinxz.yilian.modules.upload.dto.ImportBatchListItem">
@@ -27,7 +28,7 @@
             <if test="bankId != null">AND bank_id = #{bankId}</if>
             <if test="status != null and status != ''">AND status = #{status}</if>
             <if test="from != null">AND created_at &gt;= #{from}</if>
-            <if test="to != null">AND created_at &lt;= #{to}</if>
+            <if test="to != null">AND created_at &lt; #{to}</if>
         </where>
         ORDER BY created_at DESC
         LIMIT #{limit} OFFSET #{offset}
@@ -39,7 +40,7 @@
             <if test="bankId != null">AND bank_id = #{bankId}</if>
             <if test="status != null and status != ''">AND status = #{status}</if>
             <if test="from != null">AND created_at &gt;= #{from}</if>
-            <if test="to != null">AND created_at &lt;= #{to}</if>
+            <if test="to != null">AND created_at &lt; #{to}</if>
         </where>
     </select>
 

@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="io.github.codejinxz.yilian.common.dao.mybatis.ErrorLogMapper">
+
+    <!--
+      未知异常落库（只写）：字段截断与脱敏由调用方完成，这里只做参数绑定；
+      可空列显式声明 jdbcType，避免 MyBatis 以 OTHER 绑定 NULL。
+    -->
+    <insert id="insert">
+        INSERT INTO error_log (trace_id, module, exception_class, message, stack_trace,
+                               request_method, request_path, user_id, operator, client_ip)
+        VALUES (#{traceId,jdbcType=VARCHAR},
+                #{module,jdbcType=VARCHAR},
+                #{exceptionClass,jdbcType=VARCHAR},
+                #{message,jdbcType=VARCHAR},
+                #{stackTrace,jdbcType=VARCHAR},
+                #{requestMethod,jdbcType=VARCHAR},
+                #{requestPath,jdbcType=VARCHAR},
+                #{userId,jdbcType=BIGINT},
+                #{operator,jdbcType=VARCHAR},
+                #{clientIp,jdbcType=VARCHAR})
+    </insert>
+</mapper>

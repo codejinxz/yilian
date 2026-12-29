@@ -298,3 +298,105 @@ describe("离线队列补交的分类（同载荷重放链路）", () => {
     expect(readQueuedAttempts()).toHaveLength(1);
   });
 });
+
+describe("离线队列写入失败与损坏条目（AC-5）", () => {
+  beforeEach(() => {
+    resetApiState();
+    setAccessToken("access-token");
+    seedCsrfCookie();
+    localStorage.removeItem(STORAGE_KEY);
+  });
+
+  it("AC-5: 正常写入返回成功结果并可读回", () => {
+    const request = attemptRequest();
+
+    const result = enqueueAttempt(request);
+
+    expect(result).toEqual({ ok: true });
+    expect(readQueuedAttempts()).toHaveLength(1);
+    expect(readQueuedAttempts()[0]?.request.attemptId).toBe(request.attemptId);
+  });
+
+  it("AC-5: localStorage 写入抛配额异常时返回明确失败原因且不落盘", () => {
+    vi.spyOn(Storage.prototype, "setItem").mockImplementation(() => {
+      throw new DOMException("quota exceeded", "QuotaExceededError");
+    });
+
+    const result = enqueueAttempt(attemptRequest());
+
+    expect(result.ok).toBe(false);
+    if (!result.ok) {
+      expect(result.reason).toBe("quota-exceeded");
+      expect(result.message).toBe("本机存储空间不足");
+    }
+    expect(localStorage.getItem(STORAGE_KEY)).toBeNull();
+    expect(readQueuedAttempts()).toHaveLength(0);
+  });
+
+  it("AC-5: localStorage 写入抛一般异常时返回写入失败结果", () => {
+    vi.spyOn(Storage.prototype, "setItem").mockImplementation(() => {
+      throw new Error("storage disabled");
+    });
+
+    const result = enqueueAttempt(attemptRequest());
+
+    expect(result.ok).toBe(false);
+    if (!result.ok) {
+      expect(result.reason).toBe("write-failed");
+      expect(result.message).toBe("本机存储写入失败");
+    }
+  });
+
+  it("AC-5: 读取队列过滤损坏与非法条目，合法答卷仍可正常补交", async () => {
+    const request = attemptRequest();
+    localStorage.setItem(
+      STORAGE_KEY,
+      JSON.stringify([
+        null,
+        "broken",
+        { request: { attemptId: "not-a-uuid" }, savedAt: "2026-11-03T00:00:00.000Z" },
+        { request, savedAt: "2026-11-03T00:00:00.000Z" },
+      ]),
+    );
+    expect(readQueuedAttempts()).toEqual([{ request, savedAt: "2026-11-03T00:00:00.000Z" }]);
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async (input: RequestInfo | URL) => {
+        if (String(input).endsWith("/api/practice/attempts")) {
+          return successEnvelope(attemptResponse(request.attemptId));
+        }
+        throw new Error(`unexpected request: ${String(input)}`);
+      }),
+    );
+
+    const result = await flushQueuedAttempts();
+
+    expect(result.synced).toBe(1);
+    expect(result.message).toBeNull();
+    expect(readQueuedAttempts()).toHaveLength(0);
+  });
+
+  it("AC-5: 提交成功但清理本地条目失败时不伪装成全成功", async () => {
+    const request = attemptRequest();
+    enqueueAttempt(request);
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async (input: RequestInfo | URL) => {
+        if (String(input).endsWith("/api/practice/attempts")) {
+          return successEnvelope(attemptResponse(request.attemptId));
+        }
+        throw new Error(`unexpected request: ${String(input)}`);
+      }),
+    );
+    vi.spyOn(Storage.prototype, "setItem").mockImplementation(() => {
+      throw new DOMException("quota exceeded", "QuotaExceededError");
+    });
+
+    const result = await flushQueuedAttempts();
+
+    expect(result.synced).toBe(0);
+    expect(result.message).toContain("本机队列清理失败");
+    expect(result.message).toContain("本机存储空间不足");
+    expect(readQueuedAttempts()).toHaveLength(1);
+  });
+});

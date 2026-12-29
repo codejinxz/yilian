@@ -4,6 +4,8 @@ import com.nimbusds.jose.jwk.source.ImmutableSecret;
 import com.nimbusds.jose.jwk.source.JWKSource;
 import com.nimbusds.jose.proc.SecurityContext;
 
+import io.github.codejinxz.yilian.common.config.DeploymentMode;
+
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.core.env.Environment;
@@ -36,7 +38,7 @@ public class JwtConfiguration {
      * 由配置生成 HS256 对称密钥，并在此处集中执行密钥强度校验。
      *
      * @param properties JWT 配置
-     * @param environment 用于判断是否 local profile，决定能否使用开发密钥
+     * @param environment 用于判断是否 local 且非 prod 加固，决定能否使用开发密钥
      * @return HmacSHA256 密钥
      * @throws IllegalStateException 密钥过短、非 local 使用 local-dev-only 密钥、仍是占位符、熵过低或 TTL 超出 10–15
      *     分钟时抛出， 使配置错误在启动阶段暴露而不是运行期
@@ -47,7 +49,10 @@ public class JwtConfiguration {
         if (secret.getBytes(StandardCharsets.UTF_8).length < MIN_SECRET_BYTES) {
             throw new IllegalStateException("yilian.security.jwt.secret 至少需要 32 字节");
         }
-        boolean local = environment.acceptsProfiles(Profiles.of("local"));
+        // local 放宽仅在非 prod 加固时成立：local+prod 叠加或 YILIAN_PROD_MARKER=true 一律按 prod 从严。
+        boolean local =
+                environment.acceptsProfiles(Profiles.of("local"))
+                        && !DeploymentMode.isProd(environment);
         if (secret.startsWith(LOCAL_SECRET_PREFIX) && !local) {
             throw new IllegalStateException("只有 local profile 可以使用 local-dev-only JWT secret");
         }

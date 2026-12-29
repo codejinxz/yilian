@@ -84,7 +84,7 @@ public class PromptAdminServiceImpl implements PromptAdminService {
     }
 
     @Override
-    @Transactional
+    @Transactional(rollbackFor = Exception.class)
     public PromptVersionView register(String name, String content, Long operatorId) {
         String sceneName = normalizeName(name);
         if (content == null || content.isBlank()) {
@@ -114,7 +114,7 @@ public class PromptAdminServiceImpl implements PromptAdminService {
     }
 
     @Override
-    @Transactional
+    @Transactional(rollbackFor = Exception.class)
     public PromptVersionView activate(long id, Long operatorId) {
         PromptVersion target =
                 promptVersionDao

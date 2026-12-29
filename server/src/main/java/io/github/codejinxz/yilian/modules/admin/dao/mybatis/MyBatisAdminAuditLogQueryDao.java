@@ -27,16 +27,20 @@ public class MyBatisAdminAuditLogQueryDao implements AdminAuditLogQueryDao {
     /**
      * 取最近的管理活动。
      *
+     * @param from 分区键窗口下界（含），非空
      * @param limit 最多返回条数，必须为正
      * @return 活动行
-     * @throws IllegalArgumentException limit 非正时抛出（LIMIT 无守卫语义，契约前置校验）
+     * @throws IllegalArgumentException from 为空或 limit 非正时抛出（分区键窗口与 LIMIT 无守卫语义，契约前置校验）
      */
     @Override
-    public List<AuditActivityRow> findRecent(int limit) {
+    public List<AuditActivityRow> findRecent(Instant from, int limit) {
+        if (from == null) {
+            throw new IllegalArgumentException("from 不能为空");
+        }
         if (limit < 1) {
             throw new IllegalArgumentException("limit 必须为正数: " + limit);
         }
-        return mapper.findRecent(limit);
+        return mapper.findRecent(from, limit);
     }
 
     /**

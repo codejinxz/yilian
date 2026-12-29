@@ -1,5 +1,6 @@
 package io.github.codejinxz.yilian.common.security;
 
+import io.github.codejinxz.yilian.common.config.DeploymentMode;
 import io.github.codejinxz.yilian.common.logging.RequestLoggingFilter;
 
 import org.springframework.context.annotation.Bean;
@@ -49,8 +50,8 @@ public class SecurityConfig {
                     + "object-src 'none'; base-uri 'self'; frame-ancestors 'none'; form-action 'self'";
 
     /**
-     * local 专用 CSP：springdoc swagger-ui 同源自托管但使用内联脚本与内联样式， 故额外放开 'unsafe-inline'。仅 local profile
-     * 生效；local+prod 误叠加时仍取 prod 从紧策略。
+     * local 专用 CSP：springdoc swagger-ui 同源自托管但使用内联脚本与内联样式， 故额外放开 'unsafe-inline'。仅纯 local 生效；
+     * local+prod 叠加或 {@code YILIAN_PROD_MARKER=true} 时仍取 prod 从紧策略。
      */
     private static final String CSP_LOCAL =
             "default-src 'self'; script-src 'self' 'unsafe-inline'; "
@@ -73,13 +74,13 @@ public class SecurityConfig {
      * 适配 SPA 的 CSRF 方案：可读 cookie + 请求头回传。使用明文请求处理器是为了让 cookie 原始值与请求头原始值直接比对，也就是浏览器能从 {@code
      * XSRF-TOKEN} 读到的值。
      *
-     * @param environment 用于判断是否 local profile；非 local 一律加 Secure
+     * @param environment 用于判断是否 local 且非 prod 加固；其余一律加 Secure
      * @return 基于 cookie 的 CSRF 令牌仓库
      */
     @Bean
     public CsrfTokenRepository csrfTokenRepository(Environment environment) {
         CookieCsrfTokenRepository repository = CookieCsrfTokenRepository.withHttpOnlyFalse();
-        boolean secure = !environment.acceptsProfiles(Profiles.of("local"));
+        boolean secure = !isLocal(environment);
         repository.setCookieName("XSRF-TOKEN");
         repository.setHeaderName("X-XSRF-TOKEN");
         repository.setCookiePath("/");
@@ -91,9 +92,9 @@ public class SecurityConfig {
     /**
      * 定义过滤器链顺序与路径权限。
      *
-     * <p>公开路径限于 CSRF 播种、登录（含第二步验证）、刷新、登出、注册、图形验证码、公开题库读与健康检查；接口文档仅在 local profile（且未 同时激活
-     * prod）放行，其他 profile 即使误开 springdoc 也会落到认证规则；{@code /api/admin/**} 要求 {@code
-     * ROLE_ADMIN}，其余接口一律需要认证。公开写端点（登录、刷新、登出等）仍受 CSRF 校验保护。
+     * <p>公开路径限于 CSRF 播种、登录（含第二步验证）、刷新、登出、注册、图形验证码、公开题库读与健康检查；接口文档仅在纯 local（非 prod 加固：未叠加 prod
+     * profile 且未设置 {@code YILIAN_PROD_MARKER=true}）放行，其他 profile 即使误开 springdoc 也会落到认证规则；{@code
+     * /api/admin/**} 要求 {@code ROLE_ADMIN}，其余接口一律需要认证。公开写端点（登录、刷新、登出等）仍受 CSRF 校验保护。
      *
      * @param http Spring Security 构建器
      * @param environment 用于判断接口文档是否仅在 local 放行
@@ -116,10 +117,8 @@ public class SecurityConfig {
         CsrfTokenRequestAttributeHandler csrfRequestHandler =
                 new CsrfTokenRequestAttributeHandler();
         JwtAuthenticationFilter jwtAuthenticationFilter = new JwtAuthenticationFilter(jwtDecoder);
-        // 接口文档只服务本机联调：显式要求 local 且未激活 prod，local+prod 误叠加时也不放行。
-        boolean exposeApiDocs =
-                environment.acceptsProfiles(Profiles.of("local"))
-                        && !environment.acceptsProfiles(Profiles.of("prod"));
+        // 接口文档只服务本机联调：要求 local 且非 prod 加固，local+prod 或 prod 标记时一律不放行。
+        boolean exposeApiDocs = isLocal(environment);
         // CSP 与接口文档同口径：仅 local（且未叠加 prod）放宽给 swagger-ui，其余一律 prod 从紧。
         // Vite dev server(5173) 经代理访问 /api，浏览器不加载后端 HTML，后端 CSP 不影响 HMR，
         // 无需为 dev 额外放开 ws: 来源。
@@ -202,5 +201,18 @@ public class SecurityConfig {
                 .addFilterAfter(new RequestLoggingFilter(), JwtAuthenticationFilter.class);
 
         return http.build();
+    }
+
+    /**
+     * 是否处于可放宽的 local 形态：active profile 含 local 且按 {@link DeploymentMode#isProd} 不是 prod 加固。
+     *
+     * <p>local+prod 误叠加或 {@code YILIAN_PROD_MARKER=true} 时必须按 prod 从严，避免开发便利分支成为 prod 旁路。
+     *
+     * @param environment Spring 环境
+     * @return 仅 local 且非 prod 时返回 true
+     */
+    private static boolean isLocal(Environment environment) {
+        return environment.acceptsProfiles(Profiles.of("local"))
+                && !DeploymentMode.isProd(environment);
     }
 }

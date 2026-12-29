@@ -53,7 +53,7 @@ public class AdminAttemptRawServiceImpl implements AdminAttemptRawService {
     }
 
     @Override
-    @Transactional
+    @Transactional(rollbackFor = Exception.class)
     public AdminAttemptRawView viewRaw(
             String attemptId, String reason, Long actorId, String actorName, String actorRole) {
         String trimmedReason = StringUtils.defaultIfBlank(reason, null);

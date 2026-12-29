@@ -133,6 +133,19 @@ class AdminOpsSessionRevokeIntegrationTest {
         String sessionId = (String) session.get("SESSION_ID");
         assertThat(primaryId).isNotBlank();
         assertThat(sessionId).isNotEqualTo(primaryId);
+        // 显式补一条属性行作为锚点：V10 后无物理外键，吊销必须由应用显式清理属性表。
+        jdbcTemplate.update(
+                "INSERT INTO spring_session_ATTRIBUTES (SESSION_PRIMARY_ID, ATTRIBUTE_NAME,"
+                        + " ATTRIBUTE_BYTES) VALUES (?, 'ops-revoke-probe', CONCAT('blob-', ?))",
+                primaryId,
+                primaryId);
+        assertThat(
+                        jdbcTemplate.queryForObject(
+                                "SELECT COUNT(*) FROM spring_session_ATTRIBUTES"
+                                        + " WHERE SESSION_PRIMARY_ID = ?",
+                                Long.class,
+                                primaryId))
+                .isPositive();
 
         // 2. 管理员登录后拉会话列表：分页信封含目标会话，凭据 SESSION_ID 只出 8 位摘要。
         HttpClient admin = newClient();
@@ -195,6 +208,14 @@ class AdminOpsSessionRevokeIntegrationTest {
                                 "SELECT COUNT(*) FROM spring_session WHERE PRIMARY_ID = ?",
                                 Long.class,
                                 primaryId))
+                .isZero();
+        assertThat(
+                        jdbcTemplate.queryForObject(
+                                "SELECT COUNT(*) FROM spring_session_ATTRIBUTES"
+                                        + " WHERE SESSION_PRIMARY_ID = ?",
+                                Long.class,
+                                primaryId))
+                .as("吊销必须同事务清空会话属性行（V10 后无外键级联）")
                 .isZero();
 
         // 4. 原会话 refresh：会话行已删，Cookie 失效回 401。

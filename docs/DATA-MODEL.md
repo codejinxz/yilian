@@ -70,8 +70,8 @@
 
 基础设施表（属于当前 schema，但不属于业务实体）：
 
-- `spring_session` / `spring_session_ATTRIBUTES`：Spring Session JDBC 的 refresh 会话与属性；V1 建表，V12 将属性表名对齐运行时精确拼写；V10 移除外键后由 `PartitionMaintenanceJob` 清理孤儿属性行。
-- `idempotency_record`：通用幂等兜底表，`JdbcIdempotencyService` 依赖。列集 `owner_id VARCHAR(64)` / `scope VARCHAR(64)` / `idempotency_key VARCHAR(191)` / `request_hash VARCHAR(64)` / `created_at` / `expires_at`，唯一键 `(owner_id, scope, idempotency_key)`（V4 建表、V5 增加 owner 归属并重做唯一键），普通索引 `(expires_at)`。attempts 的幂等以自身主键为准，不经此表（§9）。
+- `spring_session` / `spring_session_ATTRIBUTES`：Spring Session JDBC 的 refresh 会话与属性；V1 建表，V12 将属性表名对齐运行时精确拼写；V10 移除外键后，管理员吊销会话时在同一事务内显式删除属性行，孤儿属性行由 `PartitionMaintenanceJob` 清理。
+- `idempotency_record`：通用幂等兜底表，`MyBatisIdempotencyService` 依赖。列集 `owner_id VARCHAR(64)` / `scope VARCHAR(64)` / `idempotency_key VARCHAR(191)` / `request_hash VARCHAR(64)` / `created_at` / `expires_at`，唯一键 `(owner_id, scope, idempotency_key)`（V4 建表、V5 增加 owner 归属并重做唯一键），普通索引 `(expires_at)`。attempts 的幂等以自身主键为准，不经此表（§9）。
 - `flyway_schema_history`：Flyway 自动维护。
 
 未建表候选（当前无迁移、无实体）：

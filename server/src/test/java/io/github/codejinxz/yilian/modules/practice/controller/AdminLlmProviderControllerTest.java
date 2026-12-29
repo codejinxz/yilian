@@ -369,7 +369,7 @@ class AdminLlmProviderControllerTest {
                                         .getAnnotation(OperationLog.class);
                     };
             assertThat(annotation).as("写操作 %s 必须带审计注解", method).isNotNull();
-            assertThat(annotation.module()).isEqualTo("llm");
+            assertThat(annotation.module()).isEqualTo("ai");
             assertThat(annotation.action()).isEqualTo("LLM_CONFIG_UPDATE");
         }
 

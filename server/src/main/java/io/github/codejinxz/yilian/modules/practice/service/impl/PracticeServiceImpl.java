@@ -202,6 +202,11 @@ public class PracticeServiceImpl implements PracticeService {
     private final TransactionTemplate usageTxTemplate;
 
     /**
+     * 申诉初裁单条 UPDATE 的短事务模板：申诉提交链路刻意不在 LLM 外呼期间持有事务， 由本模板只包裹初裁结果的定向 UPDATE（外层有事务时加入，无外层时开启独立短事务）。
+     */
+    private final TransactionTemplate adjudicationTxTemplate;
+
+    /**
      * 只依赖 Dao 接口与跨模块 service 接口，不触碰实体映射之外的具体实现。
      *
      * @param attemptDao 提交 Dao
@@ -257,10 +262,11 @@ public class PracticeServiceImpl implements PracticeService {
         this.freshTxTemplate.setPropagationBehavior(TransactionDefinition.PROPAGATION_REQUIRES_NEW);
         this.usageTxTemplate = new TransactionTemplate(transactionManager);
         this.usageTxTemplate.setPropagationBehavior(TransactionDefinition.PROPAGATION_REQUIRES_NEW);
+        this.adjudicationTxTemplate = new TransactionTemplate(transactionManager);
     }
 
     @Override
-    @Transactional
+    @Transactional(rollbackFor = Exception.class)
     public AttemptView submitAttempt(Long userId, AttemptCommand command) {
         Instant now = Instant.now();
         // 幂等第一道闸：同 id 已存在则比对哈希与归属，同载荷重放、异载荷 40903。
@@ -423,9 +429,9 @@ public class PracticeServiceImpl implements PracticeService {
             String annotationKey,
             String proposedAnswer,
             String reason) {
-        // 刻意不加 @Transactional：落库（Dao 自身事务提交）之后要同步调 LLM 初裁（最长 15s 外呼），
-        // 持着写事务外呼会占死数据库连接（与模型复核 reviewAttempt 同一取舍）；初裁结果的落库由
-        // Dao 定向 UPDATE 自身事务提交，两段之间崩溃只留下「无 AI 意见」的 PENDING 行，可终审。
+        // 刻意不加 @Transactional：落库（Spring Data 仓库单次写事务提交）之后要同步调 LLM 初裁
+        // （最长 15s 外呼），持着写事务外呼会占死数据库连接；初裁结果的定向 UPDATE 由
+        // adjudicationTxTemplate 在独立短事务内提交，两段之间崩溃只留下「无 AI 意见」的 PENDING 行，可终审。
         Appeal appeal =
                 saveAppeal(
                         userId,
@@ -463,7 +469,7 @@ public class PracticeServiceImpl implements PracticeService {
     }
 
     @Override
-    @Transactional
+    @Transactional(rollbackFor = Exception.class)
     public AppealView submitDispute(
             Long userId, String attemptId, String annotationKey, String reason) {
         Appeal appeal =
@@ -484,7 +490,7 @@ public class PracticeServiceImpl implements PracticeService {
      * 申诉/不认同共用落库链路：归属校验 → 批注定位 → uk 预检 → 写 appeals。
      *
      * <p>uk_appeal_annotation 为 (attempt_id, annotation_key, kind)：APPEAL 与 DISPUTE 各自 可存一条；先查后插给友好
-     * 40900，并发兜底靠数据库唯一约束。无外层事务要求：调用方在事务内或外都可， INSERT 由 Dao 自身事务提交。
+     * 40900，并发兜底靠数据库唯一约束。无外层事务要求：调用方在事务内或外都可， 单次 INSERT 由 Spring Data 仓库方法自带的写事务提交。
      *
      * @param userId 当前用户 id
      * @param attemptId 提交 id
@@ -669,7 +675,7 @@ public class PracticeServiceImpl implements PracticeService {
             // 多余空白或越界值，落库用解析校验后的干净值重排）。
             String decisionJson = normalizedDecisionJson(output);
             int updated =
-                    appealDao.updateAdjudication(
+                    updateAdjudication(
                             appeal.getId(),
                             decisionJson,
                             output.reason(),
@@ -756,8 +762,7 @@ public class PracticeServiceImpl implements PracticeService {
             long appealId, String decisionJson, String reason) {
         try {
             int updated =
-                    appealDao.updateAdjudication(
-                            appealId, decisionJson, reason, null, null, null, null);
+                    updateAdjudication(appealId, decisionJson, reason, null, null, null, null);
             if (updated == 0) {
                 return supersededOutcome(appealId);
             }
@@ -768,6 +773,43 @@ public class PracticeServiceImpl implements PracticeService {
                     exception.getClass().getSimpleName());
         }
         return new AdjudicationOutcome("PENDING", "UNAVAILABLE", reason, null, null);
+    }
+
+    /**
+     * 在短事务内执行申诉初裁定向 UPDATE。
+     *
+     * <p>事务边界从 Dao 上移到调用方：申诉提交链路刻意不把 LLM 外呼包在事务内，这里仅用 {@link TransactionTemplate} 包裹单条
+     * UPDATE；外层已有事务时加入，无外层时开启独立短事务。
+     *
+     * @param id 申诉记录 id
+     * @param decision 初裁原文 JSON 或占位
+     * @param decisionReason 可展示理由
+     * @param decidedBy 裁决者，占位为 null
+     * @param decidedAt 裁决时间，占位为 null
+     * @param modelSnapshot 模型快照，占位为 null
+     * @param promptVersionId prompt 版本 id，占位为 null
+     * @return 受影响行数（0 表示记录不存在或已被并发终审）
+     */
+    private int updateAdjudication(
+            long id,
+            String decision,
+            String decisionReason,
+            String decidedBy,
+            Instant decidedAt,
+            String modelSnapshot,
+            Long promptVersionId) {
+        Integer updated =
+                adjudicationTxTemplate.execute(
+                        status ->
+                                appealDao.updateAdjudication(
+                                        id,
+                                        decision,
+                                        decisionReason,
+                                        decidedBy,
+                                        decidedAt,
+                                        modelSnapshot,
+                                        promptVersionId));
+        return updated == null ? 0 : updated;
     }
 
     /**
@@ -1842,7 +1884,7 @@ public class PracticeServiceImpl implements PracticeService {
     }
 
     @Override
-    @Transactional
+    @Transactional(rollbackFor = Exception.class)
     public ReviewCardView resetReview(Long userId, Long reviewId, String reason) {
         Review card =
                 reviewDao
@@ -1863,7 +1905,7 @@ public class PracticeServiceImpl implements PracticeService {
     }
 
     @Override
-    @Transactional
+    @Transactional(rollbackFor = Exception.class)
     public PostponeView postpone(Long userId, String reason) {
         List<Review> due = reviewDao.findDue(userId, Instant.now());
         long postponed = 0;
@@ -2081,7 +2123,7 @@ public class PracticeServiceImpl implements PracticeService {
     }
 
     @Override
-    @Transactional
+    @Transactional(rollbackFor = Exception.class)
     public GuestUpgradeView guestUpgrade(Long userId, GuestUpgradeCommand command) {
         int imported = 0;
         int skipped = 0;
@@ -2162,7 +2204,7 @@ public class PracticeServiceImpl implements PracticeService {
     }
 
     @Override
-    @Transactional(isolation = Isolation.READ_COMMITTED)
+    @Transactional(isolation = Isolation.READ_COMMITTED, rollbackFor = Exception.class)
     public ModelReviewView reviewAttempt(Long userId, String attemptId) {
         // 整个复核在一个 READ_COMMITTED 事务内。模型外呼在事务里持着
         // attempts 行锁与一条连接（最长约 31.5s）——这是明示取舍：复核低频

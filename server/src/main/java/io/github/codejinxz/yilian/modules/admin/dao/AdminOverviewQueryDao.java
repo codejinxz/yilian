@@ -42,4 +42,13 @@ public interface AdminOverviewQueryDao {
      * @return 按日期升序的计数行
      */
     List<DailyActiveCountRow> countDailyActiveUsersBetween(Instant from, Instant to);
+
+    /**
+     * 统计时间窗内 LLM 估算成本合计（微元，1 CNY = 1e6 微元）。
+     *
+     * @param from 起始时间（含，UTC）
+     * @param to 截止时间（不含，UTC）
+     * @return 估算成本微元合计；无记录或全部无定价时返回 0
+     */
+    long sumEstimatedCostMicroCnyBetween(Instant from, Instant to);
 }

@@ -35,7 +35,6 @@ import java.util.Optional;
  * <p>local 允许文档化的默认密码；prod 拒绝缺失或默认密码并直接启动失败。密码落库前一律 BCrypt 哈希，且从不写日志。
  */
 @Service
-@Transactional
 public class BootstrapAdminServiceImpl implements BootstrapAdminService {
 
     private static final Logger log = LoggerFactory.getLogger(BootstrapAdminServiceImpl.class);
@@ -80,6 +79,7 @@ public class BootstrapAdminServiceImpl implements BootstrapAdminService {
      * @throws IllegalStateException 配置不合法（用户名格式、prod 缺失/弱密码）时抛出，阻止应用启动
      */
     @Override
+    @Transactional(rollbackFor = Exception.class)
     public void initialize() {
         if (!properties.enabled()) {
             log.info("bootstrap admin disabled");
@@ -175,8 +175,8 @@ public class BootstrapAdminServiceImpl implements BootstrapAdminService {
     /**
      * 把本次生效的配置口令哈希写入标记文件（临时文件 + 原子替换，避免半写状态）。
      *
-     * <p>本类是 {@code @Transactional}：标记若在提交前落盘，事务回滚（如后续修复语句失败）会留下 「库里没生效、标记却说已生效」的反向漂移，
-     * 下次启动会跳过本应执行的重置。因此活动事务中注册 afterCommit 回调， 无事务（单测直调）时立即写。
+     * <p>初始化方法是写事务：标记若在提交前落盘，事务回滚（如后续修复语句失败）会留下 「库里没生效、标记却说已生效」的反向漂移， 下次启动会跳过本应执行的重置。因此活动事务中注册
+     * afterCommit 回调， 无事务（单测直调）时立即写。
      *
      * <p>写入失败只记 ERROR 不阻断启动：标记丢失的后果是退回「仅同值幂等」的行为， 比阻断管理员恢复流程更可接受；数据目录与数据库同机， 磁盘不可写时数据库同样无法工作。
      *

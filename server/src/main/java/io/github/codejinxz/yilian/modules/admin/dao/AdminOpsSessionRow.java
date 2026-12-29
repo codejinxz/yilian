@@ -1,7 +1,7 @@
 package io.github.codejinxz.yilian.modules.admin.dao;
 
 /**
- * 运维会话查询行（{@code spring_session} 原生列；非业务实体，无 JPA 映射，走 JdbcTemplate 直查）。
+ * 运维会话查询行（{@code spring_session} 原生列；非业务实体，无 JPA 映射，走 MyBatis 直查）。
  *
  * @param primaryId 会话行主键（PRIMARY_ID），吊销路径参数
  * @param sessionId Spring Session 对外会话 id（Cookie 凭据，仅用于派生摘要）

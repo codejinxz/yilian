@@ -4,7 +4,8 @@
 
     <!--
       管理端概览「最近活动」（只读）：admin_audit_log 是 V5 按月分区表（主键含 created_at），
-      无 JPA 实体；倒序取最近 N 条，同刻再按 id 倒序保证稳定排序，索引 idx_audit_created 可覆盖。
+      无 JPA 实体；created_at >= from 是分区键范围条件（服务层按保留期传下界），
+      倒序取最近 N 条，同刻再按 id 倒序保证稳定排序，索引 idx_audit_created 可覆盖。
     -->
     <select id="findRecent" resultType="io.github.codejinxz.yilian.modules.admin.dao.AuditActivityRow">
         SELECT id,
@@ -14,6 +15,7 @@
                target_id   AS targetId,
                created_at  AS createdAt
         FROM admin_audit_log
+        WHERE created_at &gt;= #{from}
         ORDER BY created_at DESC, id DESC
         LIMIT #{limit}
     </select>

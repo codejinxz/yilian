@@ -114,7 +114,7 @@ public class FsrsAdminServiceImpl implements FsrsAdminService {
     }
 
     @Override
-    @Transactional
+    @Transactional(rollbackFor = Exception.class)
     public FsrsParameterVersionView enable(Long versionId, Long actorId) {
         FsrsParameterVersion candidate =
                 fsrsParameterVersionDao

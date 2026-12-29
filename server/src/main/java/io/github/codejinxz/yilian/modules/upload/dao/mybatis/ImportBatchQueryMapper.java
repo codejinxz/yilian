@@ -18,8 +18,8 @@ public interface ImportBatchQueryMapper {
      *
      * @param bankId 题库 id
      * @param status 批次状态
-     * @param from 时间下界
-     * @param to 时间上界
+     * @param from 时间下界（含）
+     * @param to 时间上界（不含）
      * @param offset 偏移
      * @param limit 每页条数
      * @return 批次列表项
@@ -37,8 +37,8 @@ public interface ImportBatchQueryMapper {
      *
      * @param bankId 题库 id
      * @param status 批次状态
-     * @param from 时间下界
-     * @param to 时间上界
+     * @param from 时间下界（含）
+     * @param to 时间上界（不含）
      * @return 总数
      */
     long countBatches(

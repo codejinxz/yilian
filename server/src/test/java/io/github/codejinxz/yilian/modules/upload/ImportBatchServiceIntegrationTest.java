@@ -5,6 +5,7 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import io.github.codejinxz.yilian.common.api.ApiCode;
 import io.github.codejinxz.yilian.common.api.BusinessException;
+import io.github.codejinxz.yilian.common.api.PageResponse;
 import io.github.codejinxz.yilian.common.security.YilianUserPrincipal;
 import io.github.codejinxz.yilian.modules.content.service.ContentImportService;
 import io.github.codejinxz.yilian.modules.content.service.dto.SentenceContent;
@@ -26,6 +27,7 @@ import org.springframework.mock.web.MockMultipartFile;
 import org.springframework.test.context.ActiveProfiles;
 
 import java.sql.Timestamp;
+import java.time.Instant;
 import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.List;
@@ -419,6 +421,89 @@ class ImportBatchServiceIntegrationTest {
             assertThat(recycledCount).isZero();
             assertThat(bankVersion(bankId)).isEqualTo(2L);
         }
+    }
+
+    /** [AC-3] 导入列表与计数按 [from, to) 半开边界过滤：to 当日 23:59:59 命中，次日 00:00:00 不被误收，列表与 total 一致。 */
+    @Test
+    @DisplayName("[AC-3] 导入列表半开上界：次日 00:00 记录不被当天筛选误收")
+    void ac3_listUsesHalfOpenUpperBoundAndCountMatches() {
+        long bankId = seedBank();
+        insertBoundaryBatch("boundary-day-end", bankId, Instant.parse("2026-10-30T23:59:59Z"));
+        insertBoundaryBatch(
+                "boundary-next-midnight", bankId, Instant.parse("2026-10-31T00:00:00Z"));
+
+        PageResponse<ImportBatchViewResponse> day30 =
+                importBatchService.list(1, 20, bankId, null, "2026-10-30", "2026-10-30");
+        assertThat(day30.total()).isEqualTo(1);
+        assertThat(day30.items())
+                .extracting(ImportBatchViewResponse::batchId)
+                .containsExactly("boundary-day-end");
+
+        PageResponse<ImportBatchViewResponse> day31 =
+                importBatchService.list(1, 20, bankId, null, "2026-10-31", "2026-10-31");
+        assertThat(day31.total()).isEqualTo(1);
+        assertThat(day31.items())
+                .extracting(ImportBatchViewResponse::batchId)
+                .containsExactly("boundary-next-midnight");
+
+        PageResponse<ImportBatchViewResponse> bothDays =
+                importBatchService.list(1, 20, bankId, null, "2026-10-30", "2026-10-31");
+        assertThat(bothDays.total()).isEqualTo(2);
+        assertThat(bothDays.items())
+                .extracting(ImportBatchViewResponse::batchId)
+                .containsExactlyInAnyOrder("boundary-day-end", "boundary-next-midnight");
+    }
+
+    /** [AC-4] 非法日期与未知 rowStatus 回 40000；空白/null 过滤值放行并不过滤。 */
+    @Test
+    @DisplayName("[AC-4] 非法日期与 rowStatus 白名单校验")
+    void ac4_rejectsMalformedDateAndUnknownRowStatus() {
+        long bankId = seedBank();
+        String batchId = previewBatch(bankId, fileJson(2, 0));
+
+        assertThatThrownBy(() -> importBatchService.list(1, 20, bankId, null, "2026/10/30", null))
+                .isInstanceOfSatisfying(
+                        BusinessException.class,
+                        exception ->
+                                assertThat(exception.apiCode())
+                                        .isEqualTo(ApiCode.VALIDATION_FAILED));
+        assertThatThrownBy(() -> importBatchService.list(1, 20, bankId, null, null, "not-a-date"))
+                .isInstanceOfSatisfying(
+                        BusinessException.class,
+                        exception ->
+                                assertThat(exception.apiCode())
+                                        .isEqualTo(ApiCode.VALIDATION_FAILED));
+        assertThatThrownBy(() -> importBatchService.detail(batchId, 1, 20, "UNKNOWN"))
+                .isInstanceOfSatisfying(
+                        BusinessException.class,
+                        exception ->
+                                assertThat(exception.apiCode())
+                                        .isEqualTo(ApiCode.VALIDATION_FAILED));
+
+        assertThat(importBatchService.detail(batchId, 1, 20, null).rows().total()).isEqualTo(2);
+        assertThat(importBatchService.detail(batchId, 1, 20, " ").rows().total()).isEqualTo(2);
+        assertThat(importBatchService.detail(batchId, 1, 20, "VALID").rows().total()).isEqualTo(2);
+    }
+
+    /**
+     * 直接插入一条指定创建时间的批次行（跳过 preview，仅用于日期边界断言）。
+     *
+     * @param id 批次 id
+     * @param bankId 题库 id
+     * @param createdAt 创建时间
+     */
+    private void insertBoundaryBatch(String id, long bankId, Instant createdAt) {
+        jdbcTemplate.update(
+                "INSERT INTO import_batches (id, bank_id, format, original_filename, storage_key,"
+                        + " content_hash, size_bytes, status, created_by, created_by_name,"
+                        + " created_at)"
+                        + " VALUES (?, ?, 'JSON', 'boundary.json', ?, ?, 10, 'PREVIEWED', 9,"
+                        + " 'it-importer', ?)",
+                id,
+                bankId,
+                "imports/" + id + ".json",
+                "c".repeat(64),
+                Timestamp.from(createdAt));
     }
 
     /**

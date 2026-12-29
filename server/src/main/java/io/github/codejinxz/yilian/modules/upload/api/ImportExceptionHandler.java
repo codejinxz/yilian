@@ -7,7 +7,6 @@ import io.github.codejinxz.yilian.modules.upload.support.ImportFilePolicy;
 
 import org.springframework.core.Ordered;
 import org.springframework.core.annotation.Order;
-import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
@@ -21,7 +20,7 @@ import org.springframework.web.multipart.support.MissingServletRequestPartExcept
  * <p>只处理 multipart 解析阶段的异常，且优先级高于公共 {@code ApiExceptionHandler}：
  *
  * <ul>
- *   <li>文件超过 5MB → HTTP 413，业务码复用 {@link ApiCode#VALIDATION_FAILED}；
+ *   <li>文件超过 5MB → HTTP 413，业务码 {@link ApiCode#FILE_TOO_LARGE}；
  *   <li>缺少 {@code file} 字段 → 400，防止落到公共兜底分支被误报为 500；
  *   <li>multipart 报文损坏 → 400。
  * </ul>
@@ -88,9 +87,9 @@ public class ImportExceptionHandler {
      */
     private static ResponseEntity<ApiResponse<Void>> tooLarge() {
         long megabytes = ImportFilePolicy.MAX_FILE_SIZE_BYTES / (1024L * 1024);
-        return ResponseEntity.status(HttpStatus.PAYLOAD_TOO_LARGE)
+        return ResponseEntity.status(ApiCode.FILE_TOO_LARGE.httpStatus())
                 .body(
                         ApiResponse.<Void>fail(
-                                ApiCode.VALIDATION_FAILED, "导入文件不能超过 " + megabytes + "MB"));
+                                ApiCode.FILE_TOO_LARGE, "导入文件不能超过 " + megabytes + "MB"));
     }
 }

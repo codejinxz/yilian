@@ -161,6 +161,20 @@ function readSentenceSnapshot(sentenceId: string): PracticeSentence | null {
 }
 
 /**
+ * 离线入队成功后的提示：区分网络不稳定与真离线，重打/看答案用「操作」措辞。
+ * @param kind 提交类型
+ * @param onlineNow 浏览器当前是否仍报告在线
+ * @returns 提示文案
+ */
+function offlineSavedMessage(kind: AttemptRequest["kind"], onlineNow: boolean): string {
+  const lead = onlineNow ? "网络不稳定" : "当前离线";
+  const recovery = onlineNow ? "恢复后会自动补交" : "联网后会自动补交";
+  return kind === "FIRST"
+    ? `${lead}：本次作答已保存在本机，${recovery}，不会丢。`
+    : `${lead}：本次操作已保存在本机，${recovery}。`;
+}
+
+/**
  * 展示用难度标签；空值返回 null 让 qmeta 省略该段。
  * @param level 难度代码
  * @returns 中文标签或 null
@@ -463,6 +477,8 @@ export function PracticePage() {
   const [pendingSubmission, setPendingSubmission] = useState<Submission | null>(null);
   const [submitError, setSubmitError] = useState<string | null>(null);
   const [offlineNotice, setOfflineNotice] = useState<string | null>(null);
+  /** 本机队列写入失败时的提示；非空说明待提交只在内存中，需用户保持页面并重试保存。 */
+  const [offlineSaveError, setOfflineSaveError] = useState<string | null>(null);
   const [restoredSentence, setRestoredSentence] = useState<PracticeSentence | null>(null);
   const [round, setRound] = useState<RoundTally>({ done: 0, correct: 0, weakTags: {} });
   const [summaryOpen, setSummaryOpen] = useState(false);
@@ -520,7 +536,7 @@ export function PracticePage() {
     toastTimerRef.current = window.setTimeout(() => setToastMessage(null), 1800);
   }
 
-  /** 「已记录」微反馈：判分落定即亮起，1.8s 自动消失；连续提交时重置计时。 */
+  /** 「已记录」微反馈：提交或离线入队成功后亮起，1.8s 自动消失；连续提交时重置计时。 */
   function flashRecorded() {
     setRecordedFlash(true);
     if (recordedTimerRef.current !== null) {
@@ -701,12 +717,16 @@ export function PracticePage() {
       setPendingSubmission(null);
       setSubmitError(null);
       setOfflineNotice(null);
+      setOfflineSaveError(null);
       countRound(
         submission.request.kind,
         response.score,
         response.result.annotations,
         submission.sentence.tags,
       );
+      if (submission.request.kind !== "RETRY") {
+        flashRecorded();
+      }
       if (submission.request.kind === "RETRY") {
         // 改对成功不换视图（与原型 checkRetry 行为一致）：保留原 attempt 判分与「改对才过」块，
         // 块内显示苔绿「已修复」；「下一句」由 retryFixed 豁免放行。乐观态不清——
@@ -735,17 +755,15 @@ export function PracticePage() {
       // 即「离线横幅 + 重复提交」的假降级。只有 transport 类失败才降级；
       // response 类失败保留在页内错误区，重试按钮重放同一载荷即可自愈（幂等键去重）。
       if (isTransportError(error)) {
-        enqueueAttempt(submission.request);
-        setPendingSubmission(null);
         // 浏览器仍报在线却传输失败（超时/瞬断），横幅不谎称「当前离线」。
-        setOfflineNotice(
-          navigator.onLine
-            ? "网络不稳定：本次作答已保存在本机，恢复后会自动补交，不会丢。"
-            : "当前离线：本次作答已保存在本机，联网后会自动补交，不会丢。",
+        persistOfflineSubmission(
+          submission,
+          offlineSavedMessage(submission.request.kind, navigator.onLine),
         );
         return;
       }
       setPendingSubmission(submission);
+      setOfflineSaveError(null);
       setSubmitError(error.message);
     },
   });
@@ -906,6 +924,67 @@ export function PracticePage() {
   }
 
   /**
+   * 把待提交答卷写入本机离线队列；写入失败时保留内存提交并提示重试，绝不谎报已保存。
+   * @param submission 待保存的提交
+   * @param savedMessage 入队成功后的提示文案
+   * @returns 是否已写入本机队列
+   */
+  function persistOfflineSubmission(submission: Submission, savedMessage: string): boolean {
+    const result = enqueueAttempt(submission.request);
+    if (result.ok) {
+      setPendingSubmission(null);
+      setOfflineSaveError(null);
+      setSubmitError(null);
+      setOfflineNotice(savedMessage);
+      countRound(
+        submission.request.kind,
+        submission.result.score,
+        submission.result.annotations,
+        submission.sentence.tags,
+      );
+      if (submission.request.kind !== "RETRY") {
+        flashRecorded();
+      }
+      return true;
+    }
+    setPendingSubmission(submission);
+    setOfflineNotice(null);
+    setOfflineSaveError(
+      `${result.message}，本次作答未能写入离线队列，只保留在当前页面内存中。请保持页面打开并重试保存；刷新、关闭或离开当前页面会丢失。`,
+    );
+    return false;
+  }
+
+  /** 重试把内存中的待提交答卷写入本机离线队列；仍失败则保留提交并更新提示。 */
+  function retryOfflineSave() {
+    if (!pendingSubmission) {
+      return;
+    }
+    persistOfflineSubmission(
+      pendingSubmission,
+      offlineSavedMessage(pendingSubmission.request.kind, navigator.onLine),
+    );
+  }
+
+  /** 重试提交未确认的答卷：先清旧错误，再重放同一载荷（幂等键去重）。 */
+  function retryPendingSubmission() {
+    if (!pendingSubmission) {
+      return;
+    }
+    setSubmitError(null);
+    submitMutation.mutate(pendingSubmission);
+  }
+
+  /** 离线队列写入失败且内存提交未保存时拦住换题/切换入口，避免静默丢失答卷。 */
+  function guardUnsavedOfflineSubmission(): boolean {
+    if (!pendingSubmission || !offlineSaveError) {
+      return false;
+    }
+    toast("本次作答尚未保存到本机，请先重试保存或返回修改。");
+    return true;
+  }
+
+  /**
    * 提交当前作答；离线或网络失败时落本地队列并展示本地判分。
    */
   function handleSubmit() {
@@ -929,13 +1008,11 @@ export function PracticePage() {
     }
     const submission = { request, sentence, result };
     setSubmitError(null);
+    setOfflineSaveError(null);
     setOptimistic(localAttempt(request, result));
-    flashRecorded();
 
     if (!online) {
-      enqueueAttempt(request);
-      countRound(request.kind, result.score, result.annotations, sentence.tags);
-      setOfflineNotice("当前离线：本次作答已保存在本机，联网后会自动补交，不会丢。");
+      persistOfflineSubmission(submission, offlineSavedMessage(request.kind, false));
       return;
     }
     submitMutation.mutate(submission);
@@ -1015,12 +1092,12 @@ export function PracticePage() {
     // 需要乐观渲染看答案结果。
     if (kind === "REVEAL") {
       setOptimistic(localAttempt(request, result));
-      flashRecorded();
     }
     if (!online) {
-      enqueueAttempt(request);
-      countRound(request.kind, result.score, result.annotations, sentence.tags);
-      setOfflineNotice("当前离线：本次操作已保存在本机，联网后会自动补交。");
+      persistOfflineSubmission(
+        { request, sentence, result },
+        offlineSavedMessage(request.kind, false),
+      );
       return;
     }
     submitMutation.mutate({ request, sentence, result });
@@ -1044,6 +1121,9 @@ export function PracticePage() {
    * @param nextDrillTag 下一步训练的考点（不传即清除筛选）
    */
   function advance(nextDrillTag?: string) {
+    if (guardUnsavedOfflineSubmission()) {
+      return;
+    }
     if (!canAdvance()) {
       toast("先把这句改对，或点「稍后再练」");
       return;
@@ -1053,6 +1133,7 @@ export function PracticePage() {
     setPendingSubmission(null);
     setSubmitError(null);
     setOfflineNotice(null);
+    setOfflineSaveError(null);
     setExcludeIds(currentId ? [currentId] : []);
     setDrillTag(nextDrillTag);
     setAnswers({});
@@ -1076,6 +1157,9 @@ export function PracticePage() {
     if ((attempt?.mode ?? mode) === next) {
       return;
     }
+    if (guardUnsavedOfflineSubmission()) {
+      return;
+    }
     if (attempt?.nextAction.retryRequired) {
       toast("先把这句改对，或点「稍后再练」");
       return;
@@ -1088,6 +1172,7 @@ export function PracticePage() {
       setPendingSubmission(null);
       setSubmitError(null);
       setOfflineNotice(null);
+      setOfflineSaveError(null);
       setRevealConfirm(false);
       setReview(null);
       setRetryFixed(false);
@@ -1114,6 +1199,9 @@ export function PracticePage() {
     if (nextIsErrors ? errorsMode : !errorsMode && nextValue === effectiveBankId) {
       return;
     }
+    if (guardUnsavedOfflineSubmission()) {
+      return;
+    }
     if (attempt?.nextAction.retryRequired) {
       toast("先把这句改对，或点「稍后再练」");
       return;
@@ -1126,6 +1214,7 @@ export function PracticePage() {
       setPendingSubmission(null);
       setSubmitError(null);
       setOfflineNotice(null);
+      setOfflineSaveError(null);
       setRevealConfirm(false);
       setReview(null);
       setRetryFixed(false);
@@ -1210,6 +1299,7 @@ export function PracticePage() {
     setPendingSubmission(null);
     setSubmitError(null);
     setOfflineNotice(null);
+    setOfflineSaveError(null);
     setRevealConfirm(false);
     setRetryFixed(false);
   }
@@ -1226,11 +1316,16 @@ export function PracticePage() {
       setPeekOpen(false);
       return;
     }
+    if (guardUnsavedOfflineSubmission()) {
+      setPeekOpen(false);
+      return;
+    }
     setPeekOpen(false);
     setOptimistic(null);
     setPendingSubmission(null);
     setSubmitError(null);
     setOfflineNotice(null);
+    setOfflineSaveError(null);
     setRevealConfirm(false);
     setRetryError(null);
     setRetryFixed(false);
@@ -1326,6 +1421,9 @@ export function PracticePage() {
   const modeShortcutRef = useRef<(next: PracticeMode) => void>(() => {});
   submitShortcutRef.current = () => {
     if (attempt) {
+      if (guardUnsavedOfflineSubmission()) {
+        return;
+      }
       if (canAdvance()) {
         advance();
       } else {
@@ -1551,6 +1649,22 @@ export function PracticePage() {
         <Notice className="mb-6" tone="info">
           {offlineNotice}
           {pendingQueue > 0 ? `（本机待同步 ${pendingQueue} 份）` : ""}
+        </Notice>
+      ) : null}
+
+      {offlineSaveError ? (
+        <Notice className="mb-6" tone="danger">
+          {offlineSaveError}
+          {pendingSubmission ? (
+            <span className="mt-3 flex flex-wrap gap-3">
+              <Button size="sm" disabled={submitMutation.isPending} onClick={retryOfflineSave}>
+                重试保存
+              </Button>
+              <Button size="sm" variant="quiet" onClick={backToEdit}>
+                返回修改
+              </Button>
+            </span>
+          ) : null}
         </Notice>
       ) : null}
 
@@ -1894,7 +2008,11 @@ export function PracticePage() {
                         <Button
                           size="sm"
                           variant="danger"
-                          disabled={submitMutation.isPending || offlineNotice !== null}
+                          disabled={
+                            submitMutation.isPending ||
+                            offlineNotice !== null ||
+                            offlineSaveError !== null
+                          }
                           onClick={() => submitFollowUp("REVEAL")}
                         >
                           确认看答案
@@ -1978,18 +2096,18 @@ export function PracticePage() {
                 答案还在本机，不会丢。可以重试提交，或返回修改。
               </span>
               {pendingSubmission ? (
-                <div className="mt-3 flex gap-3">
+                <span className="mt-3 flex gap-3">
                   <Button
                     size="sm"
                     disabled={submitMutation.isPending}
-                    onClick={() => submitMutation.mutate(pendingSubmission)}
+                    onClick={retryPendingSubmission}
                   >
                     重试提交
                   </Button>
                   <Button size="sm" variant="quiet" onClick={backToEdit}>
                     返回修改
                   </Button>
-                </div>
+                </span>
               ) : null}
             </Notice>
           ) : null}
@@ -2138,7 +2256,11 @@ export function PracticePage() {
                     {attempt.mode === "FREE" || retryEditing ? (
                       <button
                         type="button"
-                        disabled={submitMutation.isPending || offlineNotice !== null}
+                        disabled={
+                          submitMutation.isPending ||
+                          offlineNotice !== null ||
+                          offlineSaveError !== null
+                        }
                         onClick={() => submitFollowUp("RETRY")}
                         className="btn ghost"
                       >
@@ -2157,7 +2279,11 @@ export function PracticePage() {
                         <Button
                           size="sm"
                           variant="danger"
-                          disabled={submitMutation.isPending || offlineNotice !== null}
+                          disabled={
+                            submitMutation.isPending ||
+                            offlineNotice !== null ||
+                            offlineSaveError !== null
+                          }
                           onClick={() => submitFollowUp("REVEAL")}
                         >
                           确认看答案

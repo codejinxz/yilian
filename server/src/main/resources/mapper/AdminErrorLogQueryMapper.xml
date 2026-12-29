@@ -49,7 +49,11 @@
         </if>
     </select>
 
-    <!-- 异常详情：堆栈只在这里出现（API §8.6）；不存在返回 null，服务层转 40400。 -->
+    <!--
+      异常详情：堆栈只在这里出现（API §8.6）；不存在返回 null，服务层转 40400。
+      仍按 id 查询，但附加 created_at >= from 分区键范围（服务层按异常日志保留期传下界），
+      避免详情接口无界扫描全分区历史，同时保留期内旧记录仍可查。
+    -->
     <select id="findById" resultType="io.github.codejinxz.yilian.modules.admin.service.vo.AdminErrorLogDetailView">
         SELECT id,
                trace_id      AS traceId,
@@ -65,5 +69,6 @@
                stack_trace    AS stackTrace
         FROM error_log
         WHERE id = #{id}
+          AND created_at &gt;= #{from}
     </select>
 </mapper>

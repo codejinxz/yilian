@@ -384,7 +384,7 @@ public class TutorServiceImpl implements TutorService {
     }
 
     @Override
-    @Transactional
+    @Transactional(rollbackFor = Exception.class)
     public LlmConfigView updateAdminConfig(LlmConfigUpdateRequest request, Long operatorId) {
         // legacy 形态全字段可编辑。baseUrl/model 为状态型字段（非空白=落覆盖、空/缺省=清除覆盖），
         // apiKey 为写-only 字段（非空白=加密 upsert、空/缺省=不变更）。覆盖（app_settings）与密钥行

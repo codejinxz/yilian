@@ -69,6 +69,7 @@ io.github.codejinxz.yilian
 ├─ common/                      # 横切基础设施，不参与跨模块规则
 │  ├─ api/                      # ApiResponse、ApiCode、PageResponse、全局异常
 │  ├─ config/                   # 缓存、MyBatis、时间、OpenAPI 等通用配置
+│  ├─ dao/                      # 技术 SQL 的 Dao 约定；dao/mybatis 为 Mapper（日志/幂等/分区维护）
 │  ├─ idempotency/              # @Idempotent + 唯一键幂等
 │  ├─ logging/                  # 结构化日志、@OperationLog 切面、admin_audit_log/error_log 记录、脱敏、分区维护
 │  ├─ ratelimit/                # @RateLimit + Redis 滑动窗口
@@ -79,7 +80,7 @@ io.github.codejinxz.yilian
 └─ modules/                     # 业务模块；新增业务域一律加在这里，不回到根级
    ├─ admin/                    # 管理端：用户、审计与异常日志、总览、邀请码、生成导入、运维
    │  ├─ controller
-   │  ├─ dao                    # Dao 接口；dao/mybatis 为查询适配器与行对象，dao/jdbc 为 JDBC 适配器
+   │  ├─ dao                    # Dao 接口；dao/mybatis 为 MyBatis 适配器（查询/写入）与行对象
    │  └─ service                # 接口；service/impl 实现，service/dto 请求与命令，service/vo 响应与视图
    ├─ auth/                     # 认证：登录、注册、刷新、验证码、JWT、TOTP、账号设置
    │  ├─ controller
@@ -140,8 +141,9 @@ io.github.codejinxz.yilian
 ## 事务注解约定
 
 - 写事务统一 `@Transactional(rollbackFor = Exception.class)`：显式声明回滚范围，防止事务方法日后引入受检异常时按缺省规则（只回滚非受检异常）静默提交。
-- 只读事务用 `@Transactional(readOnly = true)`；任何用法都不允许出现无属性的裸 `@Transactional` 行。
-- 新增裸注解由 Checkstyle 规则（`server/config/checkstyle/checkstyle.xml`，id=BareTransactional）拦截；既有文件级豁免列在 `server/config/checkstyle/suppressions.xml`。
+- 只读事务用 `@Transactional(readOnly = true)`；任何用法都不允许出现无属性的裸 `@Transactional`，也不允许带其他属性却缺 `rollbackFor`/`readOnly`（单行声明）。
+- Checkstyle 规则（`server/config/checkstyle/checkstyle.xml`，id=BareTransactional）同时拦截裸注解与属性不合规写法；`server/config/checkstyle/suppressions.xml` 无文件级豁免。
+- 事务边界在 Service：Dao（`dao/jpa`、`dao/mybatis`）与 LLM 组件（`modules/practice/llm`）不声明 `@Transactional`，由调用方 Service 显式开启事务；`TransactionalAnnotationConventionTest` 守住该约束。
 - 事务内受检异常的零持久化行为由集成测试锁定。
 
 ## 技术版本

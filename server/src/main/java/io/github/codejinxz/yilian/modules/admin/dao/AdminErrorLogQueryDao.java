@@ -45,8 +45,11 @@ public interface AdminErrorLogQueryDao {
     /**
      * 按 id 取异常详情（含堆栈）。
      *
+     * <p>详情查询同样必须带 created_at 范围（分区键）：{@code from} 由服务层按异常日志保留期换算， 保留期内旧数据可查，且不扫描全分区历史。
+     *
      * @param id 异常行 id
+     * @param from 分区键窗口下界（含），非空
      * @return 详情行；不存在返回 null（服务层转 40400）
      */
-    AdminErrorLogDetailView findById(long id);
+    AdminErrorLogDetailView findById(long id, Instant from);
 }

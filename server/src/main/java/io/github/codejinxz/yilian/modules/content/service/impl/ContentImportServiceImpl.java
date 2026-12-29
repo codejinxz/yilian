@@ -66,7 +66,7 @@ public class ContentImportServiceImpl implements ContentImportService {
     }
 
     @Override
-    @Transactional
+    @Transactional(rollbackFor = Exception.class)
     public List<ImportedSentence> importSentences(
             long bankId,
             String importBatchId,
@@ -176,7 +176,7 @@ public class ContentImportServiceImpl implements ContentImportService {
     }
 
     @Override
-    @Transactional
+    @Transactional(rollbackFor = Exception.class)
     public int recycleImportedSentences(
             long bankId, Collection<String> sentenceIds, Long actorId, Instant now) {
         if (sentenceIds.isEmpty()) {

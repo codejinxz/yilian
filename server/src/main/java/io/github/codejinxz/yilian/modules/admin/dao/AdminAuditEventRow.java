@@ -1,7 +1,7 @@
 package io.github.codejinxz.yilian.modules.admin.dao;
 
 /**
- * 审计事件写入行（{@code admin_audit_log} 单行 append；无 JPA 实体，走 JdbcTemplate 落库）。
+ * 审计事件写入行（{@code admin_audit_log} 单行 append；无 JPA 实体，走 MyBatis 落库）。
  *
  * <p>module 恒为 {@code admin}、outcome 恒为 {@code SUCCESS}、created_at 由数据库默认值生成——
  * 该端点的语义就是「记一条审计」，只有落库成功才返回 id，失败直接抛错不吞。

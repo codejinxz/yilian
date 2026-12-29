@@ -32,4 +32,12 @@
         GROUP BY DATE_FORMAT(created_at, '%Y-%m-%d')
         ORDER BY date
     </select>
+
+    <!-- 当月 LLM 估算成本（微元）：SUM 自动忽略无定价 NULL 行，无记录/全空时 COALESCE 归 0。 -->
+    <select id="sumEstimatedCostMicroCnyBetween" resultType="long">
+        SELECT COALESCE(SUM(estimated_cost_micro_cny), 0)
+        FROM llm_usage
+        WHERE created_at &gt;= #{from}
+          AND created_at &lt; #{to}
+    </select>
 </mapper>

@@ -7,6 +7,9 @@ import jakarta.persistence.GenerationType;
 import jakarta.persistence.Id;
 import jakarta.persistence.Table;
 
+import org.hibernate.annotations.JdbcTypeCode;
+import org.hibernate.type.SqlTypes;
+
 import java.time.Instant;
 
 /**
@@ -44,7 +47,8 @@ public class FsrsParameterVersion {
     @Column(nullable = false, length = 16)
     private String algorithm;
 
-    @Column(nullable = false, columnDefinition = "JSON")
+    @JdbcTypeCode(SqlTypes.JSON)
+    @Column(nullable = false)
     private String weights;
 
     @Column(name = "sample_count", nullable = false)
@@ -53,7 +57,8 @@ public class FsrsParameterVersion {
     @Column(nullable = false, length = 16)
     private String status;
 
-    @Column(columnDefinition = "JSON")
+    @JdbcTypeCode(SqlTypes.JSON)
+    @Column
     private String metrics;
 
     @Column(name = "optimized_at")

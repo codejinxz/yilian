@@ -3,8 +3,8 @@ package io.github.codejinxz.yilian.modules.admin.dao;
 import java.util.List;
 
 /**
- * 运维页会话查询 Dao：{@code spring_session} 是 Spring Session JDBC 的托管表，无业务实体映射，直接走 JdbcTemplate
- * 查询；吊销=删除会话行（Spring Session 原生语义）。
+ * 运维页会话查询 Dao：{@code spring_session} 是 Spring Session JDBC 的托管表，无业务实体映射，走 MyBatis 查询；
+ * 吊销=删除会话行与属性行（V10 后无物理外键，属性行需显式清理）。
  */
 public interface AdminOpsSessionDao {
 
@@ -35,10 +35,12 @@ public interface AdminOpsSessionDao {
     String principalName(String primaryId);
 
     /**
-     * 吊销会话：删除 {@code spring_session} 行（attributes 外键级联）。
+     * 吊销会话：在同一事务内先删除 {@code spring_session_ATTRIBUTES} 对应行，再删除 {@code spring_session} 行。
+     *
+     * <p>V10 已移除两表间的物理外键与级联删除，属性行必须由本方法显式清理；调用方须处于写事务中以保证两步原子。
      *
      * @param primaryId 会话行主键
-     * @return 删除行数；0 表示会话不存在或已被并发吊销
+     * @return 会话行删除行数；0 表示会话不存在或已被并发吊销
      */
     int deleteByPrimaryId(String primaryId);
 }

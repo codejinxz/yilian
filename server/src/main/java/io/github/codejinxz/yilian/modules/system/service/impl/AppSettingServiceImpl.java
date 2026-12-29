@@ -34,7 +34,7 @@ public class AppSettingServiceImpl implements AppSettingService {
     }
 
     @Override
-    @Transactional
+    @Transactional(rollbackFor = Exception.class)
     public String upsert(String key, String value, String description, Long updatedBy) {
         // 单语句 upsert（INSERT ... ON DUPLICATE KEY UPDATE）：不做「先读后写」，并发首写无
         // rollback-only 事务可被打断；返回值即写入值，确定性无需回读。

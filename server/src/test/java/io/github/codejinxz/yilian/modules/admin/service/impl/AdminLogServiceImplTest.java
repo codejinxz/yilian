@@ -19,7 +19,6 @@ import io.github.codejinxz.yilian.modules.admin.dao.AdminErrorLogQueryDao;
 
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
-import org.springframework.test.util.ReflectionTestUtils;
 
 import java.time.Clock;
 import java.time.Instant;
@@ -47,8 +46,11 @@ class AdminLogServiceImplTest {
         // 日界时区显式传 UTC，窗口断言按 UTC 日界；Asia/Shanghai 口径另有专测。
         service =
                 new AdminLogServiceImpl(
-                        auditLogQueryDao, errorLogQueryDao, java.time.ZoneId.of("UTC"));
-        ReflectionTestUtils.setField(service, "clock", Clock.fixed(NOW, ZoneOffset.UTC));
+                        auditLogQueryDao,
+                        errorLogQueryDao,
+                        Clock.fixed(NOW, ZoneOffset.UTC),
+                        java.time.ZoneId.of("UTC"),
+                        30);
     }
 
     /** [AC-5] from/to 按管理员本地日界换算：Asia/Shanghai 的「今天」含本地凌晨记录。 */
@@ -59,8 +61,11 @@ class AdminLogServiceImplTest {
         when(auditLogQueryDao.countSearch(any(), any(), any(), any(), any(), any())).thenReturn(0L);
         AdminLogServiceImpl shanghaiService =
                 new AdminLogServiceImpl(
-                        auditLogQueryDao, errorLogQueryDao, java.time.ZoneId.of("Asia/Shanghai"));
-        ReflectionTestUtils.setField(shanghaiService, "clock", Clock.fixed(NOW, ZoneOffset.UTC));
+                        auditLogQueryDao,
+                        errorLogQueryDao,
+                        Clock.fixed(NOW, ZoneOffset.UTC),
+                        java.time.ZoneId.of("Asia/Shanghai"),
+                        30);
 
         // to=2026-10-31（北京日）→ 终点为 UTC 2026-10-31T16:00:00Z（北京 11-01 零点），含北京 10-31 全天。
         shanghaiService.searchAuditLogs(null, null, null, null, "2026-10-31", "2026-10-31", 1, 20);
@@ -224,10 +229,11 @@ class AdminLogServiceImplTest {
                         eq(20));
     }
 
-    /** [AC-2] 详情：存在返回视图，缺失回 40400（通用 NOT_FOUND）。 */
+    /** [AC-2] 详情：存在返回视图，缺失回 40400（通用 NOT_FOUND）；查询带保留期分区键下界。 */
     @Test
     void errorLogDetailMapsMissingTo40400_ac2() {
-        when(errorLogQueryDao.findById(200L))
+        Instant retentionStart = Instant.parse("2026-10-01T00:00:00Z");
+        when(errorLogQueryDao.findById(200L, retentionStart))
                 .thenReturn(
                         new io.github.codejinxz.yilian.modules.admin.service.vo
                                 .AdminErrorLogDetailView(
@@ -243,7 +249,7 @@ class AdminLogServiceImplTest {
                                 null,
                                 NOW,
                                 "stack"));
-        when(errorLogQueryDao.findById(404L)).thenReturn(null);
+        when(errorLogQueryDao.findById(404L, retentionStart)).thenReturn(null);
 
         assertThat(service.errorLogDetail(200L).id()).isEqualTo(200L);
         assertThatThrownBy(() -> service.errorLogDetail(404L))

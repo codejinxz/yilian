@@ -107,7 +107,7 @@ public class AdminLlmConfigController {
                 description = "非管理员（40300）",
                 content = @Content(schema = @Schema(implementation = ApiResponse.class)))
     })
-    @OperationLog(module = "llm", action = "LLM_CONFIG_UPDATE")
+    @OperationLog(module = "ai", action = "LLM_CONFIG_UPDATE")
     @PutMapping("/config")
     public ApiResponse<LlmConfigView> updateConfig(
             @Valid @RequestBody LlmConfigUpdateRequest request,

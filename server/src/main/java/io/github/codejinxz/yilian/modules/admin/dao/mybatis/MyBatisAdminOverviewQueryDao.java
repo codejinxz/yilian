@@ -45,4 +45,9 @@ public class MyBatisAdminOverviewQueryDao implements AdminOverviewQueryDao {
     public List<DailyActiveCountRow> countDailyActiveUsersBetween(Instant from, Instant to) {
         return mapper.countDailyActiveUsersBetween(from, to);
     }
+
+    @Override
+    public long sumEstimatedCostMicroCnyBetween(Instant from, Instant to) {
+        return mapper.sumEstimatedCostMicroCnyBetween(from, to);
+    }
 }

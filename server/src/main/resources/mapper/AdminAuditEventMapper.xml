@@ -1,0 +1,32 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="io.github.codejinxz.yilian.modules.admin.dao.mybatis.AdminAuditEventMapper">
+
+    <!--
+      审计事件单行 append：module=admin、outcome=SUCCESS、duration_ms=NULL 是写入口语义，
+      created_at 由数据库默认值生成；useGeneratedKeys 回填自增 id 供接口返回审计行号。
+    -->
+    <insert id="insert"
+            parameterType="io.github.codejinxz.yilian.modules.admin.dao.mybatis.AdminAuditEventInsert"
+            useGeneratedKeys="true"
+            keyProperty="id"
+            keyColumn="id">
+        INSERT INTO admin_audit_log (trace_id, module, actor_id, actor_name, actor_role,
+                                     client_ip, action, target_type, target_id, reason, outcome,
+                                     duration_ms, request_method, request_path)
+        VALUES (#{traceId,jdbcType=VARCHAR},
+                'admin',
+                #{actorId,jdbcType=BIGINT},
+                #{actorName,jdbcType=VARCHAR},
+                #{actorRole,jdbcType=VARCHAR},
+                #{clientIp,jdbcType=VARCHAR},
+                #{action,jdbcType=VARCHAR},
+                #{targetType,jdbcType=VARCHAR},
+                #{targetId,jdbcType=VARCHAR},
+                #{reason,jdbcType=VARCHAR},
+                'SUCCESS',
+                NULL,
+                #{requestMethod,jdbcType=VARCHAR},
+                #{requestPath,jdbcType=VARCHAR})
+    </insert>
+</mapper>

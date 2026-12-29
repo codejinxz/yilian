@@ -51,7 +51,7 @@ public class LlmProviderAdminServiceImpl implements LlmProviderAdminService {
     }
 
     @Override
-    @Transactional
+    @Transactional(rollbackFor = Exception.class)
     public LlmProviderView create(LlmProviderCreateRequest request, Long operatorId) {
         LlmProtocol protocol = requireProtocol(request.protocol());
         LlmProviderDescriptor descriptor =
@@ -78,7 +78,7 @@ public class LlmProviderAdminServiceImpl implements LlmProviderAdminService {
     }
 
     @Override
-    @Transactional
+    @Transactional(rollbackFor = Exception.class)
     public LlmProviderView update(String id, LlmProviderUpdateRequest request, Long operatorId) {
         LlmProtocol protocol = requireProtocol(request.protocol());
         LlmProviderDescriptor updated =
@@ -107,7 +107,7 @@ public class LlmProviderAdminServiceImpl implements LlmProviderAdminService {
     }
 
     @Override
-    @Transactional
+    @Transactional(rollbackFor = Exception.class)
     public void delete(String id, Long operatorId) {
         LlmProviderCatalog.Catalog snapshot = catalog.read();
         List<LlmProviderDescriptor> next =
@@ -130,6 +130,7 @@ public class LlmProviderAdminServiceImpl implements LlmProviderAdminService {
     }
 
     @Override
+    @Transactional(rollbackFor = Exception.class)
     public LlmProviderView activate(String id, Long operatorId) {
         LlmProviderCatalog.Catalog snapshot = catalog.read();
         LlmProviderDescriptor target =

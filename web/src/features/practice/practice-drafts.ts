@@ -1,7 +1,7 @@
 /**
  * 草稿的本地持久化：作答途中刷新或标签页崩溃后能恢复已输入的内容。
- * 草稿是短命的——提交成功后立刻清除，页内导航离开时由组件卸载清理；
- * 只有进程被直接杀掉（刷新/崩溃不触发 React 卸载）时草稿才会留存到下一次进入。
+ * 提交成功后清除该句草稿，离开练习页时清除当前句草稿；切换句子不清理旧句草稿。
+ * 刷新或崩溃不触发 React 卸载，未提交的草稿会保留到下一次进入。
  */
 const DRAFT_PREFIX = "yilian.drafts.";
 
@@ -44,7 +44,8 @@ export function loadDraft(sentenceId: string): SentenceDraft {
 }
 
 /**
- * 实时写入某句的草稿；隐私模式或配额不足时静默失败（草稿是锦上添花，不值得为它报错）。
+ * 实时写入某句的草稿；隐私模式、存储不可用或配额不足时静默失败
+ * （草稿是锦上添花，不值得为它报错）。
  * @param sentenceId 句子 id
  * @param draft 最新草稿
  */
@@ -60,7 +61,7 @@ export function saveDraft(sentenceId: string, draft: SentenceDraft): void {
 }
 
 /**
- * 清除某句的草稿；离开该句或提交成功后调用，避免旧草稿污染下一次作答。
+ * 清除某句的草稿；提交成功或离开练习页时调用，避免旧草稿被下次进入时恢复。
  * @param sentenceId 句子 id
  */
 export function clearDraft(sentenceId: string): void {

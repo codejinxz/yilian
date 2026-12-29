@@ -1,0 +1,32 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="io.github.codejinxz.yilian.common.dao.mybatis.IdempotencyRecordMapper">
+
+    <!-- 幂等占位插入：唯一键 (owner_id, scope, idempotency_key) 决定是否重复。 -->
+    <insert id="insert">
+        INSERT INTO idempotency_record
+            (owner_id, scope, idempotency_key, request_hash, created_at, expires_at)
+        VALUES (#{owner}, #{scope}, #{key}, #{requestHash}, #{createdAt}, #{expiresAt})
+    </insert>
+
+    <!--
+      惰性清理过期占位：只按归属者、作用域与键定位，不触碰其他用户或其他作用域记录；
+      expires_at &lt;= now 与定时清理保持同一过期边界语义。
+    -->
+    <delete id="deleteExpired">
+        DELETE FROM idempotency_record
+        WHERE owner_id = #{owner}
+          AND scope = #{scope}
+          AND idempotency_key = #{key}
+          AND expires_at &lt;= #{now}
+    </delete>
+
+    <!-- 失败释放：同时匹配 request_hash，避免误删同一用户并发写入的另一份请求。 -->
+    <delete id="deleteMatching">
+        DELETE FROM idempotency_record
+        WHERE owner_id = #{owner}
+          AND scope = #{scope}
+          AND idempotency_key = #{key}
+          AND request_hash = #{requestHash}
+    </delete>
+</mapper>

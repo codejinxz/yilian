@@ -130,7 +130,7 @@ public class UserAccountServiceImpl implements UserAccountService {
     }
 
     @Override
-    @Transactional
+    @Transactional(rollbackFor = Exception.class)
     public UserCredentials register(RegisterCommand command) {
         String email = normalizeEmail(command.email());
         String username = resolveUsername(command.username(), email);
@@ -160,7 +160,7 @@ public class UserAccountServiceImpl implements UserAccountService {
     }
 
     @Override
-    @Transactional
+    @Transactional(rollbackFor = Exception.class)
     public void recordLogin(long userId) {
         appUserDao
                 .findById(userId)
@@ -173,7 +173,7 @@ public class UserAccountServiceImpl implements UserAccountService {
     }
 
     @Override
-    @Transactional
+    @Transactional(rollbackFor = Exception.class)
     public void changePassword(long userId, String newPassword) {
         AppUser user = requireUser(userId);
         validatePassword(newPassword, user.getUsername(), user.getEmail());
@@ -188,7 +188,7 @@ public class UserAccountServiceImpl implements UserAccountService {
     }
 
     @Override
-    @Transactional
+    @Transactional(rollbackFor = Exception.class)
     public UserSettings updateSettings(long userId, UserSettingsPatch patch) {
         if (patch == null || patch.isEmpty()) {
             throw new BusinessException(ApiCode.VALIDATION_FAILED, "至少提供一个设置项");
@@ -237,7 +237,7 @@ public class UserAccountServiceImpl implements UserAccountService {
     }
 
     @Override
-    @Transactional
+    @Transactional(rollbackFor = Exception.class)
     public AdminUserView adminSetStatus(
             long actorId, long targetId, boolean enabled, String reason) {
         AppUser target = requireUser(targetId);
@@ -268,7 +268,7 @@ public class UserAccountServiceImpl implements UserAccountService {
     }
 
     @Override
-    @Transactional
+    @Transactional(rollbackFor = Exception.class)
     public AdminPasswordResetView adminResetPassword(long actorId, long targetId, String reason) {
         if (StringUtils.isBlank(reason)) {
             throw new BusinessException(ApiCode.VALIDATION_FAILED, "重置密码必须填写原因");
@@ -293,7 +293,7 @@ public class UserAccountServiceImpl implements UserAccountService {
     }
 
     @Override
-    @Transactional
+    @Transactional(rollbackFor = Exception.class)
     public void adminReset2fa(long actorId, long targetId, String reason) {
         if (StringUtils.isBlank(reason)) {
             throw new BusinessException(ApiCode.VALIDATION_FAILED, "重置两步验证必须填写原因");
@@ -317,7 +317,7 @@ public class UserAccountServiceImpl implements UserAccountService {
     }
 
     @Override
-    @Transactional
+    @Transactional(rollbackFor = Exception.class)
     public AdminUserView adminDeleteUser(long actorId, long targetId, String reason) {
         if (StringUtils.isBlank(reason)) {
             throw new BusinessException(ApiCode.VALIDATION_FAILED, "删除账号必须填写原因");
@@ -363,7 +363,7 @@ public class UserAccountServiceImpl implements UserAccountService {
     }
 
     @Override
-    @Transactional
+    @Transactional(rollbackFor = Exception.class)
     public Instant selfDelete(long userId, Instant now) {
         AppUser target = requireUser(userId);
         if (target.getDeletedAt() != null) {
@@ -389,7 +389,7 @@ public class UserAccountServiceImpl implements UserAccountService {
     }
 
     @Override
-    @Transactional
+    @Transactional(rollbackFor = Exception.class)
     public boolean anonymizeUser(long userId, Instant now) {
         AppUser target = requireUser(userId);
         if (target.getDeletedAt() == null || target.getAnonymizedAt() != null) {
@@ -421,7 +421,7 @@ public class UserAccountServiceImpl implements UserAccountService {
     }
 
     @Override
-    @Transactional
+    @Transactional(rollbackFor = Exception.class)
     public AdminUserView adminSetRole(long actorId, long targetId, String role, String reason) {
         if (StringUtils.isBlank(reason)) {
             throw new BusinessException(ApiCode.VALIDATION_FAILED, "变更角色必须填写原因");
@@ -457,7 +457,7 @@ public class UserAccountServiceImpl implements UserAccountService {
     }
 
     @Override
-    @Transactional
+    @Transactional(rollbackFor = Exception.class)
     public InviteCodeCreatedView adminCreateInvite(long actorId) {
         Instant now = Instant.now();
         for (int attempt = 0; attempt < INVITE_CODE_MAX_ATTEMPTS; attempt++) {

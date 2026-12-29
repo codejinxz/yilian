@@ -1,5 +1,6 @@
 package io.github.codejinxz.yilian.modules.admin.service.vo;
 
+import java.math.BigDecimal;
 import java.util.List;
 
 /**
@@ -22,10 +23,10 @@ public record AdminOverviewView(
      * @param totalUsers 注册用户总数（含已软删，口径为注册总量）
      * @param activeToday 当日活跃用户数
      * @param totalAttempts 答题总数
-     * @param estimatedCost 模型调用估算成本；当前无模型调用，恒为 0
+     * @param estimatedCost 当月 UTC 自然月模型调用估算成本（CNY，两位小数，HALF_UP）；无调用或无定价为 0.00
      */
     public record Metrics(
-            long totalUsers, long activeToday, long totalAttempts, long estimatedCost) {}
+            long totalUsers, long activeToday, long totalAttempts, BigDecimal estimatedCost) {}
 
     /**
      * 单日活跃计数。
